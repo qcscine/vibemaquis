@@ -86,7 +86,8 @@ def generate(executable, h14):
         raise ValueError("Cannot find the N2 quickstart TOML in docs/index.md")
     outputs = {}
     with tempfile.TemporaryDirectory(prefix="vibemaquis-docs-") as temporary:
-        scratch = Path(temporary)
+        # resolve(): on macOS the CLI prints /private/var/... for the /var/... temporary directory.
+        scratch = Path(temporary).resolve()
         (scratch / "benchmarks").symlink_to(REPO / "benchmarks", target_is_directory=True)
         (scratch / "n2.toml").write_text(n2_input[1])
         for verbosity, flags in (
