@@ -50,7 +50,6 @@ Defaults are resolved values for absent keys. Constraints include native solver 
 root count, method, integrals (including core energy) and weights must match.
 Sweep counts and schedules continue under the run's controls; `[dmrg.init]` must
 keep its defaults. Changed integrals or weights require `dmrg.init.method = "chkp"`.
-Checkpoints predating the operation-timing result record (release 27271f49) cannot be continued.
 
 `dmrg.init.method = "chkp"` starts a new run from `dmrg.init.chkp`, at sweep 0 with
 schedules from the beginning. Integrals and bond dimensions may differ: smaller D

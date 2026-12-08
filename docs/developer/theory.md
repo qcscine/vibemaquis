@@ -2032,8 +2032,6 @@ rank loss, including at checkpoint-sized ambient dimensions. The real-solve meas
 therefore do not certify arbitrary large-D constraint families. Retain the final overlap
 gates; revisit the thresholds when an actual constraint spectrum approaches them.
 
-Source: numerical-stability measurement study, 2026-11-02, `measure-report.md`, finding 3
-(base `b042d1e8`; H₄/H₁₆ constrained solves and virtual-padding checks).\
 Code: `src/solver/vector_projection.hpp` `OrthonormalConstraintProjector`, `verify_basis`;
 `src/dmrg/run/su2_orthogonal_root.cpp` `ConstrainedLocalStrategy::assess`
 
@@ -2052,8 +2050,6 @@ and does not select the projected tensors. Accurate losses near $10^{-13}$ or be
 require a check for the particular calculation; improved summation alone cannot remove
 the cancellation.
 
-Source: numerical-stability measurement study, 2026-11-02, `measure-report.md`, finding 4
-(base `b042d1e8`; C₂/H₁₆ splits and saved N₂ projection replay, using the same FP64 factors).\
 Code: `src/dmrg/tensor/two_site.cpp` `TwoSiteTensor::split_state_avg`, `detail::checked_projection_loss`
 
 ### 12.6 LP64 factorization workspaces
@@ -2073,8 +2069,6 @@ allocation or factorization. Before supporting substantially larger individual b
 or root stacks, query the actual provider and validate the workspace independently of
 input dimensions; a successful query with a zero or implausibly small count is insufficient.
 
-Source: numerical-stability measurement study, 2026-11-02, `measure-report.md`, finding 7
-(base `b042d1e8`; OpenBLAS 0.3.26/LAPACK 3.12.0 and cuSOLVER 12.0.4 workspace queries).\
 Code: `src/linalg/host_backend.cpp` `svd_thin`, `symmetric_eigenvectors_upper`, `qr_factor`, `qr_form_thin_q`;
 `src/dmrg/backend/cuda/gpu_factorization.cu` `GpuFactorization::svd`, `GpuFactorization::qr`
 

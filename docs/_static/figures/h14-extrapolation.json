@@ -2,7 +2,7 @@
   "provenance": {
     "captured_utc": "2026-10-27T09:16:52+00:00",
     "command_argv": [
-      "build/cpp-release-static/vibemaquis",
+      "build/vibemaquis",
       "examples/h14-extrapolation.toml",
       "--results-file",
       "/tmp/docs-h14-d512.result.yaml",
@@ -13,7 +13,7 @@
     "source_sha256": "e47a0f9e1e391b5d99f4df3e602ecad3cdf17210ff0de463737b27424543cfb2",
     "fcidump": "benchmarks/accuracy/data/h14_chain_r1.8.fcidump",
     "fcidump_sha256": "64e9587866af6f3396f99f1ddaf10e88072373b7cde1b19412d012fd4443aec4",
-    "binary": "build/cpp-release-static/vibemaquis",
+    "binary": "build/vibemaquis",
     "binary_sha256": "90dd417550f4b328f80c30541e2cc34617713eb0c442668113a4c707d026fa11",
     "result_yaml_sha256": "ddbe0652daba5794ef07fce74f8de86f3ef98bf9d12bc6ed1e397d380ae4be26",
     "stdout": "/tmp/docs-h14-d512.stdout.txt",
