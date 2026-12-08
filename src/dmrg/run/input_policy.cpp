@@ -7,6 +7,7 @@
 #include "dmrg/support/errors.hpp"
 #include "dmrg/symmetry/point_group.hpp"
 #include "dmrg/tensor/mps.hpp"
+#include "execution/communicator.hpp"
 #include "execution/task_executor.hpp"
 #include "io/checkpoint.hpp"
 #include "io/fcidump.hpp"
@@ -267,7 +268,8 @@ PreparedDMRGInput prepare_dmrg_input(DMRGOpts& opts, const ParsedInput* prepared
                                                    reader.metadata().target, irreps, out.target,
                                                    path);
                     }
-                    out.checkpoint = reader.read(nullptr, true, opts.init_chkp_root);
+                    out.checkpoint =
+                        reader.read(nullptr, true, opts.init_chkp_root, vm::execution::world());
 
                 } catch (const std::exception& error) {
                     if (!optional)
@@ -452,7 +454,7 @@ void validate_common_request_controls(const DMRGOpts& opts) {
     for (std::size_t sweep = 0U; sweep < opts.noise.size(); ++sweep)
         if (!std::isfinite(opts.noise[sweep]) || opts.noise[sweep] < 0.0)
             throw ValidationError(
-                "dmrg.sweeps.noise weights must be finite and nonnegative: entry " +
+                "dmrg.sweeps.noise prefactors must be finite and nonnegative: entry " +
                 vm::base::text(sweep) + " is " + vm::base::text(opts.noise[sweep]));
     if (const auto& points = opts.extrapolate.bond_dims; !points.empty()) {
         if (opts.extrapolate.automatic)

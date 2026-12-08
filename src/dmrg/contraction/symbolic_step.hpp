@@ -93,7 +93,21 @@ struct RecordedStep {
     bool ownership_crossover = false;
     std::vector<SymbolicNode> nodes;
     std::vector<std::pair<SymbolicMember, std::uint32_t>> finals;
+    // AB after renormalisation, before the crossover's PQ combinations. Terms index `bare`.
+    struct PairConversion {
+        std::vector<std::pair<SymbolicMember, std::uint32_t>> bare;
+        struct Row {
+            OperatorIdentity target;
+            std::vector<std::pair<std::uint32_t, double>> terms;
+        };
+        std::vector<Row> rows;
+    };
+    PairConversion pair_conversion;
 };
+
+// The same recorded transport/birth nodes, with only renormalised AB as destinations.
+// S/H must finish reading the old source before the home executor releases that source.
+[[nodiscard]] RecordedStep crossover_bare_step(const RecordedStep& step);
 
 // The order of a boundary layout's members: by operator class, then from the block's end
 // (see the batched layout). A state recorded in this order is the layout's own.

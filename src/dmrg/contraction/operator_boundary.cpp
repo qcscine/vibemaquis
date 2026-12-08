@@ -2,6 +2,7 @@
 #include "base/text.hpp"
 #include "dmrg/contraction/adjoint.hpp"
 #include "dmrg/contraction/conventions.hpp"
+#include "dmrg/contraction/product_enumeration.hpp"
 #include "dmrg/contraction/symbolic_step.hpp"
 #include "dmrg/runtime/timeline.hpp"
 
@@ -24,6 +25,7 @@
 #include <stdexcept>
 #include <string>
 #include <tuple>
+#include <type_traits>
 #include <unordered_map>
 
 namespace vibemaquis {
@@ -269,6 +271,9 @@ void accumulate_pair_coefficients(const PairCoefficients& coefficients, std::siz
                                        vm::base::text(owned_delta) + ", site " +
                                        vm::base::text(site));
             job.sources.emplace_back(&source->second, coefficient);
+            if constexpr (std::is_same_v<Op, SymbolicOperator>)
+                if (all)
+                    step.crossover_pair(external, internal, source->second, coefficient);
         }
         if (job.sources.empty())
             continue;
@@ -840,28 +845,58 @@ bool pair_coefficients_have_adjoints(const PairCoefficients& coefficients) {
     return true;
 }
 
+namespace {
+bool direct_injection(const TaggedTerm& term, bool right, std::size_t site) {
+    if (term.topology == IntegralTopology::core)
+        return false;
+    const auto cut = right ? site : site + 1U;
+    std::size_t owned = 0U, external = 0U, local = 0U, prefix = 0U;
+    for (const int source : term.source_indices) {
+        if (source < 0)
+            continue;
+        const auto orbital = static_cast<std::size_t>(source);
+        ((orbital < cut) != right ? owned : external)++;
+        local += orbital == site;
+        prefix += right ? orbital > site : orbital < site;
+    }
+    if (local == 0U || prefix == 2U)
+        return false;
+    if (external == 0U)
+        return (owned == 2U || owned == 4U) && local != 1U;
+    if (external != 1U)
+        return false;
+    if (owned == 1U)
+        return true;
+    const auto factors = term.active_factors();
+    const auto owned_factors =
+        std::count_if(factors.begin(), factors.end(), [cut](const auto& factor) {
+            return factor.site >= cut && !is_carrier(factor.kind);
+        });
+    return owned == 3U && (local != 1U || (right && owned_factors != 3));
+}
+} // namespace
+
 struct BoundaryCoefficientPlan::Impl {
     bool pair_adjoint = true;
-    const std::thread::id owner_thread = std::this_thread::get_id();
+    const std::thread::id gpu_home_thread = std::this_thread::get_id();
 
     mutable std::array<std::vector<std::vector<SymbolicMember>>, 2> global_members;
     // The recorded step from each cut of the global recurrence (filled with global_members).
     mutable std::array<std::vector<RecordedStep>, 2> global_steps;
-    mutable std::map<std::tuple<bool, std::size_t, std::size_t>, std::vector<NormalPairExpansion>>
-        action_pairs;
+    std::map<std::pair<bool, std::size_t>, std::vector<NormalPairExpansion>> action_pairs;
 
-    // Whether the block of the centre (first, width) on `right` carries normal pairs that the
+    // Whether the two-site centre on `right` carries normal pairs that the
     // action expands: the side without resident complements.
-    static bool expands_normal_pairs(std::size_t nsites, bool right, std::size_t first,
-                                     std::size_t width) {
-        const auto cut = right ? first + width : first;
+    static bool expands_normal_pairs(std::size_t nsites, bool right, std::size_t first) {
+        const auto cut = right ? first + 2U : first;
         return !stores_pair_complements(nsites, right, cut);
     }
     // The action's expansion of the block's normal pairs (see normal_pair_expansions).
-    std::vector<NormalPairExpansion> normal_pair_expansion(bool right, std::size_t first,
-                                                           std::size_t width) const {
+    std::vector<NormalPairExpansion>
+    normal_pair_expansion(bool right, std::size_t first,
+                          std::span<const std::vector<const TaggedTerm*>> terms_by_site) const {
         const auto nsites = orbital_irreps.size();
-        const auto after = first + width;
+        const auto after = first + 2U;
         const auto cut = right ? after : first;
         std::vector<const TaggedTerm*> selected;
         for (auto site = first; site < after; ++site)
@@ -884,8 +919,8 @@ struct BoundaryCoefficientPlan::Impl {
         return output;
     }
     std::vector<PG> orbital_irreps;
-    std::span<const TaggedTerm> terms;
-    std::vector<std::vector<const TaggedTerm*>> terms_by_site;
+    std::vector<TaggedTerm> terms;
+    std::array<std::vector<std::vector<TaggedTerm>>, 2> direct_terms;
     std::vector<std::vector<PairClosure>> left_closures;
     std::vector<std::vector<PairClosure>> right_closures;
     PairCoefficients left_switch_pairs;
@@ -907,9 +942,8 @@ BoundaryCoefficientPlan::BoundaryCoefficientPlan(
                                     vm::base::text(terms.size()) + " terms");
     auto data = std::make_shared<Impl>();
     data->orbital_irreps.assign(orbital_irreps.begin(), orbital_irreps.end());
-    data->terms = terms;
     const auto nsites = orbital_irreps.size();
-    data->terms_by_site.resize(nsites);
+    std::vector<std::vector<const TaggedTerm*>> terms_by_site(nsites);
     for (const auto& term : terms) {
         for (const auto& factor : term.active_factors())
             if (factor.site >= nsites)
@@ -927,7 +961,7 @@ BoundaryCoefficientPlan::BoundaryCoefficientPlan(
                         vm::base::text(site) + ", sites " + vm::base::text(nsites) + ", " +
                         term_text(term));
                 if (std::find(term.source_indices.begin(), entry, source) == entry)
-                    data->terms_by_site[site].push_back(&term);
+                    terms_by_site[site].push_back(&term);
             }
         }
     }
@@ -940,7 +974,7 @@ BoundaryCoefficientPlan::BoundaryCoefficientPlan(
     data->right_scalar.resize(nsites);
     const auto compile_site = [&](std::size_t site) {
         ProjectionCache projection_cache;
-        const auto& site_terms = data->terms_by_site[site];
+        const auto& site_terms = terms_by_site[site];
         {
             data->left_closures[site] = compile_pair_closures(
                 site, false, nsites, site_terms, orbital_irreps, projection_cache,
@@ -965,12 +999,12 @@ BoundaryCoefficientPlan::BoundaryCoefficientPlan(
     // The sites, the crossover coefficients and every two-site centre's normal-pair expansion
     // (all of which the sweep reads) are independent: one pool over the lanes, largest first.
     const auto crossover = nsites / 2U;
-    using Key = std::tuple<bool, std::size_t, std::size_t>;
+    using Key = std::pair<bool, std::size_t>;
     std::vector<Key> keys;
     for (std::size_t first = 0U; first + 1U < nsites; ++first)
         for (const bool right : {false, true})
-            if (Impl::expands_normal_pairs(nsites, right, first, 2U))
-                keys.emplace_back(right, first, 2U);
+            if (Impl::expands_normal_pairs(nsites, right, first))
+                keys.emplace_back(right, first);
     std::vector<std::vector<NormalPairExpansion>> expansions(keys.size());
     // Tasks: sites [0, nsites), then the two crossover sets, then the keys;
     // each with the number of terms it reads as its cost.
@@ -980,13 +1014,13 @@ BoundaryCoefficientPlan::BoundaryCoefficientPlan(
     };
     std::vector<Task> tasks;
     for (std::size_t site = 0U; site < nsites; ++site)
-        tasks.push_back({site, data->terms_by_site[site].size()});
+        tasks.push_back({site, terms_by_site[site].size()});
     for (std::size_t index = 0U; index < 2U; ++index)
         tasks.push_back({nsites + index, terms.size()});
     for (std::size_t index = 0U; index < keys.size(); ++index) {
         const auto first = std::get<1>(keys[index]);
-        tasks.push_back({nsites + 2U + index, data->terms_by_site[first].size() +
-                                                  data->terms_by_site[first + 1U].size()});
+        tasks.push_back(
+            {nsites + 2U + index, terms_by_site[first].size() + terms_by_site[first + 1U].size()});
     }
     std::stable_sort(tasks.begin(), tasks.end(),
                      [](const Task& lhs, const Task& rhs) { return lhs.cost > rhs.cost; });
@@ -1004,8 +1038,8 @@ BoundaryCoefficientPlan::BoundaryCoefficientPlan(
                 compile_pair_coefficients(nsites, crossover + 1U, false, terms, orbital_irreps);
         else {
             const auto key = task.index - nsites - 2U;
-            const auto [right, first, width] = keys[key];
-            expansions[key] = data->normal_pair_expansion(right, first, width);
+            const auto [right, first] = keys[key];
+            expansions[key] = data->normal_pair_expansion(right, first, terms_by_site);
         }
     };
     timing.emplace(dmrg_detail::Segment::coefficient_compile);
@@ -1028,6 +1062,27 @@ BoundaryCoefficientPlan::BoundaryCoefficientPlan(
         data->pair_adjoint = data->pair_adjoint &&
                              pair_coefficients_have_adjoints(data->left_pair[site]) &&
                              pair_coefficients_have_adjoints(data->right_pair[site]);
+    // Direct injections and centre residuals keep their original term and summation order.
+    std::vector<bool> retained(terms.size(), false);
+    for (const auto& residual : boundary_detail::centre_residuals(terms, nsites))
+        for (const auto* term : residual)
+            retained[static_cast<std::size_t>(term - terms.data())] = true;
+    for (std::size_t i = 0U; i < terms.size(); ++i)
+        retained[i] = retained[i] || terms[i].topology == IntegralTopology::core;
+    data->terms.reserve(
+        static_cast<std::size_t>(std::count(retained.begin(), retained.end(), true)));
+    for (std::size_t i = 0U; i < terms.size(); ++i)
+        if (retained[i])
+            data->terms.push_back(terms[i]);
+    // Recurrences retain only direct injections, not the full source-site pointer index.
+    for (const bool right : {false, true}) {
+        auto& direct = data->direct_terms[right ? 1U : 0U];
+        direct.resize(nsites);
+        for (std::size_t site = 0U; site < nsites; ++site)
+            for (const auto* term : terms_by_site[site])
+                if (direct_injection(*term, right, site))
+                    direct[site].push_back(*term);
+    }
     impl_ = std::move(data);
 }
 
@@ -1131,7 +1186,7 @@ void apply_pair_closures(std::span<const PairClosure> closures, const SymbolicSt
 
 template <class Op, class Engine, class Plan>
 SymbolicState<Op> record_left_step(const Plan& plan, std::span<const PG> irreps,
-                                   std::span<const std::vector<const TaggedTerm*>> terms_by_site,
+                                   std::span<const std::vector<TaggedTerm>> direct_terms,
                                    std::size_t site, const SymbolicState<Op>& state, Engine& step) {
     const std::size_t nsites = irreps.size();
     const std::size_t next_cut = site + 1U;
@@ -1209,8 +1264,7 @@ SymbolicState<Op> record_left_step(const Plan& plan, std::span<const PG> irreps,
         int target_rank = 0;
     };
     std::map<DirectSinglePath, DirectSingleCoefficients, DirectSinglePathLess> direct_single_paths;
-    for (const auto* term_pointer : terms_by_site[site]) {
-        const auto& term = *term_pointer;
+    for (const auto& term : direct_terms[site]) {
         const auto owned_sites = source_sites(term, next_cut, true);
         const auto external_sites = source_sites(term, next_cut, false);
         const bool crossing_one_body =
@@ -1372,7 +1426,7 @@ SymbolicState<Op> record_left_step(const Plan& plan, std::span<const PG> irreps,
     next.annihilation_pairs = std::move(next_annihilation_pairs);
     next.neutral_pairs = std::move(next_neutral_pairs);
 
-    // A 2|2 coefficient owner either survives this step (identity transport) or is
+    // A 2|2 coefficient home either survives this step (identity transport) or is
     // injected when its second internal orbital enters the block.
     if (next_weighted) {
         auto next_pairs = step.transform(
@@ -1401,8 +1455,7 @@ SymbolicState<Op> record_left_step(const Plan& plan, std::span<const PG> irreps,
         double prefix_scale = 1.0;
     };
     std::map<DirectSinglePath, DirectScalarCoefficients, DirectSinglePathLess> direct_scalar_paths;
-    for (const auto* term_pointer : terms_by_site[site]) {
-        const auto& term = *term_pointer;
+    for (const auto& term : direct_terms[site]) {
         if (term.topology == IntegralTopology::core)
             continue;
         const auto owned_sites = source_sites(term, next_cut, true);
@@ -1488,7 +1541,7 @@ SymbolicState<Op> record_left_step(const Plan& plan, std::span<const PG> irreps,
 
 template <class Op, class Engine, class Plan>
 SymbolicState<Op> record_right_step(const Plan& plan, std::span<const PG> irreps,
-                                    std::span<const std::vector<const TaggedTerm*>> terms_by_site,
+                                    std::span<const std::vector<TaggedTerm>> direct_terms,
                                     std::size_t old_cut, const SymbolicState<Op>& state,
                                     Engine& step) {
     const std::size_t nsites = irreps.size();
@@ -1572,8 +1625,7 @@ SymbolicState<Op> record_right_step(const Plan& plan, std::span<const PG> irreps
     };
     std::map<DirectSinglePath, RightDirectSingleCoefficients, DirectSinglePathLess>
         direct_single_paths;
-    for (const auto* term_pointer : terms_by_site[site]) {
-        const auto& term = *term_pointer;
+    for (const auto& term : direct_terms[site]) {
         const auto owned_sites = source_sites(term, next_cut, false);
         const auto external_sites = source_sites(term, next_cut, true);
         const bool crossing_one_body =
@@ -1764,8 +1816,7 @@ SymbolicState<Op> record_right_step(const Plan& plan, std::span<const PG> irreps
     };
     std::map<DirectSinglePath, RightDirectScalarCoefficients, DirectSinglePathLess>
         direct_scalar_paths;
-    for (const auto* term_pointer : terms_by_site[site]) {
-        const auto& term = *term_pointer;
+    for (const auto& term : direct_terms[site]) {
         if (term.topology == IntegralTopology::core)
             continue;
         const auto owned_sites = source_sites(term, next_cut, false);
@@ -1928,6 +1979,29 @@ public:
         return combination(source, {{source.node, coefficient}});
     }
 
+    void crossover_pair(PairComplementKey target, PairKey source, const SymbolicOperator& value,
+                        double coefficient) {
+        const auto family = target.external_particle_delta < 0   ? OperatorFamily::creation_pair
+                            : target.external_particle_delta > 0 ? OperatorFamily::annihilation_pair
+                                                                 : OperatorFamily::neutral_pair;
+        const OperatorIdentity identity{family, source.first, source.second, source.two_rank, 0};
+        auto& conversion = graph_.pair_conversion;
+        if (conversion.bare.size() >= std::numeric_limits<std::uint32_t>::max())
+            throw std::overflow_error("crossover has too many bare pair members");
+        const auto [found, inserted] =
+            bare_pairs_.emplace(identity, static_cast<std::uint32_t>(conversion.bare.size()));
+        if (inserted)
+            conversion.bare.push_back(
+                {{identity, {value.two_rank, value.particle_delta, value.point_group_flux}},
+                 value.node});
+        const OperatorIdentity destination{OperatorFamily::pair_complement, target.first,
+                                           target.second, target.two_rank,
+                                           target.external_particle_delta};
+        if (conversion.rows.empty() || conversion.rows.back().target != destination)
+            conversion.rows.push_back({destination, {}});
+        conversion.rows.back().terms.emplace_back(found->second, coefficient);
+    }
+
 private:
     SymbolicOperator push(SymbolicNode node) {
         if (graph_.nodes.size() >= std::numeric_limits<std::uint32_t>::max())
@@ -1956,6 +2030,7 @@ private:
 
     RecordedStep& graph_;
     const LocalAlgebra& algebra_;
+    std::map<OperatorIdentity, std::uint32_t> bare_pairs_;
 };
 
 } // namespace
@@ -2066,9 +2141,9 @@ struct StepRecordingAccess {
             throw std::invalid_argument("symbolic state has no normal scalar: " +
                                         vm::base::text(members.size()) + " members");
 
-        auto next = right ? record_right_step(data, data.orbital_irreps, data.terms_by_site, cut,
+        auto next = right ? record_right_step(data, data.orbital_irreps, data.direct_terms[1U], cut,
                                               state, engine)
-                          : record_left_step(data, data.orbital_irreps, data.terms_by_site, cut,
+                          : record_left_step(data, data.orbital_irreps, data.direct_terms[0U], cut,
                                              state, engine);
         const auto final = [&](OperatorIdentity id, const SymbolicOperator& op) {
             graph.finals.push_back(
@@ -2127,35 +2202,33 @@ RecordedStep record_step(const BoundaryCoefficientPlan& plan, bool right, std::s
     return StepRecordingAccess::record(plan, right, cut, state);
 }
 
-std::span<const NormalPairExpansion>
-BoundaryCoefficientPlan::normal_pair_expansions(bool right, std::size_t first,
-                                                std::size_t width) const {
+RecordedStep crossover_bare_step(const RecordedStep& step) {
+    if (!step.ownership_crossover)
+        throw std::invalid_argument("bare crossover step requested outside the complement switch");
+    RecordedStep bare;
+    bare.nodes = step.nodes;
+    bare.finals = step.pair_conversion.bare;
+    return bare;
+}
 
+std::span<const TaggedTerm> BoundaryCoefficientPlan::terms() const noexcept {
+    return impl_->terms;
+}
+
+std::span<const NormalPairExpansion>
+BoundaryCoefficientPlan::normal_pair_expansions(bool right, std::size_t first) const {
     const auto nsites = impl_->orbital_irreps.size();
-    const auto after = first + width;
-    if (after > nsites || (width != 1U && width != 2U))
-        throw std::invalid_argument("normal pair expansion has an invalid centre: first " +
-                                    vm::base::text(first) + ", width " + vm::base::text(width) +
-                                    ", sites " + vm::base::text(nsites));
-    if (!Impl::expands_normal_pairs(nsites, right, first, width))
+    if (first >= nsites || nsites - first < 2U)
+        throw std::invalid_argument("normal pair expansion has an invalid two-site centre: first " +
+                                    vm::base::text(first) + ", sites " + vm::base::text(nsites));
+    if (!Impl::expands_normal_pairs(nsites, right, first))
         return {};
-    const auto key = std::tuple{right, first, width};
-    if (const auto found = impl_->action_pairs.find(key); found != impl_->action_pairs.end())
-        return found->second;
-    if (std::this_thread::get_id() != impl_->owner_thread)
-        throw std::logic_error("normal pair expansion must be prepared on its owner thread: " +
-                               std::string(right ? "right" : "left") + " side, first " +
-                               vm::base::text(first) + ", width " + vm::base::text(width));
-    return impl_->action_pairs[key] = impl_->normal_pair_expansion(right, first, width);
+    return impl_->action_pairs.at({right, first});
 }
 
 void BoundaryCoefficientPlan::fill_tables() const {
-    const auto nsites = impl_->orbital_irreps.size();
     for (const bool right : {false, true})
         (void)global_members(right, 0U);
-    for (std::size_t first = 0U; first + 2U <= nsites; ++first)
-        for (const bool right : {false, true})
-            (void)normal_pair_expansions(right, first);
 }
 
 std::span<const SymbolicMember> BoundaryCoefficientPlan::global_members(bool right,
@@ -2164,12 +2237,12 @@ std::span<const SymbolicMember> BoundaryCoefficientPlan::global_members(bool rig
     if (cut > nsites)
         throw std::out_of_range("global member cut is outside the lattice: cut " +
                                 vm::base::text(cut) + ", sites " + vm::base::text(nsites));
-    // Filled once, on the owner thread (both sides together, each on its own thread);
+    // Filled once, on the home thread (both sides together, each on its own thread);
     // afterwards any thread reads it.
     auto& cuts = impl_->global_members[right ? 1U : 0U];
     if (cuts.empty()) {
-        if (std::this_thread::get_id() != impl_->owner_thread)
-            throw std::logic_error("global member cache must be filled on its owner thread: " +
+        if (std::this_thread::get_id() != impl_->gpu_home_thread)
+            throw std::logic_error("global member cache must be filled on its home thread: " +
                                    std::string(right ? "right" : "left") + " side, cut " +
                                    vm::base::text(cut));
         const auto fill = [&](bool side) {

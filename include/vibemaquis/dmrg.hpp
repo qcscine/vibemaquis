@@ -236,16 +236,18 @@ struct DMRGOpts {
     /// Absolute convergence tolerance on the energy change between consecutive sweeps in the
     /// same direction (a round trip).
     double energy_tol = 1.0e-8;
-    /// Maximum discarded density-weight fraction in [0, 1] (Schmidt weights without White):
+    /// Maximum discarded Schmidt-weight fraction in [0, 1]:
     /// each split keeps the fewest multiplets meeting it, within min_bond_dims and max_bond_dims.
     double discarded_weight_cutoff = 1.0e-10;
     /// Maximum cumulative Davidson iterations across restarts for each local eigensolve.
     std::size_t davidson_max_iterations = 1000U;
     /// Absolute normalized local Davidson residual tolerance (‖r‖ ≤ davidson_tol).
     double davidson_tol = 1.0e-5;
-    /// White density weights, one finite nonnegative entry per leading directional sweep,
-    /// except its last bond. Empty disables; zero uses the unchanged SVD path. StateAvg weights
-    /// each root's density. White cannot escape a symmetry conserved by H; use stability_check.
+    /// Relative random-wavefunction noise prefactors, one finite nonnegative entry per leading
+    /// directional sweep, except its last bond. The added vector's norm relative to the root
+    /// is half the prefactor times that root's previous maximum discarded weight (one before
+    /// the first sweep), then the root is normalized and split by ordinary SVD.
+    /// Empty disables; a zero prefactor or previous weight leaves the vector unchanged.
     /// Convergence is declared only from the third noise-free sweep after the last positive entry;
     /// a smaller max_sweeps stops the run unconverged.
     std::vector<double> noise;
@@ -337,7 +339,7 @@ struct RootUpdateTrace {
     double discarded_weight = 0.0;
     /// Fraction of the pre-truncation weight that was removed.
     double discarded_fraction = 0.0;
-    /// Weight excluded by exact sector capacities: density eigenweights or squared SVD values.
+    /// Squared singular weight excluded by exact sector capacities.
     /// Noise-free single-root sweeps with orthonormal environments exclude only roundoff.
     double capacity_discarded_weight = 0.0;
     /// Whether the bond-dimension cap, not discarded_weight_cutoff, decided the truncation.
@@ -550,9 +552,13 @@ struct SchmidtSpectrum {
 schmidt_spectrum(const WF&, const Execution& execution = {});
 
 /**
- * @brief This build has no MPI support and rejects a communicator.
- * @param mpi_fortran_handle A communicator's Fortran handle, or none to run alone.
- * @throws std::runtime_error if a communicator handle is supplied.
+ * @brief Distribute the runs that follow over the ranks of an MPI communicator.
+ * @param mpi_fortran_handle The communicator's Fortran handle (`MPI_Comm_c2f`; mpi4py:
+ * `comm.py2f()`), or none: every process runs alone again. Launch one process per GPU, with one
+ * visible GPU per process, on one node or across nodes (`backend = "cuda"`); every rank makes the
+ * same calls and gets the same results. MPI must be initialized by the caller with at least
+ * `MPI_THREAD_SERIALIZED`.
+ * @throws std::runtime_error without an MPI build, or when MPI is not initialized.
  */
 VIBEMAQUIS_API void set_communicator(std::optional<int> mpi_fortran_handle);
 

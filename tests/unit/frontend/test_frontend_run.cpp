@@ -372,6 +372,28 @@ TEST_CASE("restart chains preserve every result sweep and update", "[frontend][p
             YAML::Dump(second["timing"]["update_phases"][2]));
 }
 
+TEST_CASE("nonwriting restart ranks skip result serialization", "[frontend][persistence]") {
+    TemporaryDirectory directory;
+    auto config = tiny_configuration();
+    config.opts.max_sweeps = 1U;
+    config.opts.execution.cpu_threads = 1U;
+    config.opts.chkp.output = directory.path() / "state.h5";
+    std::ostringstream progress;
+    (void)vm::frontend::execute_configuration(config, progress);
+    config.opts.chkp.restart = config.opts.chkp.output;
+    config.opts.max_sweeps = 2U;
+    config.result_yaml = directory.path() / "nonwriter.yaml";
+    config.writes = false;
+    std::string serialized;
+    const auto result = vm::frontend::execute_configuration(config, progress, {}, &serialized);
+    REQUIRE(vibemaquis::published(result.status));
+    REQUIRE(result.operation
+                .seconds[static_cast<std::size_t>(vibemaquis::OperationPhase::result_output)] ==
+            0.0);
+    REQUIRE(serialized.empty());
+    REQUIRE_FALSE(std::filesystem::exists(*config.result_yaml));
+}
+
 TEST_CASE("completed sweep limits carry result history into a restart", "[frontend][persistence]") {
     TemporaryDirectory directory;
     auto config = tiny_configuration();

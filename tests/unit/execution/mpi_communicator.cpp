@@ -3,12 +3,14 @@
 #include "dmrg/runtime/telemetry.hpp"
 #include "dmrg/tensor/two_site.hpp"
 #include "execution/communicator.hpp"
+#include "io/checkpoint.hpp"
 #include "vibemaquis/dmrg.hpp"
 
 #include <mpi.h>
 
 #include <cstdio>
 #include <optional>
+#include <unistd.h>
 
 namespace {
 int failures = 0;
@@ -26,10 +28,44 @@ int main(int argc, char** argv) {
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
     expect(vm::execution::world() == nullptr, "no communicator before one is set");
 
+    char checkpoint[128]{};
+    if (rank == 0) {
+        std::snprintf(checkpoint, sizeof(checkpoint), "/tmp/vibemaquis-mpi-history-%ld.h5",
+                      static_cast<long>(::getpid()));
+        vibemaquis::DMRGOpts opts{
+            vibemaquis::FcidumpText{
+                "&FCI NORB=2, NELEC=2, MS2=0, ORBSYM=1,1, ISYM=1 &END\n-1.0 2 1 0 0\n"},
+            vibemaquis::Su2Sector{0}};
+        opts.max_bond_dims = {4U};
+        opts.max_sweeps = 3U;
+        opts.execution.cpu_threads = 1U;
+        opts.chkp.output = checkpoint;
+        const auto result = vibemaquis::run(opts);
+        expect(result.status == vibemaquis::Status::converged ||
+                   result.status == vibemaquis::Status::max_sweeps,
+               "writer created a checkpoint before attaching the run communicator");
+    }
+    MPI_Bcast(checkpoint, sizeof(checkpoint), MPI_CHAR, 0, MPI_COMM_WORLD);
+
     vibemaquis::set_communicator(MPI_Comm_c2f(MPI_COMM_WORLD));
     auto* ranks = vm::execution::world();
     expect(ranks != nullptr && ranks->size() == 2U && ranks->rank() == std::size_t(rank),
            "both ranks joined in the caller's order");
+    {
+        const auto restart =
+            vibemaquis::dmrg_detail::read_checkpoint(checkpoint, nullptr, false, {}, ranks);
+        expect(bool(restart.result_record) == (rank == 0),
+               "full history exists only on the writer");
+        expect(restart.summary.operation_timing, "all ranks get history validation status");
+        expect(restart.summary.previous_discarded_weights.size() == 1U,
+               "all ranks get the previous root discarded weight");
+        expect(restart.summary.earlier_root_energies.size() == 1U,
+               "all ranks get the earlier root energy slot");
+    }
+    MPI_Barrier(MPI_COMM_WORLD);
+    if (rank == 0)
+        std::remove(checkpoint);
+    (void)ranks->take_timing();
     double value = 1.0;
     if (ranks != nullptr)
         ranks->sum({&value, 1U});

@@ -178,7 +178,7 @@ void register_dmrg_bindings(nb::module_& module) {
     readonly(update, "discarded_fraction", &RootUpdateTrace::discarded_fraction,
              "Fraction of the pre-truncation weight that was removed.");
     readonly(update, "capacity_discarded_weight", &RootUpdateTrace::capacity_discarded_weight,
-             "Density eigenweight or squared singular weight excluded by exact sector capacities.");
+             "Squared singular weight excluded by exact sector capacities.");
     readonly(update, "maximum_limited", &RootUpdateTrace::maximum_limited,
              "Whether the bond-dimension cap, not the discarded-weight cutoff, decided the "
              "truncation.");
@@ -465,6 +465,5 @@ void register_dmrg_bindings(nb::module_& module) {
     module.def(
         "_set_communicator",
         [](std::optional<int> handle) { vibemaquis::set_communicator(handle); },
-        nb::arg("handle").none(),
-        "This build has no MPI support; a non-None communicator handle is rejected.");
+        nb::arg("handle").none(), "Internal: attach runs to an MPI communicator's Fortran handle.");
 }

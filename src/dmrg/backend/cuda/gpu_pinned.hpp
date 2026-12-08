@@ -8,6 +8,8 @@
 #include <cuda_runtime.h>
 
 #include <algorithm>
+#include <limits>
+#include <stdexcept>
 
 namespace vibemaquis::gpu_run {
 using plan::Word;
@@ -16,16 +18,27 @@ inline constexpr Word align_bytes = 4096; // pinned buffers padded to whole page
 struct Pinned {
     void* p = nullptr;
     Word bytes = 0;
-    ~Pinned() { (void)cudaFreeHost(p); }
+    ~Pinned() {
+        if (p)
+            (void)cudaFreeHost(p);
+    }
     double* at_least(Word elements, StorageTelemetry& telemetry) {
+        constexpr Word maximum = std::numeric_limits<Word>::max();
+        if (elements > (maximum - align_bytes + 1) / sizeof(double))
+            throw std::overflow_error("pinned tier staging extent overflow");
         const Word need = (std::max<Word>(elements, 1) * sizeof(double) + align_bytes - 1) /
                           align_bytes * align_bytes;
         if (need > bytes) {
-            telemetry.measure(StorageTelemetry::pinned_growth, need, [&] {
-                (void)cudaFreeHost(p);
-                cuda_detail::check_pinned(cudaMallocHost(&p, need), "pin tier staging", need);
+            const Word capacity = std::max(need, bytes <= maximum / 2 ? bytes * 2 : bytes);
+            telemetry.measure(StorageTelemetry::pinned_growth, capacity, [&] {
+                void* next = nullptr;
+                cuda_detail::check_pinned(cudaMallocHost(&next, capacity), "pin tier staging",
+                                          capacity);
+                if (p)
+                    (void)cudaFreeHost(p);
+                p = next;
+                bytes = capacity;
             });
-            bytes = need;
         }
         return static_cast<double*>(p);
     }

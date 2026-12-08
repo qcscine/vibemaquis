@@ -543,9 +543,25 @@ TEST_CASE("the planned RDM peak is the GPU engine's measured peak", "[rdm_sweep]
     const auto& peak = std::ranges::find(timing.report.bytes, "peak",
                                          &std::pair<std::string, std::vector<double>>::first)
                            ->second;
-    // The planner leaves out only Thrust's reduce scratch of the steps' FLOP count (hundreds of
-    // bytes); a missed buffer is at least a block.
+    // Explicit arenas are checked separately; this fixture also sees small Thrust scan scratch.
     CHECK(planner.peak[0] > std::size_t{1} << 20U);
-    CHECK(std::abs(peak.front() - double(planner.peak[0])) <= 1024.0);
+    INFO("explicit owner payload " << planner.peak[0] << ", measured pool peak " << peak.front());
+    CHECK(peak.front() >= double(planner.peak[0]));
+    CHECK(peak.front() - double(planner.peak[0]) <= 4096.0);
+    const auto bytes = [&](const char* name) {
+        const auto row = std::ranges::find(timing.report.bytes, name,
+                                           &std::pair<std::string, std::vector<double>>::first);
+        REQUIRE(row != timing.report.bytes.end());
+        REQUIRE(row->second.size() == 1);
+        return row->second.front();
+    };
+    CHECK(bytes("report_device_used") >= bytes("report_pool_reserved"));
+    CHECK(bytes("report_pool_reserved") >= bytes("report_pool_used"));
+    CHECK(bytes("open_device_used") >= bytes("open_pool_reserved"));
+    CHECK(bytes("device_total") >= bytes("report_device_used"));
+    CHECK(bytes("action_chunk_bytes") == double(backend->chunk_elements() * sizeof(double)));
+    CHECK(bytes("step_live_device_used") >= bytes("step_live_pool_reserved"));
+    CHECK(bytes("step_live_pool_reserved") >= bytes("step_live_pool_used"));
+    CHECK(bytes("step_live_pool_used") > 0);
 }
 #endif

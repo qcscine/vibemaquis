@@ -28,8 +28,9 @@ def test_a_single_rank_or_none_runs_alone() -> None:
     vm.set_communicator(None)
 
 
-def test_several_ranks_are_rejected_without_mpi() -> None:
-    with pytest.raises(RuntimeError, match="this build has no MPI support"):
+def test_several_ranks_need_mpi_initialized_in_an_mpi_build() -> None:
+    # Without MPI in the build, or without MPI initialized, there is nothing to attach to.
+    with pytest.raises(RuntimeError, match="MPI"):
         vm.set_communicator(_Comm(2))
     vm.set_communicator(None)
 

@@ -167,7 +167,7 @@ struct SplitOp {
     NumericStep step;
     OperatorClass quantum;
 };
-// One candidate split at its owner site; its left ops then right ops (from the right end)
+// One candidate split at its home site; its left ops then right ops (from the right end)
 // are `ops[begin, middle)` and `ops[middle, end)` of its batch.
 struct Split {
     std::size_t owner = 0U, slot = 0U;
@@ -248,24 +248,24 @@ public:
     static void split(const su2_rdm::PlanCandidate& c, std::uint8_t rank, std::size_t slot,
                       bool transition_only, std::vector<SplitOp>& ops, std::vector<Split>& splits) {
         const auto& steps = c.steps;
-        std::size_t owner_step = steps.size(), leaves = 0U;
+        std::size_t gpu_home_step = steps.size(), leaves = 0U;
         for (std::size_t i = 0; i < steps.size(); ++i) {
             if (steps[i].explicit_carrier)
                 continue;
             leaves += steps[i].local_identity.nleaves;
             if (leaves >= std::size_t{rank} + 1U) {
-                owner_step = i;
+                gpu_home_step = i;
                 break;
             }
         }
-        if (owner_step == steps.size())
+        if (gpu_home_step == steps.size())
             throw std::logic_error(
                 "RDM sweep candidate has too few operators: " + vm::base::text(steps.size()) +
                 " steps hold " + vm::base::text(leaves) + " leaves, rank " + vm::base::text(rank) +
                 " needs " + vm::base::text(std::size_t{rank} + 1U) + " (slot " +
                 vm::base::text(slot) + ")");
         Split out;
-        out.owner = steps[owner_step].site;
+        out.owner = steps[gpu_home_step].site;
         out.slot = slot;
         out.transition_only = transition_only;
         out.coefficient = c.coefficient;
@@ -275,8 +275,8 @@ public:
             return k.kind;
         };
         out.begin = ops.size();
-        // Left string: local steps before the owner, carriers between and after them.
-        for (std::size_t i = 0; i < owner_step; ++i) {
+        // Left string: local steps before the home, carriers between and after them.
+        for (std::size_t i = 0; i < gpu_home_step; ++i) {
             const auto& s = steps[i];
             if (s.explicit_carrier)
                 ops.push_back({true, kind_of(s), {}, {}});
@@ -288,8 +288,8 @@ public:
                      {s.outgoing_spin_twice, s.outgoing_particle, s.outgoing_point_group}});
         }
         out.middle = ops.size();
-        // Right string: local steps after the owner, built from the right end.
-        for (std::size_t i = steps.size(); i-- > owner_step + 1U;) {
+        // Right string: local steps after the home, built from the right end.
+        for (std::size_t i = steps.size(); i-- > gpu_home_step + 1U;) {
             const auto& s = steps[i];
             if (s.explicit_carrier)
                 ops.push_back({true, kind_of(s), {}, {}});
@@ -301,7 +301,7 @@ public:
                      {s.incoming_spin_twice, -s.incoming_particle, s.incoming_point_group}});
         }
         out.end = ops.size();
-        out.dot = numeric(steps[owner_step], kind_of(steps[owner_step]));
+        out.dot = numeric(steps[gpu_home_step], kind_of(steps[gpu_home_step]));
         splits.push_back(out);
     }
 
@@ -353,8 +353,8 @@ public:
 // The strings, X keys and works a pair's sweep carries.
 struct Selection {
     std::vector<std::uint8_t> left, right;         // strings needed (root always)
-    std::vector<std::vector<std::uint8_t>> x;      // per owner, X keys needed
-    std::vector<std::vector<std::uint32_t>> works; // per owner, indices of its works
+    std::vector<std::vector<std::uint8_t>> x;      // per home, X keys needed
+    std::vector<std::vector<std::uint32_t>> works; // per home, indices of its works
 };
 
 // Shared leases and compatibility checks for retained-state pair measurements.
@@ -503,7 +503,7 @@ std::vector<SweepResult> measure_rdm_sweeps(std::span<const SweepPair> pairs,
     for (const auto pg : retained.irreps)
         algebra.emplace_back(pg);
 
-    // Plan: split every candidate of every element at its owner site.
+    // Plan: split every candidate of every element at its home site.
     for (const auto& e : request.elements)
         if (e.rank < 1U || e.rank > 4U || e.slot >= request.nslots)
             throw std::invalid_argument("RDM sweep element is malformed: rank " +
@@ -597,7 +597,7 @@ std::vector<SweepResult> measure_rdm_sweeps(std::span<const SweepPair> pairs,
     const auto& left_nodes = plan.left_.nodes();
     const auto& right_nodes = plan.right_.nodes();
 
-    // Whole first-site groups, including the empty left string at its owner site.
+    // Whole first-site groups, including the empty left string at its home site.
     std::vector<std::size_t> first(left_nodes.size(), k);
     for (std::uint32_t id = 1; id < left_nodes.size(); ++id)
         first[id] = left_nodes[id].parent == root ? left_nodes[id].local.site
@@ -687,13 +687,13 @@ std::vector<SweepResult> measure_rdm_sweeps(std::span<const SweepPair> pairs,
         };
         const auto load = [&](BatchedState vacuum_state) {
             const auto t0 = Clock::now();
-            auto result = dmrg_detail::load_state(backend, std::move(vacuum_state));
+            auto result = dmrg_detail::load_state(backend, std::move(vacuum_state), k);
             storage_seconds += since(t0);
             return result;
         };
 
         // Right pass: absorb sites L-1 .. 1 and keep each bond's strings for the evaluation
-        // that reads them (owner = bond - 1).
+        // that reads them (home = bond - 1).
         // Each kept in the engine's store (device, host, files) as the solve's boundaries are,
         // and read back once.
         std::map<std::size_t, PlannedHandle> right_states;
@@ -741,18 +741,18 @@ std::vector<SweepResult> measure_rdm_sweeps(std::span<const SweepPair> pairs,
                 keep_right(cut, state);
         }
 
-        // Left sweep: evaluate at each owner site, then absorb it.
+        // Left sweep: evaluate at each home site, then absorb it.
         auto left_state = load(dmrg_detail::string_vacuum(mps.front().left_index(), 0U, false));
         for (std::size_t site = 0; site < k; ++site) {
             const auto& indices = selected.works[site];
             if (!indices.empty()) {
                 const auto& works = plan.works_[site];
-                // X: each needed right string carried through the centre with its owner's step.
+                // X: each needed right string carried through the centre with its home's step.
                 State right_state = [&] {
                     const auto t0 = Clock::now();
                     auto layout = std::move(right_layouts.at(site + 1U));
-                    auto values =
-                        backend.expand(*right_states.at(site + 1U), whole_state_expansion(layout));
+                    auto values = backend.expand(*right_states.at(site + 1U),
+                                                 whole_state_expansion(layout), layout);
                     right_states.erase(site + 1U);
                     right_layouts.erase(site + 1U);
                     storage_seconds += since(t0);
@@ -910,25 +910,29 @@ std::vector<SweepResult> measure_rdm_sweeps(std::span<const SweepPair> pairs,
             const auto bisect = [&](auto&& self, std::size_t begin, std::size_t end) -> void {
                 auto selected = select(transition, groups[begin], groups[end - 1U] + 1U);
                 // QR scheduling is local to each process; its footprint repeats on each rank.
-                planning::PlanningBackend planner(backend.devices(), backend.chunk_elements(), 0U,
-                                                  backend.factorization_providers().size() /
-                                                      device_factorizations_per_gpu);
-                planner.replay = true;
-                auto work = prepare(pairs[p], planner, true);
-                SweepResult ignored;
-                ignored.values.resize(request.nslots);
-                if (fock)
-                    ignored.fock_values.resize(request.nslots);
-                sweep(ignored, std::move(work), selected, planner, true);
-                planner.flush_gauge();
+                const auto count = [&]<class Planner>() {
+                    Planner planner(backend.devices(), backend.chunk_elements(), 0U,
+                                    backend.factorization_providers().size() /
+                                        device_factorizations_per_gpu);
+                    planner.replay = true;
+                    auto work = prepare(pairs[p], planner, true);
+                    SweepResult ignored;
+                    ignored.values.resize(request.nslots);
+                    if (fock)
+                        ignored.fock_values.resize(request.nslots);
+                    sweep(ignored, std::move(work), selected, planner, true);
+                    planner.flush_gauge();
+                    return planner.peak;
+                };
+                const auto peak = count.template operator()<planning::PlanningBackend>();
                 for (std::size_t d = 0; d < capacities.size(); ++d)
-                    if (planner.peak[d] > capacities[d]) {
+                    if (peak[d] > capacities[d]) {
                         if (end - begin == 1U)
-                            throw std::runtime_error(
-                                "RDM first-site group " + std::to_string(groups[begin]) +
-                                " device " + std::to_string(d) + " requires " +
-                                std::to_string(planner.peak[d]) + " bytes; capacity " +
-                                std::to_string(capacities[d]) + " bytes");
+                            throw std::runtime_error("RDM first-site group " +
+                                                     std::to_string(groups[begin]) + " device " +
+                                                     std::to_string(d) + " requires " +
+                                                     std::to_string(peak[d]) + " bytes; capacity " +
+                                                     std::to_string(capacities[d]) + " bytes");
                         const auto middle = begin + (end - begin) / 2U;
                         self(self, begin, middle);
                         self(self, middle, end);

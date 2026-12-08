@@ -33,19 +33,13 @@ public:
     HostPlannedBackend(const HostPlannedBackend&) = delete;
     HostPlannedBackend& operator=(const HostPlannedBackend&) = delete;
 
-    PlannedHandle load(std::vector<double> values) override;
+    PlannedHandle load(BatchedState state, std::size_t orbitals) override;
     PlannedStepResult step(std::span<const std::uint64_t> words, std::span<const double> site,
                            PlannedHandle source, std::span<const double> bra) override;
-    [[nodiscard]] ReducedBlockMatrix step_density(std::span<const std::vector<std::uint64_t>> words,
-                                                  std::span<const std::vector<double>> sites,
-                                                  std::span<const double> weights,
-                                                  std::span<const double> bra, PlannedHandle source,
-                                                  ReducedBlockMatrix density,
-                                                  double noise) override;
     PlannedHandle keep(const PlannedValues& values, const BatchedLayout& from,
                        const BatchedLayout& to) override;
-    PlannedHandle expand(const PlannedValues& stored,
-                         const BatchedAdjointExpansion& expansion) override;
+    PlannedHandle expand(const PlannedValues& stored, const BatchedAdjointExpansion& expansion,
+                         const BatchedLayout& logical) override;
     std::vector<double> inner_products(const PlannedValues& left, const BatchedLayout& left_layout,
                                        const PlannedValues& right,
                                        const BatchedLayout& right_layout,

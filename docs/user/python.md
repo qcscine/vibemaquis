@@ -194,6 +194,30 @@ Read the [pending restart request warning](../api/pyscf.md#pending-restart-reque
 before writing custom solve loops or reusing a solver outside PySCF's drivers.
 Give each solver its own explicit `chkp` path; sharing one is unsupported.
 
+## Several nodes
+
+A direct run or a PySCF calculation with `DMRGCI` spreads over nodes once you pass an
+[mpi4py](https://mpi4py.readthedocs.io) communicator. Build with MPI
+(`CMAKE_ARGS="-DVM_ENABLE_CUDA=ON -DVM_ENABLE_MPI=ON" pip install ".[mpi]"`, which also
+installs mpi4py; both must use the same MPI) and configure your MPI launcher to place one
+process per GPU on one node and across nodes, with one visible GPU per process. Every rank runs the whole script and gets the same results:
+
+```python
+from mpi4py import MPI
+import vibemaquis as vm
+
+vm.set_communicator(MPI.COMM_WORLD)
+```
+```sh
+srun --nodes=2 --ntasks-per-node=4 --gpus-per-task=1 python casscf.py
+```
+
+The runs need `vm.Execution(backend="cuda")`. Without a communicator every process runs alone.
+
+Set `vm.Execution(max_memory=...)` per process, about node memory divided by processes
+per node. Stored boundaries use this budget less the process's resident memory at engine
+start; set `scratch_dir` explicitly to permit disk storage beyond the budget.
+
 ## Errors
 
 By default, a status other than converged raises `vm.RunError`; its `result` attribute holds

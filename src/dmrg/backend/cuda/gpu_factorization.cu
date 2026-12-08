@@ -154,49 +154,6 @@ DenseSvd GpuFactorization::svd(const DenseMatrix<double>& input) const {
     return result;
 }
 
-DenseEigen GpuFactorization::eigen(DenseMatrix<double> input) const {
-    if (input.rows() != input.cols() || input.rows() == 0U)
-        throw std::invalid_argument("symmetric eigensolve requires a nonempty square matrix: got " +
-                                    vm::base::text(input.rows()) + "x" +
-                                    vm::base::text(input.cols()));
-    if (!accepts(input.rows(), input.cols()))
-        return dense_eigen(std::move(input));
-    const auto& m = *impl_;
-    const cuda_detail::CurrentDevice restore;
-    check(cudaSetDevice(m.device), "select device for density eigensolve");
-    const int n = static_cast<int>(input.rows());
-    int lwork = 0, info = 0;
-    check(cusolverDnDsyevd_bufferSize(m.handle, CUSOLVER_EIG_MODE_VECTOR, CUBLAS_FILL_MODE_UPPER, n,
-                                      nullptr, n, nullptr, &lwork),
-          "query cuSOLVER symmetric eigen workspace");
-    Buffers buffers(m.stream);
-    auto* a = buffers.get<double>(input.size());
-    auto* w = buffers.get<double>(input.rows());
-    auto* status = buffers.get<int>(1U);
-    auto* work = buffers.get<double>(static_cast<std::size_t>(std::max(lwork, 1)));
-    std::vector<double> values(input.rows());
-    check(cudaMemcpyAsync(a, input.data(), input.size() * sizeof(double), cudaMemcpyHostToDevice,
-                          m.stream),
-          "upload density");
-    check(cusolverDnDsyevd(m.handle, CUSOLVER_EIG_MODE_VECTOR, CUBLAS_FILL_MODE_UPPER, n, a, n, w,
-                           work, lwork, status),
-          "diagonalize density");
-    check(cudaMemcpyAsync(input.data(), a, input.size() * sizeof(double), cudaMemcpyDeviceToHost,
-                          m.stream),
-          "download density eigenvectors");
-    check(cudaMemcpyAsync(values.data(), w, values.size() * sizeof(double), cudaMemcpyDeviceToHost,
-                          m.stream),
-          "download density eigenvalues");
-    check(cudaMemcpyAsync(&info, status, sizeof(int), cudaMemcpyDeviceToHost, m.stream),
-          "download density eigen status");
-    check(cudaStreamSynchronize(m.stream), "complete density eigensolve");
-    if (info != 0)
-        throw std::runtime_error("cuSOLVER symmetric eigensolve failed: " + vm::base::text(info) +
-                                 " for a " + vm::base::text(input.rows()) + "x" +
-                                 vm::base::text(input.cols()) + " matrix");
-    return {std::move(input), std::move(values)};
-}
-
 DenseQr GpuFactorization::qr(DenseMatrix<double> input) const {
     const auto rows = input.rows(), cols = input.cols();
     const auto rank = std::min(rows, cols);

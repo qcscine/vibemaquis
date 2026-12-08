@@ -83,22 +83,23 @@ struct SingleComplementKey {
 };
 
 // Immutable, MPS-independent coefficient and transition plan. A solve shares one
-// plan across all directional sweeps; its borrowed terms must outlive the plan.
+// plan across all directional sweeps; only its compact sweep terms remain after construction.
 class BoundaryCoefficientPlan {
 public:
     BoundaryCoefficientPlan(std::span<const PG> orbital_irreps, std::span<const TaggedTerm> terms,
                             const std::shared_ptr<vm::execution::TaskExecutor>& executor = {});
+    [[nodiscard]] std::span<const TaggedTerm> terms() const noexcept;
     [[nodiscard]] OperatorIdentity stored_identity(OperatorIdentity identity) const;
     // Unfiltered, value-free members. Side decisions must use these global keys.
     [[nodiscard]] std::span<const SymbolicMember> global_members(bool right, std::size_t cut) const;
     // The step the global recurrence recorded from every member at `cut`, towards the other
-    // end (owner thread on first use, like global_members).
+    // end (home thread on first use, like global_members).
     [[nodiscard]] const RecordedStep& global_step(bool right, std::size_t cut) const;
 
     [[nodiscard]] std::span<const NormalPairExpansion>
-    normal_pair_expansions(bool right, std::size_t first, std::size_t width = 2U) const;
-    // Fills the lazy tables a sweep reads (global members, every bond's normal-pair expansions),
-    // on the owner thread; afterwards any thread may read them.
+    normal_pair_expansions(bool right, std::size_t first) const;
+    // Fills the lazy global members and recurrence steps a sweep reads,
+    // on the home thread; afterwards any thread may read them.
     void fill_tables() const;
 
 private:

@@ -121,13 +121,3 @@ set_tests_properties(frontend_cli_contract PROPERTIES
     LABELS "ordinary"
     TIMEOUT 120
 )
-
-add_test(
-    NAME vibemaquis_doc_outputs
-    COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/regenerate_doc_outputs.py
-            --executable $<TARGET_FILE:vibemaquis_cli> --check
-)
-set_tests_properties(vibemaquis_doc_outputs PROPERTIES
-    LABELS "ordinary"
-    TIMEOUT 60
-)

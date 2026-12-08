@@ -72,11 +72,11 @@ public:
             return *state_;
         }
         [[nodiscard]] std::mutex& measurement_mutex() const noexcept { return *mutex_; }
-        [[nodiscard]] const WF& owner() const noexcept { return owner_; }
+        [[nodiscard]] const WF& owner() const noexcept { return gpu_home_; }
 
     private:
         friend class WFAccess;
-        WF owner_;
+        WF gpu_home_;
         const dmrg_detail::WFMetadata* metadata_ = nullptr;
         const dmrg_detail::RetainedBackendState* state_ = nullptr;
         std::mutex* mutex_ = nullptr;

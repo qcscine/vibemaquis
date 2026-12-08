@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <iomanip>
 #include <ios>
@@ -159,7 +160,9 @@ void gpu_action_json(
                                       {"exchange_stream_seconds", &action->exchange_stream_seconds},
                                       {"spill_seconds", &action->spill_seconds},
                                       {"spill_bytes", &action->spill_bytes},
-                                      {"spill_counts", &action->spill_counts}}) {
+                                      {"spill_counts", &action->spill_counts},
+                                      {"graph_counts", &action->graph_counts},
+                                      {"matrix_work", &action->matrix_work}}) {
         out << ",\"" << name << "\":";
         device_table_json(out, *table);
     }
@@ -270,14 +273,17 @@ void complete_history(YAML::Node record, const vibemaquis::dmrg_detail::ScalarPh
     if (timing == nullptr)
         return;
     auto current = record["timing"];
-    auto segment = YAML::Clone(current);
-    segment.remove("update_phases");
+    YAML::Node segment(YAML::NodeType::Map);
+    for (const auto& field : current)
+        if (field.first.Scalar() != "update_phases")
+            segment[field.first.Scalar()] = YAML::Clone(field.second);
     segment["wall_seconds"] = record["wall_seconds"].as<double>();
     segment["operation"] = YAML::Clone(record["operation"]);
     segment["configuration"] = record["configuration"];
     YAML::Node segments(YAML::NodeType::Sequence);
-    if (!timing->restart_record.empty()) {
-        const auto previous = YAML::Load(timing->restart_record);
+    if (timing->restart_record) {
+        // Inserting nodes joins yaml-cpp arenas; keep new snapshots out of the history cache.
+        const auto previous = YAML::Clone(*timing->restart_record);
         for (const auto& root : previous["roots"]) {
             const auto index = root["root_index"].as<std::size_t>();
             if (index >= record["roots"].size()) {
@@ -443,21 +449,45 @@ void roots_json(std::ostringstream& out, const std::vector<vibemaquis::RootResul
 
 } // namespace
 
-bool has_operation_timing(std::string_view record) {
+ResultHistory parse_result_history(std::string_view record) {
     if (record.empty())
+        return {};
+    auto root = YAML::Load(std::string(record));
+    const auto trim = [](YAML::Node action) {
+        if (!action || !action.IsMap() || !action["matrix_work"])
+            return;
+        YAML::Node counters(YAML::NodeType::Map);
+        for (const auto& field : action["matrix_work"])
+            if (field.first.Scalar().find('/') == std::string::npos)
+                counters[field.first.Scalar()] = field.second;
+        action["matrix_work"] = counters;
+    };
+    auto timing = root["timing"];
+    if (timing && timing.IsMap()) {
+        trim(timing["setup"]["gpu_action"]);
+        for (auto update : timing["update_phases"])
+            trim(update["gpu_action"]);
+        for (auto segment : timing["segments"])
+            trim(segment["setup"]["gpu_action"]);
+    }
+    // Detach retained history from yaml-cpp's arena of discarded shape nodes.
+    return std::make_shared<const YAML::Node>(YAML::Clone(root));
+}
+
+bool has_operation_timing(const ResultHistory& record) {
+    if (!record)
         return true;
-    const YAML::Node root = YAML::Load(std::string(record));
-    const YAML::Node operation = root["operation"];
+    const YAML::Node operation = (*record)["operation"];
     if (!operation || !operation.IsMap())
         return false;
     const YAML::Node seconds = operation["seconds"];
     return seconds && seconds.IsMap();
 }
 
-std::optional<vibemaquis::WarmupResult> warmup_from_record(std::string_view record) {
-    if (record.empty())
+std::optional<vibemaquis::WarmupResult> warmup_from_record(const ResultHistory& record) {
+    if (!record)
         return {};
-    const auto node = YAML::Load(std::string(record))["warmup"];
+    const auto node = (*record)["warmup"];
     if (!node || node.IsNull())
         return {};
     vibemaquis::WarmupResult warmup;
@@ -471,10 +501,37 @@ std::optional<vibemaquis::WarmupResult> warmup_from_record(std::string_view reco
     return warmup;
 }
 
-std::vector<std::optional<double>> earlier_root_energies(std::string_view record) {
-    if (record.empty())
+std::string compact_result_history(const ResultHistory& record) {
+    if (!record)
         return {};
-    const auto roots = YAML::Load(std::string(record))["roots"];
+    YAML::Node summary(YAML::NodeType::Map);
+    if (has_operation_timing(record))
+        summary["operation"]["seconds"] = YAML::Node(YAML::NodeType::Map);
+    if ((*record)["warmup"])
+        summary["warmup"] = (*record)["warmup"];
+    summary["roots"] = YAML::Node(YAML::NodeType::Sequence);
+    for (const auto& root : (*record)["roots"]) {
+        YAML::Node saved(YAML::NodeType::Map);
+        saved["root_index"] = root["root_index"];
+        saved["sweeps"] = YAML::Node(YAML::NodeType::Sequence);
+        const auto sweeps = root["sweeps"];
+        const auto first = sweeps.size() > 2U ? sweeps.size() - 2U : 0U;
+        for (auto i = first; i < sweeps.size(); ++i) {
+            YAML::Node sweep(YAML::NodeType::Map);
+            for (const auto* field : {"energy", "maximum_discarded_weight"})
+                if (sweeps[i][field])
+                    sweep[field] = sweeps[i][field];
+            saved["sweeps"].push_back(sweep);
+        }
+        summary["roots"].push_back(saved);
+    }
+    return YAML::Dump(summary);
+}
+
+std::vector<std::optional<double>> earlier_root_energies(const ResultHistory& record) {
+    if (!record)
+        return {};
+    const auto roots = (*record)["roots"];
     std::vector<std::optional<double>> energies(roots.size());
     for (const auto& root : roots) {
         const auto sweeps = root["sweeps"];
@@ -483,6 +540,23 @@ std::vector<std::optional<double>> earlier_root_energies(std::string_view record
                 sweeps[sweeps.size() - 2U]["energy"].as<double>();
     }
     return energies;
+}
+
+std::vector<double> previous_root_discarded_weights(const ResultHistory& record) {
+    if (!record)
+        return {};
+    const auto roots = (*record)["roots"];
+    std::vector<double> weights(roots.size(), 1.0);
+    for (const auto& root : roots) {
+        const auto sweeps = root["sweeps"];
+        if (sweeps.size() == 0U)
+            continue;
+        const double weight = sweeps[sweeps.size() - 1U]["maximum_discarded_weight"].as<double>();
+        if (!std::isfinite(weight) || weight < 0.0)
+            throw std::runtime_error("checkpoint previous discarded weight is invalid");
+        weights.at(root["root_index"].as<std::size_t>()) = weight;
+    }
+    return weights;
 }
 
 std::string dmrg_result_to_yaml(const vibemaquis::DMRGResult& result,

@@ -145,9 +145,9 @@ common_shapes(std::span<const MpsTensor> bra, std::span<const MpsTensor> ket) {
     return out;
 }
 
-PlannedState load_state(PlannedBackend& backend, BatchedState state) {
-    auto layout = std::move(state.layout);
-    return {backend.load(std::move(state.values)), std::move(layout)};
+PlannedState load_state(PlannedBackend& backend, BatchedState state, std::size_t orbitals) {
+    auto layout = state.layout;
+    return {backend.load(std::move(state), orbitals), std::move(layout)};
 }
 
 PlannedState step_state(PlannedBackend& backend, const RecordedStep& step, PlannedState source,
@@ -222,7 +222,7 @@ double overlap(PlannedBackend& backend, std::span<const MpsTensor> bra,
         padded = common_shapes(bra, ket);
     const std::span<const MpsTensor> b = norm ? bra : std::span<const MpsTensor>(padded.first);
     const std::span<const MpsTensor> k = norm ? ket : std::span<const MpsTensor>(padded.second);
-    auto state = load_state(backend, string_vacuum(k.front().left_index(), 0U, false));
+    auto state = load_state(backend, string_vacuum(k.front().left_index(), 0U, false), k.size());
     for (std::size_t site = 0U; site < k.size(); ++site) {
         const auto step = carry_root(state.layout);
         state = step_state(backend, step, std::move(state), k[site], norm ? nullptr : &b[site],
@@ -230,7 +230,7 @@ double overlap(PlannedBackend& backend, std::span<const MpsTensor> bra,
     }
     // Closed by the identity on the last bond (one sector of dimension one).
     const auto closing =
-        load_state(backend, string_vacuum(k.back().right_index(), k.size(), false));
+        load_state(backend, string_vacuum(k.back().right_index(), k.size(), false), k.size());
     const auto at = state.layout.find(string_identity(root_string));
     if (!at)
         throw std::logic_error("MPS overlap lost its root string: closing the " +

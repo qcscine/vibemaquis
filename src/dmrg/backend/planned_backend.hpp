@@ -17,6 +17,7 @@ namespace vibemaquis {
 class BatchedLayout;
 class ReducedBlockMatrix;
 struct BatchedAdjointExpansion;
+struct BatchedState;
 class DenseFactorizationProvider;
 class Su2PairCoupledBasis;
 
@@ -78,6 +79,7 @@ struct PlannedReport {
     DeviceTable stream_seconds, host_seconds, flops, bytes;
     DeviceTable devices{}, transfer_bytes{}, transfer_counts{}, exchange_stream_seconds{};
     DeviceTable spill_seconds{}, spill_bytes{}, spill_counts{};
+    DeviceTable graph_counts{}, matrix_work{};
 };
 
 // Where a sweep's planned work runs: boundary values, planned steps and the prepared action with
@@ -85,8 +87,11 @@ struct PlannedReport {
 class PlannedBackend {
 public:
     virtual ~PlannedBackend() = default;
+    [[nodiscard]] virtual bool gpu_homes() const { return false; }
 
-    [[nodiscard]] virtual PlannedHandle load(std::vector<double> values) = 0;
+    // Initial values carry their identities, geometry and side; ownership never depends on
+    // whichever action or boundary step first consumes them.
+    [[nodiscard]] virtual PlannedHandle load(BatchedState state, std::size_t orbitals) = 0;
     // The devices' report since the last call (none without devices; every rank calls).
     [[nodiscard]] virtual PlannedReport take_report() { return {}; }
     // The step `words` plans, on the site's blocks (`site`, concatenated column-major) and the
@@ -96,19 +101,14 @@ public:
     [[nodiscard]] virtual PlannedStepResult step(std::span<const std::uint64_t> words,
                                                  std::span<const double> site, PlannedHandle source,
                                                  std::span<const double> bra = {}) = 0;
-    // Complete step members form sector Grams; this ends the prepared action.
-    [[nodiscard]] virtual ReducedBlockMatrix
-    step_density(std::span<const std::vector<std::uint64_t>> words,
-                 std::span<const std::vector<double>> sites, std::span<const double> weights,
-                 std::span<const double> bra, PlannedHandle source, ReducedBlockMatrix density,
-                 double noise) = 0;
     // Keeps the members of `to` (a trimmed copy of `from`) out of `values` in `from` as a stored
     // state, read once by expand: in host memory while the budget allows, else in a file.
     [[nodiscard]] virtual PlannedHandle keep(const PlannedValues& values, const BatchedLayout& from,
                                              const BatchedLayout& to) = 0;
     // A stored state's values (`expansion.stored`) expanded to the layout it is read in.
     [[nodiscard]] virtual PlannedHandle expand(const PlannedValues& stored,
-                                               const BatchedAdjointExpansion& expansion) = 0;
+                                               const BatchedAdjointExpansion& expansion,
+                                               const BatchedLayout& logical) = 0;
     // Per pair, the inner product of member (a_class, a_member) of `left` and (b_class, b_member)
     // of `right` over the blocks they share.
     [[nodiscard]] virtual std::vector<double> inner_products(const PlannedValues& left,

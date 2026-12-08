@@ -176,7 +176,7 @@ struct UpdatePhaseWallSecondsProgress {
     double descriptor = 0.0;
     double diagonal = 0.0;
     double local_solve = 0.0;
-    double white = 0.0;
+    double noise = 0.0;
     double split = 0.0;
     double gauge = 0.0;
     double boundary = 0.0;

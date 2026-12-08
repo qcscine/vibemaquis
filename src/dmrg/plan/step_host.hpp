@@ -59,8 +59,7 @@ inline void run_calls_host(const StepCalls& calls, Word round,
         host_for(executor, calls.count[r], [&](Index i) {
             const Index e = calls.first[r] + i;
             host_gemm(false, k[4], k[5], k[6], calls.a[e], k[7], calls.b[e], k[8],
-                      k[2] == step_accumulate || k[2] == step_open, calls.c[e], k[9],
-                      k[2] == step_open ? as_double(k[1]) : 1.0);
+                      k[2] == step_accumulate, calls.c[e], k[9], as_double(k[11]), k[10] != 0U);
         });
     }
 }

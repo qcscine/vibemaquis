@@ -52,6 +52,17 @@ void run(vm::execution::Communicator& ranks) {
         return std::pair{matrices[b].rows(), matrices[b].cols()};
     };
     const auto input = [&](std::size_t b, const auto& use) { use(matrices[b]); };
+    const auto digest = [&](std::size_t b) {
+        return detail::split_input_digest({matrices[b].data(), matrices[b].size()});
+    };
+    const auto select_all = [](std::span<DenseSvd> factors) {
+        std::vector<std::vector<std::size_t>> selected(factors.size());
+        for (std::size_t b = 0U; b < factors.size(); ++b) {
+            selected[b].resize(factors[b].singular.size());
+            std::iota(selected[b].begin(), selected[b].end(), 0U);
+        }
+        return selected;
+    };
     std::array<Provider, 2U> providers;
     const std::array<const DenseFactorizationProvider*, 2U> on{&providers[0], &providers[1]};
     // Unequal lane counts must still yield the same global assignment on every rank.
@@ -66,7 +77,7 @@ void run(vm::execution::Communicator& ranks) {
             return p == nullptr ? dense_svd(m) : p->svd(m);
         };
         (void)detail::factorize_split(reference, {.executor = &executor, .factorizations = devices},
-                                      shape, input, svd);
+                                      shape, digest, input, svd, select_all);
         // Also exercise one-sided and scalar-only factors as used by state-average/density splits.
         for (const unsigned mode : {0U, 1U, 2U}) {
             std::fill(calls.begin(), calls.end(), 0U);
@@ -82,7 +93,7 @@ void run(vm::execution::Communicator& ranks) {
             };
             (void)detail::factorize_split(
                 factors, {.executor = &executor, .factorizations = devices, .ranks = &ranks}, shape,
-                input, counted, mode != 2U);
+                digest, input, counted, select_all);
             std::vector<std::uint64_t> all_calls(calls.size() * ranks.size());
             ranks.gather(std::as_bytes(std::span(calls)),
                          std::as_writable_bytes(std::span(all_calls)));
@@ -109,10 +120,6 @@ void run(vm::execution::Communicator& ranks) {
             }
             expect(mode != 0U || std::ranges::any_of(calls, [](auto n) { return n != 0U; }),
                    "every rank factorizes some blocks");
-            if (mode == 2U)
-                expect(ranks.rank() == 0U ||
-                           std::ranges::all_of(calls, [](auto n) { return n == 0U; }),
-                       "density ownership remains on root");
         }
     }
     std::vector<DenseSvd> factors(matrices.size());
@@ -123,17 +130,16 @@ void run(vm::execution::Communicator& ranks) {
         try {
             (void)detail::factorize_split(
                 factors, {.executor = &executor, .factorizations = on, .ranks = &ranks}, shape,
-                [&](std::size_t b, const auto& use) {
+                [&](std::size_t b) {
                     if (b == 0U && ranks.rank() == 1U) {
-                        if (mode == 1U)
-                            throw std::runtime_error("non-root input failure");
-                        if (mode == 2U) {
-                            auto changed = dense_transpose_copy(dense_transpose_copy(matrices[b]));
-                            changed.data()[0] += 1.0;
-                            use(changed);
-                            return;
-                        }
+                        if (mode == 2U)
+                            return digest(b) + 1U;
                     }
+                    return digest(b);
+                },
+                [&](std::size_t b, const auto& use) {
+                    if (mode == 1U && ranks.rank() == 1U)
+                        throw std::runtime_error("non-root input failure");
                     input(b, use);
                 },
                 [&](std::size_t b, const DenseMatrix<double>& m,
@@ -141,7 +147,8 @@ void run(vm::execution::Communicator& ranks) {
                     if (mode == 3U && b < 4U && ranks.rank() == 1U)
                         throw std::runtime_error("non-root host failure");
                     return p == nullptr ? dense_svd(m) : p->svd(m);
-                });
+                },
+                select_all);
         } catch (const std::runtime_error& e) {
             threw = true;
             const std::string message(e.what());
@@ -158,9 +165,12 @@ void run(vm::execution::Communicator& ranks) {
     }
     // Empty splits still agree and exchange without special payloads.
     factors.clear();
-    (void)detail::factorize_split(factors, {.ranks = &ranks}, shape, input,
-                                  [](std::size_t, const DenseMatrix<double>& m,
-                                     const DenseFactorizationProvider*) { return dense_svd(m); });
+    (void)detail::factorize_split(
+        factors, {.ranks = &ranks}, shape, digest, input,
+        [](std::size_t, const DenseMatrix<double>& m, const DenseFactorizationProvider*) {
+            return dense_svd(m);
+        },
+        select_all);
 }
 } // namespace
 

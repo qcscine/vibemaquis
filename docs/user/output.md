@@ -7,7 +7,7 @@ are described in the [CLI reference](input.md).
 ## Numerical accuracy
 
 A hard bond cap through tied Schmidt weights can give different retained states across
-providers or GPU counts. Explicit White densities have a squared-conditioning floor.
+providers or GPU counts.
 Near-zero spin densities, mutual information and contracted RDMs have limited relative
 accuracy through subtraction; use absolute tolerances and check convergence.
 The supported energy scale is up to about $10^5$ hartree at the default $10^{-8}$ hartree
@@ -118,7 +118,7 @@ with h5py.File("measurements.h5", "r") as f:
 | `output.measure` | Atomic HDF5 file with enabled measurement groups, written after `converged` or `max_sweeps`. |
 
 Output paths must not coincide with inputs or one another, except that `input.restart` may
-equal `output.chkp`. A signal can leave the YAML
+equal `output.chkp`. Only rank 0 of an MPI run writes files. A signal can leave the YAML
 `running`; its history and the checkpoint cover the last committed sweep. A failure before
 publication may leave no new result. SVD compression, measurement or measurement-file failure can occur after
 the final YAML has been saved; check the [CLI exit status](input.md#exit-codes) too.
@@ -311,19 +311,19 @@ initial bonds, including symmetry-required structure.
 | `energy`, `objective`, `objective_kind` | Local solved physical energy, minimized value and kind; sweep-end energies come from the completed state. |
 | `independent_residual_norm` | Independently evaluated local residual after the solve. |
 | `nconstraints`, `numerical_constraint_rank`, `maximum_constraint_leakage` | Orthogonality-constraint count, numerical constraint-space rank and largest post-solve constraint overlap; `null` when inapplicable. |
-| `discarded_weight`, `discarded_fraction` | Absolute weight removed and its fraction; see the White and StateAvg convention below. |
-| `capacity_discarded_weight` | Weight excluded by exact sector capacities: corrected-density eigenweights or squared singular values for SVD/pair splits (including without noise after a shared-root checkpoint start). Shared by averaged roots; noise-free single-root sweeps with orthonormal environments report at most roundoff. |
+| `discarded_weight`, `discarded_fraction` | Absolute weight removed and its fraction; see the single-root and StateAvg convention below. |
+| `capacity_discarded_weight` | Weight excluded by exact sector capacities: squared singular values for ordinary or shared SVD splits (including without noise after a shared-root checkpoint start). Shared by averaged roots; noise-free single-root sweeps with orthonormal environments report at most roundoff. |
 | `maximum_limited` | Cap determined truncation rather than the discarded-fraction cutoff. |
 | `local_niterations`, `nsolves` | Local eigensolver iteration and invocation counts, respectively; `null` when unreported. |
 | `physical_h_napplies`, `independent_residual_napplies` | Physical-H work and its independent-residual-check work, as for root totals. |
 | `stability_gap` | Probe energy minus solved energy (for StateAvg, probe orthogonal to all roots minus highest root energy); negative indicates a lower state. `null` outside a probe. |
 | `wall_seconds` | Update duration. |
 
-Truncation records report the original solved state's squared norm lost to projection into the
-kept basis, before normalization, and that loss divided by its original squared norm. This also
-applies to each StateAvg root. With positive White weight, the basis, cutoff and `maximum_limited`
-use the corrected density's eigenweights, while the reported losses measure the original states.
-Without White these retain their Schmidt-weight meaning.
+Truncation records report the normalized split input's squared norm lost to
+projection into the kept basis, and that loss divided by its squared norm. The
+split input includes any scheduled random-wavefunction perturbation. For StateAvg,
+selection uses ensemble Schmidt weights, while each root reports its own
+projection loss. `maximum_limited` describes the scheduled bond cap.
 
 A failed ground-state local solve can leave a diagnostic update before truncation; its
 retained/truncation fields can still be zero defaults. Other routes may reject a failed
@@ -405,7 +405,7 @@ and calling `run` is not run time.
 The top-level `wall_seconds` encloses the operation through `operation.snapshot_boundary`. Every
 entry of `operation.seconds` is exclusive, and their sum equals that wall time. All entries are emitted,
 including zero-valued intervals and the nonnegative `unaccounted` residual. Nested diagnostics
-below are never added to this sum. Clocks are process-local `steady_clock` observations and do not
+below are never added to this sum. Clocks are rank-local `steady_clock` observations and do not
 force GPU synchronization.
 
 | `seconds` key | Work enclosed |
@@ -431,20 +431,21 @@ force GPU synchronization.
 | `detail_seconds.cleanup_route`, `detail_seconds.cleanup_engine` | Nested cleanup: sweep/boundary destruction; remaining backend destruction after its named children. |
 | `detail_seconds.cleanup_gpu_work`, `detail_seconds.cleanup_factorizations`, `detail_seconds.cleanup_gpu_workers`, `detail_seconds.cleanup_gpu_pool`, `detail_seconds.cleanup_communicators` | Pending GPU work/scratch release; factorization handles; worker-owned streams/lanes/handles; device pool trim; NCCL destruction. |
 | `detail_seconds.cleanup_host`, `detail_seconds.cleanup_threads`, `detail_seconds.cleanup_unattributed` | Measured Hamiltonian/term/integral and pinned-host frees; thread joins; all other cleanup, including unmeasured CLI result/configuration buffer release. |
-| `synchronization` | Explicit solver synchronization. |
-| `mpi_initialize`, `mpi_finalize` | Process initialization and finalization; no MPI calls in this build. |
+| `mpi_initialize`, `synchronization`, `mpi_finalize` | Measured process initialization, explicit solver synchronization and finalization. |
 | `unaccounted` | Time outside a named interval; normally zero. |
 
 Except for the `checkpoint_norm_*` children already included in `checkpoint_validation`,
 `detail_seconds` entries partition their checkpoint/cleanup parents, including nonnegative
 remainders; nested children exclude one another. They are also available as
-`OperationTiming.detail_seconds` in Python and in the CLI trailing record.
+`OperationTiming.detail_seconds` in Python and in the CLI trailing record. MPI finalization
+remains its separate exclusive phase.
 
 An API return record has boundary `api_return`. A result/checkpoint snapshot has boundary
 `before_result_serialization`: it includes prior output work but cannot include its own completed
-write or subsequent teardown. The human Run summary is a snapshot before writing
-that summary. The CLI emits a trailing timing record to stderr after teardown,
-marked `before trailing report`. Its own printing is outside that record.
+write or subsequent teardown/MPI finalization. The human Run summary is a snapshot before writing
+that summary. The CLI emits a rank-local trailing timing record to stderr after teardown and MPI
+finalization, marked `before trailing report`. Its own printing is outside that record. Use the
+largest rank wall as the observed critical wall; rank times are not additive.
 
 ## Nested solver timing: `timing`
 
@@ -503,8 +504,8 @@ phase map appears in `phase_wall_seconds` and `timing.phase_totals`:
 | `descriptor_wall_seconds` | Preparing the effective-H action/descriptors. |
 | `diagonal_wall_seconds` | Preparing the local diagonal/preconditioner. |
 | `local_solve_wall_seconds` | Local eigensolve. |
-| `white_wall_seconds` | Shared-step operator amplitudes and corrected density accumulation; zero without positive White weight. |
-| `split_wall_seconds` | SVD (without White) or density diagonalization (with White), truncation and reconstruction of the site tensors. |
+| `noise_wall_seconds` | In-place random-wavefunction perturbation and normalization; zero without an enabled prefactor. |
+| `split_wall_seconds` | Ordinary or shared SVD, truncation and reconstruction of the site tensors. |
 | `gauge_wall_seconds` | Gauge propagation/commit. |
 | `boundary_wall_seconds` | Updating boundary operators for the next step. |
 | `unattributed_wall_seconds` | Nonnegative remainder of update time after subtracting the named phase times. |
@@ -520,7 +521,7 @@ segments exclude one another; this is a finer breakdown than the phase map.
 | `between` | Driver records/progress between updates. |
 | `merge` | Two-site tensor construction. |
 | `descriptor`, `action_words` | Action preparation outside templates/words, and templates/planner words, respectively. |
-| `solve`, `solve_sum` | Local solve outside nested segments; sums of eigensolver inner products/eigenvectors. |
+| `solve`, `solve_sum` | Local solve outside nested segments; cross-rank sums of eigensolver inner products/eigenvectors. |
 | `split`, `svd`, `truncate`, `assemble` | Split overhead, factorizations, retained-vector selection and site-tensor assembly. |
 | `gauge`, `gauge_wait` | Gauge work and waiting for overlapped gauge work. |
 | `boundary` | Boundary work outside its nested segments. |
@@ -555,14 +556,17 @@ solve's applications and preceding boundary step since the previous report.
 | `host_seconds` | Phase name → per-device worker-thread seconds; excludes `idle`, `wait`, `davidson`. |
 | `flops` | Phase name → per-device floating-point operation counts. |
 | `bytes` | Memory category → per-device bytes, as defined below. |
-| `devices` | Per-GPU process and node identifiers (both zero), and process-local CUDA ordinal. The array index is the GPU index. |
+| `devices` | Per-GPU MPI rank, physical-node root rank and process-local CUDA ordinal. The array index is the global GPU index. |
 | `transfer_bytes`, `transfer_counts` | Planned logical peer payload and invocation counts, below. |
 | `exchange_stream_seconds` | Narrower stream-event intervals around staged exchanges and step reductions, below. |
 | `spill_seconds` | Host steady-clock service and waits: `<operation>.sum` / `<operation>.max`, below. |
 | `spill_bytes`, `spill_counts` | Payload bytes and operation/placement counts for the same spill categories. |
 
-Array entries cover **all GPUs** in local device order. `devices.cuda_ordinal`
-identifies each entry; `devices.mpi_rank` and `devices.node_root` are zero. On restart,
+Array entries cover **all GPUs** in MPI-rank order, then local device order: index
+`rank * local_gpu_count + local_gpu`. `devices.mpi_rank`, `devices.node_root` and
+`devices.cuda_ordinal` identify each entry. `node_root` is the first MPI rank on the
+physical node, from MPI shared-memory membership; it does not assume contiguous
+node ranks. Only rank 0 writes, after gathering all ranks' records. On restart,
 historical rows keep their original layout: select the new sweep or the current
 `timing.segments[]` when comparing layouts. Phase rows that are all zero are
 omitted; device-less reports can have empty maps. Memory rows, when device reporting is
@@ -604,22 +608,22 @@ The phase keys in `stream_seconds`, `host_seconds` and `flops` share this vocabu
 
 | Keys | Meaning |
 |---|---|
-| `idle`, `wait` | Driver work outside engine calls; GPU finished its part and waits for other GPUs or the host, respectively. |
-| `plan`, `plan_exchange` | GPU action plan/tables; exchanging device mix/pack requirements and planning distributed mix groups. |
-| `home_plan` | Device planning of reader stacks and canonical operand homes, including preparing the home metadata download. Single-reader blocks are assigned in parallel; ambiguous homes use the ordered placement rule. |
-| `home_move_plan` | Device planning of reader/unread routes and bounded exchange descriptors for moving operands into their homes. Route rows stay on the device. |
-| `place`, `tables` | Moving states to action cuts; action calls, exchanges and buffers. |
-| `packs`, `mix_groups`, `mixes` | Moving operands into reader homes; distributed mix computation/delivery; local mixes and diagonal terms. |
+| `idle`, `wait` | Driver work outside engine calls; GPU finished its part and waits for other GPUs/ranks/host, respectively. |
+| `plan` | Device resolution of action geometry and tables. |
+| `place`, `tables` | Preparing home storage, reader caches, action calls and buffers. |
+| `mix_groups`, `mixes` | Cached nonpairs, distributed home partials, local sums and diagonal. |
+| `mix_compute`, `mix_reduce` | Local pre-sum GEMMs and combination; exposed final exchange drain on the main stream. Exchange-stream `mix_reduce` covers packing, NCCL, accumulation and scatter; its clock overlaps the main stream. |
 | `capture`, `diagonal`, `solve_setup` | Capturing apply graphs, reducing the diagonal to segments, allocating solve vectors. |
-| `gather`, `stage1`, `stage2`, `finals`, `reduce` | Gather apply inputs, first/second/final contraction graphs, reduce output rows to their owners. |
+| `gather`, `stage1`, `stage2`, `finals`, `reduce` | Gather apply inputs, first/second/final contraction graphs, reduce output rows to ranks. |
 | `davidson` | Eigensolver vector work between applies. |
-| `step_plan`, `step_exchange`, `step_place` | Boundary-step plan/tables, exchanging source requirements, placing source/destination cuts. |
-| `step_gather`, `step_prepare` | Gathering source sub-slabs; preparing step site/buffers/calls. |
+| `step_plan`, `step_place` | Boundary-step plans, source views and destination homes. |
+| `step_gather`, `step_prepare` | Gathering actual-read nonpairs; preparing step site, buffers and calls. |
 | `step_phase_a`, `step_rounds`, `step_drain` | Source combinations into temporaries, destination rounds with overlapped reductions, final reduction drain. |
-| `fetch`, `store`, `trim` | Reading a stored state from tiers, moving it to the host tier, copying kept state members. |
-| `pair_plan`, `pair_place`, `pair_copy_plan` | Measurement inner products: host planning; moving a loaded state to its cuts; planning the copies' exchange on the host. |
-| `pair_pack`, `pair_exchange` | Measurement inner products: copying needed columns side by side on the GPU; receiving peer GPUs' columns. |
-| `pair_products`, `pair_read`, `pair_sum` | Measurement inner products: the GEMMs; reading their sums back; adding the GPUs' sums. |
+| `step_layout`, `step_cleanup` | Destination identities/views and completed step resource release. |
+| `step_action_cleanup`, `step_slot_wait` | Previous action resource release; waiting to reuse a complete-output reduction slot. |
+| `fetch`, `store` | Reading a stored state from tiers and moving it to the host tier. |
+| `pair_exchange` | Receiving nonpair operands for measurement products. |
+| `pair_products`, `pair_sum` | Device member reductions and completed-pair readback, then summing contributions on the host. |
 
 `host_seconds.lookahead_storage_plan` measures canonical stored-boundary layout
 planning on the background lookahead thread. The report repeats that one host
@@ -627,26 +631,33 @@ duration in every device slot; do not sum it across GPUs. It can overlap the
 current action/solve and is attributed when the lookahead is joined, so it is
 not an additional exclusive update phase. It has no stream-time or FLOP row.
 
-### Runtime transfers and host work
+### Runtime transfers and rank host work
 
 `gpu_action.transfer_bytes` uses keys `<class>.<direction>`, where direction is
 `intra_send`, `intra_receive`, `inter_send` or `inter_receive`. Values are bytes per
-GPU since the preceding report, excluding self copies. Only intra-node traffic
-is present in this build. Counts come from the
+GPU since the preceding report, excluding self copies. Physical-node identity,
+not process identity, distinguishes intra/inter traffic. Counts come from the
 executed plans and padded collective segments; no dryrun is needed.
 
 | Class | Payload / corresponding stream interval |
 |---|---|
-| `action_pack_left`, `action_pack_right` | Operand relocation to reader homes, including unread blocks and unavoidable extra-reader copies. Both contribute to `exchange_stream_seconds.packs`; left and right exchanges execute in order. |
-| `action_mix` | Distributed mix outputs; `exchange_stream_seconds.mix_groups` excludes their GEMMs. |
-| `placement` | Ownership changes in `at_cuts`, including step placement; `exchange_stream_seconds.place`. |
-| `boundary_expand` | Stored-boundary materialization/adjoint expansion; `exchange_stream_seconds.fetch` excludes tier reads and local block reconstruction. |
-| `step_source` | Step source sub-slabs gathered from their current homes; `exchange_stream_seconds.step_gather`. |
-| `step_reduce` | Each round/cut intersection reduced to its owner; `exchange_stream_seconds.step_reduce` on the communication stream. |
-| `storage_trim` | Kept members gathered from operand homes into canonical storage cuts; `exchange_stream_seconds.trim`. An ownership change before trimming counts as `placement`. |
-| `apply_allgather`, `apply_reduce_scatter` | Each effective-H apply's padded vector segment; existing `stream_seconds.gather` / `reduce`. Includes independent residual and endpoint applies. |
-| `diagonal_reduce_scatter` | One padded diagonal segment per preparation; existing `stream_seconds.diagonal`. |
-| `pair_pack_left`, `pair_pack_right` | Measurement operand copies; shared `exchange_stream_seconds.pair_exchange` when present. |
+| `action_mix` | Distributed mix outputs; GPU homes uses pruned centre-site partials reduced to their reader once per bond. |
+| `action_single_cache` | Actual-read canonical singles cached once per prepared bond. |
+| `action_scalar_cache` | Actual-read canonical scalars cached once per prepared bond. |
+| `action_diagonal` | Packed scalar diagonal vectors copied once per reader at preparation. |
+| `step_source` | Actual-read nonpairs gathered into a reader cache. Timed by `exchange_stream_seconds.step_gather`. |
+| `step_reduce` | S/H partials reduced to their fixed owner. |
+| `step_switch` | AB-to-PQ partials reduced to PQ owners at the complement switch. |
+| `step_complete` | Completed-output linear combinations reduced to their owners. |
+| `apply_allgather`, `apply_reduce_scatter` | Each effective-H apply's padded vector segment; `stream_seconds.gather` / `reduce`. Includes independent residual and endpoint applies. |
+| `diagonal_reduce_scatter` | One padded diagonal segment per preparation; `stream_seconds.diagonal`. |
+| `member_stream` | Bounded nonpair streams for measurement inner products. |
+
+Step reductions share `exchange_stream_seconds.step_reduce` on the communication stream.
+Step planning/preparation use `step_plan`/`step_prepare`; all retained programs are
+captured before the source gather. Execution uses `step_phase_a` and `step_rounds`,
+with the source-cache wait in `step_gather`. Per-stage GEMM work is booked under
+`step_phase_a`, `step_rounds` and `step_drain`; execution timers cover the whole packet schedule.
 
 `transfer_counts` has `<class>.<direction>_messages` (nonempty per-peer batch
 sends/receives), `<class>.batches` (locally active batches),
@@ -659,7 +670,7 @@ do not assign that whole interval separately to each side.
 Payloads for all-gather/reduce-scatter are directed logical contributions of one
 padded segment to each peer. Step reductions count each non-root's contribution
 to the owner, including zero-valued partials. These are not wire bytes: NCCL
-forwarding, protocols and padding are opaque. Divide a GPU's
+forwarding, protocols, padding and node aggregation are opaque. Divide a GPU's
 logical bytes by its corresponding interval for effective pattern bandwidth,
 then take the busiest GPU at each bond before summing bonds. Do not add send and
 receive bytes for a send-once total, or sum overlapping clocks.
@@ -670,7 +681,7 @@ the existing compute-ready event wait and end after the reduction; the main
 stream's `step_rounds` and `step_drain` include backpressure and final drain.
 All clocks reuse CUDA events and query completion without synchronizing. An
 unfinished interval can be reported later; counters are recorded when issued.
-`stream_seconds.davidson` includes vector work and waiting for host work
+`stream_seconds.davidson` includes vector work and waiting for host/MPI work
 between applies; `gather`/`reduce` include peer waits within NCCL. Neither subtraction
 of host from stream seconds nor summing their maxima yields pure transfer/wait time.
 `host_seconds.capture` is worker host wall time; its stream interval may include
@@ -678,23 +689,27 @@ host submission gaps, not GPU graph execution. Apply graph execution is
 `stage1` + `stage2` + `finals` on the same GPU.
 
 `timing.setup.rank_telemetry` and each update's `rank_telemetry` map names to arrays
-with one value for this process. Scalar host fields report the same process's observation.
+in **MPI-rank order** (one value per process, including a single-process run).
+Existing scalar host fields remain rank 0's observation. Compare array maxima/minima
+and retain the index to identify the rank; rank wall times are not additive.
 
-| Host key | Meaning |
+| Rank key | Meaning |
 |---|---|
 | `phase.<phase>` | Update phase host wall seconds, including `update` and `unattributed`. |
 | `segment.<segment>` | Exclusive driver segment host wall seconds. |
 | `setup.mps`, `setup.initial_boundary`, `setup.device`, `setup.total` | Setup host wall seconds, accumulated across root sessions. |
-| `mpi.<operation>_seconds`, `_calls`, `_bytes` | Absent in this build. |
+| `mpi.<operation>_seconds`, `_calls`, `_bytes` | Host wall including collective wait, calls and local input payload bytes for `sum`, `max`, `gather`, `broadcast`, `barrier`. Present with MPI; not network bytes. Broadcast counts its payload on each rank. Includes control tables and GPU-report gathers, excludes the rank-table reporting gather itself. |
 | `split.device_svd_seconds` | Local factorization wall until the last device provider finishes, including dispatch and provider uploads/downloads; zero with no device work. |
 | `split.host_svd_seconds` | Local host-lane factorization wall, overlapping device work. |
-| `split.input_agreement_seconds` | Zero in this build. |
-| `split.exchange_seconds` | Zero in this build. |
+| `split.input_agreement_seconds` | MPI split input assembly/hashing, agreement and schedule preparation before local factorization; zero without MPI. |
+| `split.exchange_seconds` | Factor extent/value broadcasts, receiver allocation and agreement after local factorization; zero without MPI. |
 | `split.selection_seconds`, `split.assembly_seconds` | Local truncation selection and reconstruction host wall. |
-| `split.largest_block_rows`, `split.largest_block_cols`, `split.largest_block_seconds`, `split.largest_block_device` | Largest locally factorized block by matrix element count, its factorization wall and provider kind (1 device, 0 host); zero shape if there is no block. |
+| `split.largest_block_rows`, `split.largest_block_cols`, `split.largest_block_seconds`, `split.largest_block_device` | Largest locally factorized block by matrix element count, its factorization wall and provider kind (1 device, 0 host); zero shape if this rank owns no block. The array index identifies the owner. |
 
-SVD blocks are factorized once within this process. No separate split GPU kernel
-time is available.
+Ordinary SVD blocks are factorized once across all ranks; explicit density splits
+retain rank-0 ownership. Device/host SVD wall fields exclude MPI input agreement
+and factor exchange. The enclosing `svd` segment includes these. No separate
+network-only MPI time or split GPU kernel time is available.
 
 ### Measurement sweeps: `measurement_timing[]`
 
@@ -739,3 +754,23 @@ fields retain the original segment's values. Per-device tables, nested setup seg
 and `batched_gpu` are not summed across restarts: use each `segments[]` record for its own
 configuration and device sessions. Within one execution, setup segment times accumulate
 across roots, while setup `gpu_action` reflects the latest session.
+
+CUDA byte telemetry includes device-used, pool-used and pool-reserved snapshots at
+`baseline` (before NCCL), `nccl`, `handles`, `connections`, engine `open`, action
+`prepare` and `report`. Differences of device-used minus pool-reserved separate
+resident memory outside the pool from pooled payload and unused reserved pages;
+these are device-wide observations, including other processes on a shared GPU.
+The dry-run action census emits `pool_peak_per_device` with retained frontend
+operator-view tables and ordered preparation/solve overlap. Random wavefunction
+noise uses bounded host scratch and adds no device allocation or communication.
+
+`device_total` and `action_chunk_bytes` record the exact capacity and runtime chunk
+inputs; use these byte values when matching a dry run to measured allocations.
+The coherent `step_live_device_used`, `step_live_pool_used` and
+`step_live_pool_reserved` triplet is sampled before step graphs, caches and slots
+are released. It selects the largest sampled device-used value across switch
+subprograms; it is not an exhaustive device-memory high-water mark.
+The `capture_before`, `capture_live` and `capture_released` device-used/pool-reserved
+pairs sample before capture, after capture, and the final retained capture resources.
+Capture uses the existing primary streams and handles. These samples include graph residency
+and preparation work queued so far; they do not measure the maximum device usage throughout capture.

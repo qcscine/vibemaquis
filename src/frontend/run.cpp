@@ -286,7 +286,7 @@ execute_configuration(ResolvedConfiguration& config, std::ostream& human_progres
         ExecutionStateRestore restore(config.opts);
         const auto resolved = resolved_configuration_to_json(config);
         const bool serialize_result =
-            (config.writes && config.result_yaml) || serialized_result != nullptr;
+            config.writes && (config.result_yaml || serialized_result != nullptr);
         std::optional<detail::AtomicOutput> result_output;
         std::optional<detail::ExclusiveOutput> progress;
         std::optional<vibemaquis::dmrg_detail::ChkpReservation> measurements_output;
@@ -387,7 +387,8 @@ execute_configuration(ResolvedConfiguration& config, std::ostream& human_progres
             if (serialized_result != nullptr)
                 *serialized_result = std::move(yaml);
         };
-        publish_result(nullptr);
+        if (config.measurements_output && vibemaquis::published(result.status))
+            publish_result(nullptr);
         std::optional<CompressedRoots> compressed;
         std::optional<vm::io::MeasurementCompression> compression;
         if (config.measurements_output && config.measure_bond_dim &&

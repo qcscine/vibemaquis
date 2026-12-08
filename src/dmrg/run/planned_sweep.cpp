@@ -3,7 +3,11 @@
 #include "dmrg/support/weights.hpp"
 
 #include "dmrg/contraction/batched_action.hpp"
+#include "dmrg/plan/gpu_home_ahead.hpp"
+#include "dmrg/plan/step_plan.hpp"
 #include "dmrg/runtime/timeline.hpp"
+#include "dmrg/tensor/su2_two_site_tiles.hpp"
+#include "dmrg/tensor/two_site.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -14,6 +18,18 @@
 #include <utility>
 
 namespace vibemaquis {
+namespace {
+void plan_gpu_home_members(BatchedSweep::SymbolicStep& symbolic, std::size_t orbitals,
+                           std::size_t devices) {
+    const auto full = batched_step_members(*symbolic.step, symbolic.skeleton);
+    const auto kept = batched_step_kept(*symbolic.step, symbolic.skeleton);
+    const auto members = kept.empty() ? full : trim_batched_layout(full, kept);
+    const auto prepared = plan::gpu_home_member_words(members, orbitals, devices);
+    auto& words = symbolic.words.skeleton;
+    words.insert(words.end(), {plan::gpu_home_members_section, prepared.size(), 1});
+    words.insert(words.end(), prepared.begin(), prepared.end());
+}
+} // namespace
 PlannedSweep::PlannedSweep(
     std::shared_ptr<const BoundaryCoefficientPlan> plan, std::span<const PG> irreps,
     std::span<const TaggedTerm> terms, std::span<const MpsTensor> sites, PlannedBackend& engine,
@@ -26,7 +42,7 @@ PlannedSweep::PlannedSweep(
       right_states_(sites.size() + 1U),
       planning_(executor_ ? std::make_shared<vm::execution::TaskExecutor>(executor_->nlanes())
                           : nullptr) {
-    // The coefficient plan's lazy tables, filled on its owner thread: templates are also planned
+    // The coefficient plan's lazy tables, filled on its home thread: templates are also planned
     // on the thread ahead.
     {
         const dmrg_detail::Timeline::Scope filling(dmrg_detail::Segment::tables);
@@ -36,7 +52,7 @@ PlannedSweep::PlannedSweep(
         return;
     // The first sweep reads the boundaries on its far side: built from that end.
     BatchedSweep untouched(plan_, irreps_, sites, first_rightward, records_);
-    auto values = backend_.load(batched_vacuum_state(*plan_, sites, first_rightward).values);
+    auto values = backend_.load(batched_vacuum_state(*plan_, sites, first_rightward), sites.size());
     for (std::size_t site = 0U; site < sites.size(); ++site) {
         const auto cut = untouched.cut();
         const bool report = initial_progress && first_rightward && cut >= 2U;
@@ -60,7 +76,7 @@ void PlannedSweep::replace_suffix(std::span<const MpsTensor> sites, std::size_t 
     for (auto& state : right_states_)
         state.reset();
     BatchedSweep right(plan_, irreps_, sites, true, records_);
-    auto values = backend_.load(batched_vacuum_state(*plan_, sites, true).values);
+    auto values = backend_.load(batched_vacuum_state(*plan_, sites, true), sites.size());
     while (right.cut() > cut)
         step(right, values, sites, false, right.symbolic_step());
     auto [layout, expansion] = canonical_storage(right.layout(), cut, true);
@@ -78,7 +94,7 @@ void PlannedSweep::start_sweep(std::span<const MpsTensor> sites, bool rightward)
         state.reset();
     // No reset() before emplace: it trips a false GCC 14+ -Wmaybe-uninitialized.
     moving_.emplace(plan_, irreps_, sites, !rightward, records_);
-    moving_values_ = backend_.load(batched_vacuum_state(*plan_, sites, !rightward).values);
+    moving_values_ = backend_.load(batched_vacuum_state(*plan_, sites, !rightward), sites.size());
 }
 
 void PlannedSweep::prepare(std::size_t first, bool rightward, const Su2PairCoupledBasis& basis) {
@@ -92,13 +108,13 @@ void PlannedSweep::prepare(std::size_t first, bool rightward, const Su2PairCoupl
                                vm::base::text(first) + ", cut " + vm::base::text(cut));
     std::optional<dmrg_detail::Timeline::Scope> expanding(std::in_place,
                                                           dmrg_detail::Segment::expand);
-    auto read = backend_.expand(*untouched->values, untouched->expansion);
+    auto read = backend_.expand(*untouched->values, untouched->expansion, untouched->layout);
     expanding.reset();
     const auto& left = rightward ? moving_->layout() : untouched->layout;
     const auto& right = rightward ? untouched->layout : moving_->layout();
+    join();
     std::optional<dmrg_detail::Timeline::Scope> timed(std::in_place,
                                                       dmrg_detail::Segment::action_words);
-    join();
     std::optional<BatchedActionTemplates> templates;
     if (ready_.templates && ready_.first == first && ready_.rightward == rightward) {
         // Planned ahead over the members the step left: they are the moving state's.
@@ -106,7 +122,7 @@ void PlannedSweep::prepare(std::size_t first, bool rightward, const Su2PairCoupl
         const auto& b = moving_->layout().classes();
         if (a.size() != b.size() ||
             !std::equal(a.begin(), a.end(), b.begin(), [](const auto& x, const auto& y) {
-                return x.quantum == y.quantum && x.members == y.members;
+                return x.quantum == y.quantum && x.members.size() == y.members.size();
             }))
             throw std::logic_error("planned sweep templates planned for other members: bond " +
                                    vm::base::text(first) + ", " + vm::base::text(a.size()) +
@@ -115,13 +131,23 @@ void PlannedSweep::prepare(std::size_t first, bool rightward, const Su2PairCoupl
         templates = std::move(ready_.templates);
     } else {
         templates = plan_batched_action_templates(left, right, irreps_, first, residuals_[first],
-                                                  plan_.get(), executor_.get());
+                                                  plan_.get(), executor_.get(),
+                                                  backend_.gpu_homes() ? backend_.devices() : 0);
     }
     ready_.templates.reset();
     ready_.moving.reset();
-    operand_members_ = templates->operand_members();
-    const auto words = batched_action_planner_words(*templates, left, right, basis, irreps_, first,
-                                                    backend_.chunk_elements(), backend_.devices());
+    operand_members_ = ready_.operand_members ? std::move(ready_.operand_members)
+                                              : std::optional(templates->operand_members());
+    const auto canonical = backend_.gpu_homes()
+                               ? std::optional(plan::gpu_home_canonical_layout(moving_->layout()))
+                               : std::nullopt;
+    const std::array<const BatchedLayout*, 2> stored =
+        canonical ? (rightward ? std::array{&*canonical, &untouched->expansion.stored}
+                               : std::array{&untouched->expansion.stored, &*canonical})
+                  : std::array<const BatchedLayout*, 2>{};
+    auto words =
+        batched_action_planner_words(*templates, left, right, basis, irreps_, first,
+                                     backend_.chunk_elements(), backend_.devices(), stored);
     timed.reset();
     // Ahead, while this bond prepares and solves: its step, the next bond's templates.
     ahead_ = std::async(std::launch::async, [this, first, rightward] {
@@ -131,6 +157,8 @@ void PlannedSweep::prepare(std::size_t first, bool rightward, const Su2PairCoupl
         out.storage_plan_seconds =
             std::chrono::duration<double>(std::chrono::steady_clock::now() - storage_start).count();
         out.step = moving_->symbolic_step();
+        if (backend_.gpu_homes())
+            plan_gpu_home_members(*out.step, irreps_.size(), backend_.devices());
         const auto following = rightward ? first + 1U : first - 1U; // when there is a next bond
         const Stored* untouched = nullptr;
         if (rightward ? first + 3U <= irreps_.size() : first >= 1U)
@@ -140,12 +168,19 @@ void PlannedSweep::prepare(std::size_t first, bool rightward, const Su2PairCoupl
                 untouched = &*stored;
         if (untouched != nullptr) {
             out.moving = batched_step_members(*out.step->step, out.step->skeleton);
+            const auto action_started = std::chrono::steady_clock::now();
             out.templates = plan_batched_action_templates(
                 rightward ? *out.moving : untouched->layout,
                 rightward ? untouched->layout : *out.moving, irreps_, following,
-                residuals_[following], plan_.get(), planning_.get());
+                residuals_[following], plan_.get(), planning_.get(),
+                backend_.gpu_homes() ? backend_.devices() : 0);
+            if (backend_.gpu_homes())
+                out.action_plan_seconds =
+                    std::chrono::duration<double>(std::chrono::steady_clock::now() - action_started)
+                        .count();
             out.first = following;
             out.rightward = rightward;
+            out.operand_members = out.templates->operand_members();
         }
         return out;
     });
@@ -153,68 +188,12 @@ void PlannedSweep::prepare(std::size_t first, bool rightward, const Su2PairCoupl
                      basis, int(!rightward));
 }
 
-ReducedBlockMatrix PlannedSweep::density(std::span<const TwoSiteTensor> roots,
-                                         std::span<const double> weights, double noise,
-                                         bool rightward) {
-    if (roots.empty() || roots.size() != weights.size() || !std::isfinite(noise) || noise <= 0.0)
-        throw std::invalid_argument("White density needs roots and a positive finite weight: " +
-                                    vm::base::text(roots.size()) + " roots, " +
-                                    vm::base::text(weights.size()) + " weights, noise " +
-                                    vm::base::text(noise));
-    join();
-    const auto normalized =
-        dmrg_detail::normalize_weights(weights, roots.size(), dmrg_detail::WeightSupport::positive);
-    const auto& shape = roots.front();
-    const Su2PairCoupledBasis layout(shape);
-    for (const auto& root : roots)
-        if (!layout.matches_shape(root))
-            throw std::invalid_argument(
-                "White root layouts differ: " + vm::base::text(roots.size()) +
-                " roots, one does not match the first root's shape");
-    const auto& grown = rightward ? shape.left_product_basis() : shape.right_product_basis();
-    const auto site = rightward ? moving_->cut() : moving_->cut() - 1U;
-    const auto cut = rightward ? site + 1U : site;
-    const auto selected = crossing_boundary_members(*plan_, irreps_, cut, !rightward,
-                                                    residuals_[rightward ? cut : cut - 2U]);
-    ReducedBlockMatrix rho;
-    for (const auto& sector : grown.index().sectors())
-        rho.insert_block(sector.charge, sector.charge, sector.reduced_dimension,
-                         sector.reduced_dimension);
-    std::vector<std::vector<double>> sites;
-    for (const auto& psi : roots) {
-        auto& values = sites.emplace_back();
-        for (const auto& b : psi.data().blocks())
-            values.insert(values.end(), b.values.data(), b.values.data() + b.values.size());
-    }
-    const auto& recorded = ready_.step ? *ready_.step->step
-                                       : records_->record(*plan_, !rightward, moving_->cut(),
-                                                          moving_->layout().members());
-    std::vector<std::vector<std::uint64_t>> words(backend_.devices());
-    const LocalAlgebra algebra(irreps_[site]);
-    for (std::size_t device = 0; device < words.size(); ++device) {
-        auto step = recorded;
-        step.finals.clear();
-        std::size_t ordinal = 0U;
-        for (const auto& final : recorded.finals)
-            if (std::binary_search(selected.begin(), selected.end(), final.first.identity)) {
-                if (ordinal++ % words.size() == device)
-                    step.finals.push_back(final);
-            }
-        const auto skeleton = compile_batched_step_skeleton(step, moving_->layout(), !rightward);
-        const auto symbolic =
-            batched_step_symbolic_words(step, skeleton, moving_->layout(), algebra);
-        words[device] =
-            batched_step_planner_words(step, skeleton, symbolic, moving_->layout(), shape, algebra,
-                                       !rightward, site, default_step_scratch_cap);
-    }
-    return backend_.step_density(words, sites, normalized, {}, moving_values_, std::move(rho),
-                                 noise);
-}
-
 void PlannedSweep::join() {
     if (ahead_.valid()) {
+        const dmrg_detail::Timeline::Scope exposed(dmrg_detail::Segment::action_words);
         ready_ = ahead_.get();
         storage_plan_seconds_ += ready_.storage_plan_seconds;
+        action_plan_seconds_ += ready_.action_plan_seconds;
     }
 }
 
@@ -223,6 +202,9 @@ PlannedReport PlannedSweep::take_report() {
     report.host_seconds.emplace_back(
         "lookahead_storage_plan",
         std::vector<double>(backend_.devices(), std::exchange(storage_plan_seconds_, 0.0)));
+    report.host_seconds.emplace_back(
+        "lookahead_gpu_home_action_plan",
+        std::vector<double>(backend_.devices(), std::exchange(action_plan_seconds_, 0.0)));
     return report;
 }
 
@@ -259,37 +241,51 @@ void PlannedSweep::step(BatchedSweep& sweep, PlannedHandle& values,
                         BatchedSweep::SymbolicStep symbolic) {
     const auto cut = sweep.cut();
     const bool right = sweep.right();
+    decltype(ready_.storage) storage;
+    if (keep) {
+        if (ready_.storage)
+            storage = std::move(ready_.storage);
+        else
+            storage = canonical_storage(sweep.layout(), cut, right);
+        ready_.storage.reset();
+    }
+    const auto& absorbed = sites[right ? cut - 1U : cut];
+    std::optional<dmrg_detail::Timeline::Scope> stepping(std::in_place,
+                                                         dmrg_detail::Segment::symbolic);
+    if (backend_.gpu_homes() && plan::gpu_home_member_section(symbolic.words.skeleton).empty())
+        plan_gpu_home_members(symbolic, irreps_.size(), backend_.devices());
+    const auto planned = std::make_shared<BatchedSweep::PlannerStep>(
+        sweep.planner_step(absorbed, std::move(symbolic)));
+    // The planner already has its geometry; overlap it with storage as well as the boundary.
+    stepping.reset();
     // The state it leaves, kept for the next sweep.
     if (keep) {
         const dmrg_detail::Timeline::Scope storing(dmrg_detail::Segment::store);
-        auto [layout, expansion] = ready_.storage ? std::move(*ready_.storage)
-                                                  : canonical_storage(sweep.layout(), cut, right);
-        ready_.storage.reset();
+        auto [layout, expansion] = std::move(*storage);
         auto stored = backend_.keep(*values, sweep.layout(), expansion.stored);
         stored_bytes_ += expansion.stored.elements() * sizeof(double);
         read_bytes_ += layout.elements() * sizeof(double);
         (right ? right_states_ : left_states_)[cut].emplace(
             Stored{std::move(stored), std::move(layout), std::move(expansion)});
     }
-    const auto& absorbed = sites[right ? cut - 1U : cut];
-    std::optional<dmrg_detail::Timeline::Scope> stepping(std::in_place,
-                                                         dmrg_detail::Segment::symbolic);
-    auto planned = sweep.planner_step(absorbed, std::move(symbolic));
     stepping.emplace(dmrg_detail::Segment::step);
     // Handed over: the backend may free the source once the step has read it.
     auto result =
-        backend_.step(planned.words, batched_site_values(absorbed), std::move(values), {});
+        backend_.step(planned->words, batched_site_values(absorbed), std::move(values), {});
     stepping.emplace(dmrg_detail::Segment::expand);
-    auto full = batched_step_destination(*planned.step, planned.skeleton, result.classes,
+    auto full = batched_step_destination(*planned->step, planned->skeleton, result.classes,
                                          result.blocks, result.slabs);
-    const auto kept = batched_step_kept(*planned.step, planned.skeleton);
+    const auto kept = batched_step_kept(*planned->step, planned->skeleton);
     // A trimmed destination holds the canonical finals; the rest are their adjoints.
     if (kept.empty())
         values = std::move(result.values);
     else
-        values = backend_.expand(*result.values, compile_batched_adjoint_expansion(
-                                                     trim_batched_layout(full, kept), full, *plan_,
-                                                     right, true, planning_.get()));
+        // The home lookahead owns the planning pool while this metadata expansion runs.
+        values = backend_.expand(*result.values,
+                                 compile_batched_adjoint_expansion(
+                                     trim_batched_layout(full, kept), full, *plan_, right, true,
+                                     backend_.gpu_homes() ? nullptr : planning_.get()),
+                                 full);
     stepping.reset();
     sweep.advance(std::move(full));
 }

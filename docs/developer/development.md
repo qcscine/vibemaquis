@@ -9,7 +9,7 @@ Linux or macOS with CMake 3.25+, Make or Ninja, a C++20 compiler (GCC 11+, or Cl
 or libc++ 20+; on macOS Xcode 16.3+ or Homebrew LLVM), Git, a CBLAS/LAPACKE implementation (OpenBLAS,
 MKL, or Accelerate on macOS 15+) and HDF5 development files. Python installs need Python 3.11+.
 NVIDIA GPU builds additionally need CUDA 13+ (with cuBLAS and cuSOLVER), NCCL 2.23+ development
-files and GPUs of compute capability 8.0 or newer.
+files and GPUs of compute capability 8.0 or newer, plus MPI to run on several nodes.
 
 CMake fetches pinned libwignernj, toml++, yaml-cpp and, for CPU builds, CCCL sources during
 configuration; test builds also fetch Catch2 (see [`cmake/deps.cmake`](https://github.com/qcscine/vibemaquis/blob/main/cmake/deps.cmake)).
@@ -111,8 +111,11 @@ or `NCCL_ROOT`. It compiles for the GPUs of the configuring machine; on a machin
 one, such as a login node, set `CMAKE_CUDA_ARCHITECTURES` (`80` A100, `86` RTX 30xx, `90`
 H100/GH200).
 
-Select the GPUs with `dmrg.execution.backend = "cuda"`; the [quickstart](../index.md#running)
-covers devices, memory and the timing report.
+For several nodes, add `-DVM_ENABLE_MPI=ON`, which also needs
+MPI. Select the GPUs with `dmrg.execution.backend = "cuda"`; the [quickstart](../index.md#running) covers
+devices, several nodes, memory and the timing report. Two-site SVD blocks share all ranks'
+GPUs and host lanes by cost; bind one rank per GPU or give each rank several exclusive GPUs.
+See [distributed split rules](../user/input.md#distributed-split-factorizations).
 
 Multi-GPU runs store each operator once, on the GPU that reads it; the few blocks
 read by two GPUs are copied. They use one GEMM order per coupling, which lowers peak
@@ -141,19 +144,18 @@ For Python with CUDA, pass `-DVM_ENABLE_CUDA=ON` in `CMAKE_ARGS` to `pip install
 Each run writes a YAML result with its resolved configuration, updated after every sweep.
 [Operation timing](../user/output.md#operation-timing-operation) is always collected across
 input, solving, compression, measurements and output; nested GPU clocks remain diagnostic detail.
-[Run telemetry](../user/output.md#runtime-transfers-and-host-work) includes per-device
-GPU tables, runtime transfer payloads and counts, and host/split timings.
+[Run telemetry](../user/output.md#runtime-transfers-and-rank-host-work) includes globally ordered
+GPU tables, runtime intra/inter-node transfer payloads and counts, and per-rank host/split timings.
 
 The default bond-dimension schedule is `{64, 128, 256, 512}` with a discarded-weight
 cutoff of `1e-10`, alike in C++, TOML and Python. Setting equal minimum and maximum
 bond schedules requests fixed D, capped by reachable sector capacity. Update traces
 report weight removed by this cap as `capacity_discarded_weight`.
 
-`dmrg.sweeps.noise` schedules finite nonnegative White density weights for leading directional
-sweeps. White enriches the bond basis without adding random wavefunction noise; use
-`dmrg.sweeps.stability_check` to escape symmetries conserved by the Hamiltonian.
-Reported truncation weights measure the solved state's loss in the kept basis, including on
-White sweeps; the corrected density's weights determine basis selection and the cutoff.
+`dmrg.sweeps.noise` schedules finite nonnegative relative random-wavefunction noise
+prefactors for leading directional sweeps. Each root is perturbed, normalized and split by
+ordinary SVD; reported truncation weights measure the perturbed split input's projection loss.
+See the [noise and restart rules](../user/input.md#noise-and-stability).
 
 See the [numerical accuracy notes](../user/output.md#numerical-accuracy)
 when interpreting energies and small observables.
@@ -170,7 +172,7 @@ Presets use CMake's default generator (normally Unix Makefiles on Linux/macOS). 
 Ninja, add `-G Ninja` when configuring a new build directory. Set
 `CMAKE_BUILD_PARALLEL_LEVEL` to control build parallelism. Presets use separate
 `build/<preset>` directories; `default` and `shared` are optimized CPU builds,
-`cuda` enables GPUs, and `sanitize`, `coverage`, `cuda-coverage` and
+`cuda` and `cuda-mpi` enable GPUs, and `sanitize`, `coverage`, `cuda-coverage` and
 `clang-tidy` support development. Test presets retain the ordinary-test selection.
 
 `make check`, `make check-shared` and `make lint` wrap the static, shared and lint
@@ -187,9 +189,6 @@ without SymPy. `make check-tables` regenerates every table and requires identica
 and `make check-oracles` runs the full symbolic oracle suite.
 
 ## Documentation
-
-Regenerate the checked CPU examples with `python3 scripts/regenerate_doc_outputs.py --executable build/default/vibemaquis`;
-`vibemaquis_doc_outputs` checks them in CTest (normalization rules are in the script).
 
 Run `make docs-watch` to preview the docs at <http://127.0.0.1:8000>, with automatic rebuilds
 and browser refreshes as you edit. It installs the docs tools and opens the browser; stop

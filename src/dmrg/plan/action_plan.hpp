@@ -18,11 +18,14 @@
 #include <cmath>
 #include <map>
 #include <span>
+#include <stdexcept>
 #include <vector>
 
 // A bond's action plan from its templates: the label templates of the plan's groups, the layouts'
 // classes, blocks and slabs, the pair vector, tiles with their pair-basis overlaps, the local
 // algebra and the unit recouplings (the template words BatchedActionProgram::template_dump writes).
+// Explicit host orientations, when supplied, replace the heuristic per template group:
+// zero for direct groups, one for right-mixed, two for left-mixed.
 // Produces the plan tables the compiler makes: records, record tiles, mix blocks, run info, runs,
 // positions and transitions. Arithmetic that decides structure (orientation costs, transition sums)
 // rounds to nearest, so it matches the host compiler bit for bit.
@@ -234,12 +237,7 @@ VM_PLAN_FN inline void write_mixes(Index group, const Templates& in, const unsig
         w += static_cast<Index>(x[1] * x[3]);
     }
 }
-// Runs of each unit at its run offset: left, members, right row, flags, mix block, column,
-// coefficient bits (7 words).
-VM_PLAN_FN inline void write_unit(Index u, const Templates& in, const Unit* units,
-                                  const Index* run_base, const Index* mix_block, UnitKey* keys,
-                                  Word* runs) {
-    const Unit x = units[u];
+VM_PLAN_FN inline UnitKey unit_key(const Templates& in, Unit x) {
     const Word* g = in.groups.rows + x.group * group_words;
     const Class left = class_of(in, 0, g[0]), right = class_of(in, 1, g[1]);
     const Word* lb = block_of(in, 0, left, x.left_block);
@@ -249,6 +247,18 @@ VM_PLAN_FN inline void write_unit(Index u, const Templates& in, const Unit* unit
              static_cast<Word>(static_cast<int>(signed_word(g[4])) + 128) << 40U |
              static_cast<Word>(left.rank + 128) << 32U | static_cast<Word>(right.rank + 128) << 24U;
     key.w1 = lb[0] << 33U | rb[0] << 1U | static_cast<Word>(x.left_mixed);
+    return key;
+}
+// Runs of each unit at its run offset: left, members, right row, flags, mix block, column,
+// coefficient bits (7 words).
+VM_PLAN_FN inline void write_unit(Index u, const Templates& in, const Unit* units,
+                                  const Index* run_base, const Index* mix_block, UnitKey* keys,
+                                  Word* runs) {
+    const Unit x = units[u];
+    const Word* g = in.groups.rows + x.group * group_words;
+    const Word* lb = block_of(in, 0, class_of(in, 0, g[0]), x.left_block);
+    const Word* rb = block_of(in, 1, class_of(in, 1, g[1]), x.right_block);
+    auto key = unit_key(in, x);
     key.run_begin = static_cast<Word>(run_base[u]);
     Word* r = runs + run_base[u] * run_words;
     if (g[5] != 0U) {
@@ -440,7 +450,7 @@ struct UnitKeyBefore {
 struct ActionPlan {
     Word *records = nullptr, *tiles = nullptr, *mix_blocks = nullptr, *run_info = nullptr,
          *runs = nullptr, *positions = nullptr;
-    Table supers, slabs[2];
+    Table supers, slabs[2], identities[2]; // identities in class/member order (five words)
     const Word* template_words = nullptr;
     const Word* columns = nullptr;
     double* transitions = nullptr; // per record its F (nout x nin) at record x transition_stride
@@ -454,7 +464,9 @@ struct ActionPlan {
 // The plan of the bond whose templates are `words` (host memory, `count` words); tables come from
 // `arena`.
 template <class Execution, class Arena>
-ActionPlan plan_action(const Execution& execution, const Word* words, Index count, Arena& arena) {
+ActionPlan plan_action(const Execution& execution, const Word* words, Index count, Arena& arena,
+                       std::span<const unsigned> orientations = {},
+                       bool coupling_orientation = true) {
     using namespace action_detail;
     const auto policy = execution.policy();
     Word* uploaded = arena.template get<Word>(count);
@@ -491,6 +503,15 @@ ActionPlan plan_action(const Execution& execution, const Word* words, Index coun
     in.spins = static_cast<Index>(words[at[20]]);
     in.recoupling = {uploaded + at[20] + 1, sections[20].count - 1, 1};
     const Index groups = in.groups.count;
+    if (!orientations.empty() && orientations.size() != static_cast<std::size_t>(groups))
+        throw std::invalid_argument("action orientation count differs from template groups");
+    for (Index group = 0; group < static_cast<Index>(orientations.size()); ++group) {
+        const unsigned side = orientations[static_cast<std::size_t>(group)];
+        const bool direct = words[at[2] + group * group_words + 5] != 0;
+        if ((direct && side != 0) || (!direct && side != 1 && side != 2))
+            throw std::invalid_argument("action orientation must be zero for direct, one for "
+                                        "right-mixed, or two for left-mixed");
+    }
     Word* super_order = arena.template get<Word>(in.supers.count);
     thrust::sequence(policy, super_order, super_order + in.supers.count);
     thrust::sort(policy, super_order, super_order + in.supers.count, SuperBefore{in.supers.rows});
@@ -504,7 +525,11 @@ ActionPlan plan_action(const Execution& execution, const Word* words, Index coun
     thrust::exclusive_scan(policy, pairs, pairs + groups + 1, pair_base);
     const Index pair_count = execution.read(pair_base + groups);
     auto* group_sides = arena.template get<unsigned>(groups);
-    each(execution, groups, [=] VM_PLAN_FN(Index g) { choose_mix(g, in, group_sides); });
+    if (orientations.empty())
+        each(execution, groups, [=] VM_PLAN_FN(Index g) { choose_mix(g, in, group_sides); });
+    else
+        execution.copy(group_sides, orientations.data(),
+                       groups * static_cast<Index>(sizeof(unsigned)));
     auto* flags = arena.template get<unsigned char>(pair_count);
     each(execution, pair_count,
          [=] VM_PLAN_FN(Index i) { flag_pair(i, in, pair_base, group_sides, flags); });
@@ -614,6 +639,7 @@ ActionPlan plan_action(const Execution& execution, const Word* words, Index coun
     }
     auto* keys = arena.template get<UnitKey>(units);
     Word* run_rows = arena.template get<Word>(runs * run_words);
+
     each(execution, units, [=] VM_PLAN_FN(Index u) {
         write_unit(u, in, unit_list, run_base, mix_block, keys, run_rows);
     });
@@ -636,64 +662,83 @@ ActionPlan plan_action(const Execution& execution, const Word* words, Index coun
     Word* key_records = arena.template get<Word>(key_count * 8);
     each(execution, key_count,
          [=] VM_PLAN_FN(Index k) { transition(k, in, keys, key_first, f_stride, f, key_records); });
-    // One orientation per coupling, on the same execution backend as the records.
-    each(execution, key_count, [=] VM_PLAN_FN(Index k) {
-        const Word key = keys[key_first[k]].w0;
-        if (k > 0 && keys[key_first[k - 1]].w0 == key)
-            return;
-        Index end = k;
-        double left = 0.0, right = 0.0;
-        while (end < key_count && keys[key_first[end]].w0 == key) {
-            Word* r = key_records + end * 8;
-            if (r[6] != 0U) {
-                const Index last = end + 1 < key_count ? key_first[end + 1] : units;
-                double pairs = 0.0;
-                bool right_mixed = false;
-                for (Index e = key_first[end]; e < last; ++e)
-                    for (Word q = keys[e].run_begin; q < keys[e].run_begin + keys[e].run_count;
-                         ++q) {
-                        pairs += double(run_rows[q * run_words + 1]);
-                        right_mixed = right_mixed || (run_rows[q * run_words + 3] & 1U) != 0U;
+    if (!coupling_orientation) {
+        each(execution, key_count, [=] VM_PLAN_FN(Index k) {
+            Word* r = key_records + k * 8;
+            const Word* super_in = in.supers.rows + r[0] * super_words;
+            const Index last = k + 1 < key_count ? key_first[k + 1] : units;
+            const Word* first_run = run_rows + keys[key_first[k]].run_begin * run_words;
+            bool right_mixed = false;
+            for (Index e = key_first[k]; e < last && !right_mixed; ++e)
+                for (Word q = keys[e].run_begin; q < keys[e].run_begin + keys[e].run_count; ++q)
+                    if ((run_rows[q * run_words + 3] & 1U) != 0U) {
+                        right_mixed = true;
+                        break;
                     }
-                const bool forced =
-                    (run_rows[keys[key_first[end]].run_begin * run_words + 3] & 2U) != 0U ||
-                    right_mixed;
-                if (forced) {
-                    r[7] = (run_rows[keys[key_first[end]].run_begin * run_words + 3] & 2U) != 0U
-                               ? 3U
-                               : 2U;
-                } else {
-                    const Word* si = in.supers.rows + Index(r[0]) * super_words;
-                    const Word* so = in.supers.rows + Index(r[1]) * super_words;
-                    const double Ri = double(si[2]), Ci = double(si[3]), Ti = double(si[6]);
-                    const double Ro = double(so[2]), Co = double(so[3]);
-                    double used = 0.0;
-                    for (Index t = 0; t < Index(r[4]); ++t) {
-                        bool any = false;
-                        for (Index o = 0; o < Index(r[5]); ++o)
-                            any = any || f[end * f_stride + o + t * Index(r[5])] != 0.0;
-                        used += any ? 1.0 : 0.0;
-                    }
-                    const double ScL = double(in.slabs[0].rows[r[2] * slab_words + 3]);
-                    const double ScR = double(in.slabs[1].rows[r[3] * slab_words + 3]);
-                    const double common = product(product(product(Co, Ro), Ci), used);
-                    const double common_r = product(product(product(Co, Ro), Ri), used);
-                    left =
-                        sum(left, product(product(pairs, 2.0),
+            r[7] =
+                (first_run[3] & 2U) != 0U || (super_in[2] < super_in[3] && !right_mixed) ? 1U : 0U;
+        });
+    } else {
+        // One orientation per coupling, on the same execution backend as the records.
+        each(execution, key_count, [=] VM_PLAN_FN(Index k) {
+            const Word key = keys[key_first[k]].w0;
+            if (k > 0 && keys[key_first[k - 1]].w0 == key)
+                return;
+            Index end = k;
+            double left = 0.0, right = 0.0;
+            while (end < key_count && keys[key_first[end]].w0 == key) {
+                Word* r = key_records + end * 8;
+                if (r[6] != 0U) {
+                    const Index last = end + 1 < key_count ? key_first[end + 1] : units;
+                    double pairs = 0.0;
+                    bool right_mixed = false;
+                    for (Index e = key_first[end]; e < last; ++e)
+                        for (Word q = keys[e].run_begin; q < keys[e].run_begin + keys[e].run_count;
+                             ++q) {
+                            pairs += double(run_rows[q * run_words + 1]);
+                            right_mixed = right_mixed || (run_rows[q * run_words + 3] & 1U) != 0U;
+                        }
+                    const bool forced =
+                        (run_rows[keys[key_first[end]].run_begin * run_words + 3] & 2U) != 0U ||
+                        right_mixed;
+                    if (forced) {
+                        r[7] = (run_rows[keys[key_first[end]].run_begin * run_words + 3] & 2U) != 0U
+                                   ? 3U
+                                   : 2U;
+                    } else {
+                        const Word* si = in.supers.rows + Index(r[0]) * super_words;
+                        const Word* so = in.supers.rows + Index(r[1]) * super_words;
+                        const double Ri = double(si[2]), Ci = double(si[3]), Ti = double(si[6]);
+                        const double Ro = double(so[2]), Co = double(so[3]);
+                        double used = 0.0;
+                        for (Index t = 0; t < Index(r[4]); ++t) {
+                            bool any = false;
+                            for (Index o = 0; o < Index(r[5]); ++o)
+                                any = any || f[end * f_stride + o + t * Index(r[5])] != 0.0;
+                            used += any ? 1.0 : 0.0;
+                        }
+                        const double ScL = double(in.slabs[0].rows[r[2] * slab_words + 3]);
+                        const double ScR = double(in.slabs[1].rows[r[3] * slab_words + 3]);
+                        const double common = product(product(product(Co, Ro), Ci), used);
+                        const double common_r = product(product(product(Co, Ro), Ri), used);
+                        left = sum(
+                            left, product(product(pairs, 2.0),
                                           sum(product(product(product(Ti, Ri), Ci), ScL), common)));
-                    right = sum(right,
+                        right =
+                            sum(right,
                                 product(product(pairs, 2.0),
                                         sum(product(product(product(Ti, Ri), Ci), ScR), common_r)));
+                    }
                 }
+                ++end;
             }
-            ++end;
-        }
-        for (Index j = k; j < end; ++j) {
-            Word* r = key_records + j * 8;
-            if (r[6] != 0U)
-                r[7] = (r[7] & 2U) != 0U ? r[7] & 1U : right < left ? 1U : 0U;
-        }
-    });
+            for (Index j = k; j < end; ++j) {
+                Word* r = key_records + j * 8;
+                if (r[6] != 0U)
+                    r[7] = (r[7] & 2U) != 0U ? r[7] & 1U : right < left ? 1U : 0U;
+            }
+        });
+    }
     // 5. Records: the keys with a nonzero F, in key order.
     Index* kept = arena.template get<Index>(key_count + 1);
     const Index records =
@@ -788,9 +833,10 @@ ActionPlan plan_action(const Execution& execution, const Word* words, Index coun
             const Index last = k + 1 < key_count ? key_first[k + 1] : units;
             for (Index e = key_first[k]; e < last; ++e)
                 for (Word q = keys[e].run_begin; q < keys[e].run_begin + keys[e].run_count;
-                     ++q, ++b)
+                     ++q, ++b) {
                     for (Index c = 0; c < run_words; ++c)
                         out_runs[b * run_words + c] = run_rows[q * run_words + c];
+                }
         });
     }
     // Mix blocks (left, slab, count, columns, run, low, weights, first column).
@@ -815,6 +861,8 @@ ActionPlan plan_action(const Execution& execution, const Word* words, Index coun
     plan.slabs[0] = in.slabs[0];
     plan.slabs[1] = in.slabs[1];
     plan.columns = in.columns.rows;
+    plan.identities[0] = sections[21];
+    plan.identities[1] = sections[22];
     // 6. Positions: every slab row's storage position (left members by flat ordinal, then right).
     Index left_members = 0, positions = 0;
     for (Index c = 0; c < sections[8].count; ++c)

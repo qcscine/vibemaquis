@@ -29,6 +29,7 @@ set(_vm_vibemaquis_test_sources
     dmrg/measurement/test_vibemaquis_one_orbital.cpp
     dmrg/roots/test_vibemaquis_root_publication.cpp
     dmrg/run/test_vibemaquis_dmrg.cpp
+    dmrg/run/test_wavefunction_noise.cpp
     dmrg/run/test_vibemaquis_extrapolation.cpp
     dmrg/tensor/test_ci_deas.cpp
     dmrg/tensor/test_vibemaquis_wf_state.cpp
@@ -51,8 +52,9 @@ set(_vm_vibemaquis_test_sources
     dmrg/backend/test_stored_states.cpp
     dmrg/backend/test_member_products.cpp
     dmrg/plan/test_action_counts.cpp
+    dmrg/plan/test_gpu_home_plan.cpp
+    dmrg/plan/test_gpu_home_call_list.cpp
     dmrg/plan/test_gemm_calls.cpp
-    dmrg/plan/test_step_open.cpp
     dmrg/plan/test_step_layout.cpp
     dmrg/contraction/test_vibemaquis_environment_factor.cpp
     dmrg/tensor/test_vibemaquis_two_site.cpp
@@ -85,8 +87,10 @@ endif()
 if(NOT VM_ENABLE_CUDA)
     target_compile_definitions(test_vibemaquis PRIVATE VM_TEST_CUDA_UNAVAILABLE)
 else()
-    target_sources(test_vibemaquis PRIVATE core/test_cuda_check.cpp core/test_vendor_gemm.cpp core/test_gpu_tier.cpp
-                                           dmrg/backend/test_gpu_stored_states.cpp)
+    target_sources(test_vibemaquis PRIVATE core/test_cuda_check.cpp core/test_vendor_gemm.cu core/test_gpu_home_receive.cu core/test_gpu_home_calls.cu core/test_gpu_tier.cpp
+                                           dmrg/backend/test_gpu_stored_states.cpp support/gpu_home_step_probe.cu)
+    set_target_properties(test_vibemaquis PROPERTIES CUDA_STANDARD 20 CUDA_STANDARD_REQUIRED ON)
+    target_compile_options(test_vibemaquis PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--extended-lambda>)
     target_link_libraries(test_vibemaquis PRIVATE vibemaquis_cuda_objects CUDA::cudart CUDA::cublas
                                                   NCCL::nccl)
 endif()
@@ -149,6 +153,19 @@ if(VM_ENABLE_MPI)
         ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
 endif()
 if(VM_ENABLE_CUDA AND VM_ENABLE_MPI)
+    add_executable(test_mpi_gpu_homes execution/mpi_gpu_homes.cpp)
+    target_include_directories(test_mpi_gpu_homes PRIVATE ${PROJECT_SOURCE_DIR}/src)
+    target_compile_definitions(test_mpi_gpu_homes PRIVATE
+        VM_TEST_FCIDUMP="${PROJECT_SOURCE_DIR}/benchmarks/perf/n2/n2-cas1428-ccpvdz-r2.118.fcidump")
+    target_link_libraries(test_mpi_gpu_homes PRIVATE vibemaquis::vibemaquis vibemaquis_cuda_objects
+                                                   CUDA::cudart CUDA::cublas NCCL::nccl MPI::MPI_CXX)
+    add_test(NAME distributed-cuda-mpi-restart
+        COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2 ${MPIEXEC_PREFLAGS}
+                $<TARGET_FILE:test_mpi_gpu_homes>)
+    set_tests_properties(distributed-cuda-mpi-restart PROPERTIES
+        LABELS "cuda;transport;acceptance;large-memory" TIMEOUT 900 SKIP_RETURN_CODE 77
+        RESOURCE_LOCK vibemaquis_gpu PROCESSORS 8
+        ENVIRONMENT "OMP_NUM_THREADS=1;OPENBLAS_NUM_THREADS=1")
     add_test(NAME distributed-cuda-rank-failure
         COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/contract/check_distributed_failure.py
                 --binary $<TARGET_FILE:vibemaquis_cli>

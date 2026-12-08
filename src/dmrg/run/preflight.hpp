@@ -15,7 +15,7 @@ namespace vibemaquis::dmrg_detail {
 
 // The boundary-operator bond dimensions reported before the first sweep, computed beside the setup
 // on lanes of their own: they read only the coefficient plan's tables, which start() fills first on
-// the plan's owner thread.
+// the plan's home thread.
 class Preflight {
 public:
     void start(const std::shared_ptr<const BoundaryCoefficientPlan>& plan,

@@ -12,7 +12,6 @@
 namespace vibemaquis::plan {
 
 struct StepShare {
-    bool identity_bra = false;
     PhaseLists phase_a;
     Word* products = nullptr;
     Index products_count = 0;
@@ -55,7 +54,6 @@ StepShare step_share(const Execution& execution, const StepPlan& plan, Word devi
     using namespace step_detail;
     const auto policy = execution.policy();
     StepShare share;
-    share.identity_bra = plan.in.identity_bra;
     { // The source sub-slabs: per slab the device's consecutive members, offsets in slab order.
         const Index slabs = plan.in.source_slabs.count;
         const Word* first = plan.source_range_first + static_cast<Index>(device) * slabs;
@@ -81,7 +79,7 @@ StepShare step_share(const Execution& execution, const StepPlan& plan, Word devi
     share.temporary_local =
         compact(execution, plan.temporaries.slabs, plan.temporaries.slab_count,
                 plan.temporary_member_base, plan.temporary_members,
-                TemporaryPresent{plan.temporary_owner, device}, share.temporary_elements, arena);
+                TemporaryPresent{plan.temporary_home, device}, share.temporary_elements, arena);
     Layout source = plan.source_layout, temporaries = plan.temporary_layout;
     source.sub = share.source_sub;
     temporaries.local = share.temporary_local;
@@ -89,7 +87,7 @@ StepShare step_share(const Execution& execution, const StepPlan& plan, Word devi
     share.phase_a =
         phase_lists(execution,
                     Phase{false, plan.in.phase_a, plan.in.a_rows, plan.in.a_terms, source,
-                          temporaries, plan.temporary_owner, plan.temporary_member_base, device},
+                          temporaries, plan.temporary_home, plan.temporary_member_base, device},
                     arena);
     const Index products = plan.products_count, gemms = plan.gemms;
     Word* mine = arena.template get<Word>(products + 1);

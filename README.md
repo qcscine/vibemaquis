@@ -23,7 +23,7 @@ VibeMaquis is a GPU-accelerated spin-adapted SU(2) DMRG solver for quantum-chemi
   and mutual information
 - **Convenience features:** orbital ordering (Fiedler) and energy extrapolation to
   zero discarded weight
-- **NVIDIA GPUs:** one or several GPUs in one process on one node, with support for AMD GPUs in progress
+- **NVIDIA GPUs:** one or several nodes, with one process per GPU; AMD GPU support is in progress
 - **Three ways to run it:** a command-line program, a Python package, and a CASCI/CASSCF solver for [PySCF](https://pyscf.org)
 
 ## Installation
@@ -73,7 +73,9 @@ and run it:
 vibemaquis n2.toml
 ```
 
-The results are written to a YAML file next to the input.
+The results are written to a YAML file next to the input. For several GPUs, build with
+`cmake --preset cuda-mpi` and launch one process per GPU on one node or across nodes;
+see the [GPU launch and memory rules](docs/user/input.md#distributed-split-factorizations).
 
 **From Python:**
 

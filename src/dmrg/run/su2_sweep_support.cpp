@@ -18,11 +18,11 @@ SplitCommit::SplitCommit(std::span<MpsTensor> sites, std::size_t first, bool rig
     if (overlap) {
         place_isometry();
         overlapped_ = std::async(std::launch::async, [this] {
-            const vm::linalg::SingleThreadedBlas single_threaded_blas;
-            const auto started = Clock::now();
-            gauge_outward();
-            return std::chrono::duration<double>(Clock::now() - started).count();
-        });
+                          const vm::linalg::SingleThreadedBlas single_threaded_blas;
+                          const auto started = Clock::now();
+                          gauge_outward();
+                          return std::chrono::duration<double>(Clock::now() - started).count();
+                      }).share();
         return;
     }
     gauge_outward();
@@ -38,7 +38,7 @@ double SplitCommit::finish() {
     if (!overlapped_.valid())
         return 0.0;
     const auto started = std::chrono::steady_clock::now();
-    (void)overlapped_.get();
+    (void)std::exchange(overlapped_, {}).get();
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
 }
 

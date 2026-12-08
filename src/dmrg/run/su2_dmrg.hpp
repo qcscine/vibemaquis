@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dmrg/contraction/operator_boundary.hpp"
 #include "dmrg/hamiltonian/model.hpp"
 #include "dmrg/roots/root_set_control.hpp"
 #include "dmrg/run/noise_schedule.hpp"
@@ -66,11 +67,19 @@ public:
     Su2PreparedDMRG(Su2PreparedDMRG&&) noexcept = default;
     Su2PreparedDMRG& operator=(Su2PreparedDMRG&&) noexcept = default;
 
-    [[nodiscard]] const FcidumpData& integrals() const noexcept { return integrals_; }
+    [[nodiscard]] const std::string& integral_identity() const noexcept {
+        return integral_identity_;
+    }
+    [[nodiscard]] std::span<const double> one_body_diagonal() const noexcept {
+        return one_body_diagonal_;
+    }
+    [[nodiscard]] double one_site_energy() const noexcept { return one_site_energy_; }
     [[nodiscard]] std::span<const PG> irreps() const noexcept { return irreps_; }
     [[nodiscard]] std::span<const LocalAlgebra> algebra() const noexcept { return algebra_; }
     [[nodiscard]] std::span<const ReducedIndex> physical() const noexcept { return physical_; }
-    [[nodiscard]] std::span<const TaggedTerm> terms() const noexcept { return terms_; }
+    [[nodiscard]] std::span<const TaggedTerm> terms() const noexcept {
+        return coefficient_plan_->terms();
+    }
     [[nodiscard]] const std::shared_ptr<vm::execution::TaskExecutor>& executor() const noexcept {
         return executor_;
     }
@@ -100,12 +109,13 @@ private:
                                             InputSummary&);
     Su2PreparedDMRG() = default;
 
-    FcidumpData integrals_;
+    std::string integral_identity_;
+    std::vector<double> one_body_diagonal_;
+    double one_site_energy_ = 0.0;
     std::vector<double> init_occ_;
     std::vector<PG> irreps_;
     std::vector<LocalAlgebra> algebra_;
     std::vector<ReducedIndex> physical_;
-    std::vector<TaggedTerm> terms_;
     std::shared_ptr<vm::execution::TaskExecutor> executor_;
     std::shared_ptr<const BoundaryCoefficientPlan> coefficient_plan_;
     ScalarPreparationTimingRecord timing_;

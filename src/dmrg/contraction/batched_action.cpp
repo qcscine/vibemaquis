@@ -1,5 +1,8 @@
 #include "dmrg/contraction/batched_action.hpp"
 #include "base/text.hpp"
+#include "dmrg/plan/gpu_home_action_input.hpp"
+#include "dmrg/plan/gpu_home_ahead.hpp"
+#include "dmrg/plan/gpu_home_tables.hpp"
 
 #include "base/timing.hpp"
 #include "dmrg/contraction/product_enumeration.hpp"
@@ -187,11 +190,19 @@ struct GroupKey {
     LocalOperatorKind first_kind = LocalOperatorKind::identity;
     LocalOperatorKind second_kind = LocalOperatorKind::identity;
     int middle = 0;
+    std::size_t owner = std::numeric_limits<std::size_t>::max(), origin = 0;
     friend bool operator<(const GroupKey& lhs, const GroupKey& rhs) noexcept {
-        return std::tuple{lhs.left_class, lhs.right_class, static_cast<int>(lhs.first_kind),
-                          static_cast<int>(lhs.second_kind), lhs.middle} <
-               std::tuple{rhs.left_class, rhs.right_class, static_cast<int>(rhs.first_kind),
-                          static_cast<int>(rhs.second_kind), rhs.middle};
+        return std::tuple{lhs.left_class,
+                          lhs.right_class,
+                          static_cast<int>(lhs.first_kind),
+                          static_cast<int>(lhs.second_kind),
+                          lhs.middle,
+                          lhs.owner} < std::tuple{rhs.left_class,
+                                                  rhs.right_class,
+                                                  static_cast<int>(rhs.first_kind),
+                                                  static_cast<int>(rhs.second_kind),
+                                                  rhs.middle,
+                                                  rhs.owner};
     }
 };
 
@@ -340,11 +351,81 @@ struct BatchedActionTemplates::Impl {
         std::array<std::vector<Run>, 2U> mixed_runs; // [0] right-mixed, [1] left-mixed
     };
     std::vector<Group> groups;
+    std::vector<std::uint64_t> label_words;
+    std::vector<std::uint64_t> alias_keys;
     std::size_t products = 0U;
     std::size_t group_count = 0U;
     std::array<std::vector<OperatorIdentity>, 2U> operand_members;
     double seconds = 0.0;
+    bool gpu_homes = false;
 };
+
+namespace {
+std::vector<std::uint64_t> action_label_words(const BatchedActionTemplates::Impl& made) {
+    std::vector<std::uint64_t> out;
+    const auto section = [&](std::uint64_t tag, std::size_t width) {
+        out.insert(out.end(), {tag, 0U, width});
+        return out.size() - 2U;
+    };
+    const auto row = [&](std::size_t at, std::initializer_list<std::uint64_t> words) {
+        out.insert(out.end(), words);
+        ++out[at];
+    };
+    const auto bits = [](double value) { return std::bit_cast<std::uint64_t>(value); };
+    const auto integer = [](std::int64_t value) { return static_cast<std::uint64_t>(value); };
+    std::vector<std::uint64_t> direct, mixes_out, columns_out, mixed_out, weights_out;
+    auto at = section(2U, 17U);
+    for (const auto& group : made.groups) {
+        const auto mix_index = mixes_out.size() / 6U;
+        const auto direct_begin = direct.size() / 4U;
+        for (const auto& run : group.direct_runs)
+            direct.insert(direct.end(),
+                          {bits(run.coefficient), run.left, run.members, run.right_row});
+        std::array<std::uint64_t, 2U> runs_begin{}, runs_count{};
+        if (!group.direct)
+            for (std::size_t side = 0U; side < 2U; ++side) {
+                const auto& mix = group.mixes[side];
+                mixes_out.insert(mixes_out.end(),
+                                 {mix.left ? 1U : 0U, mix.columns.size(), mix.low, mix.count,
+                                  columns_out.size() / 3U, weights_out.size()});
+                for (std::size_t c = 0U; c < mix.columns.size(); ++c)
+                    columns_out.insert(
+                        columns_out.end(),
+                        {mix.columns[c], mix.column_range[c].first, mix.column_range[c].second});
+                for (const auto w : group.weights[side])
+                    weights_out.push_back(bits(w));
+                runs_begin[side] = mixed_out.size() / 5U;
+                runs_count[side] = group.mixed_runs[side].size();
+                for (const auto& run : group.mixed_runs[side])
+                    mixed_out.insert(mixed_out.end(),
+                                     {run.left, run.right_row, run.members, run.column,
+                                      (run.mixed ? 1U : 0U) | (run.left_mixed ? 2U : 0U)});
+            }
+        row(at, {group.key.left_class, group.key.right_class,
+                 static_cast<std::uint64_t>(group.key.first_kind),
+                 static_cast<std::uint64_t>(group.key.second_kind), integer(group.key.middle),
+                 group.direct ? 1U : 0U, bits(group.lefts), bits(group.rights), direct_begin,
+                 group.direct_runs.size(), runs_begin[0], runs_count[0], runs_begin[1],
+                 runs_count[1], group.distinct[0], group.distinct[1], mix_index});
+    }
+    at = section(3U, 4U);
+    out.insert(out.end(), direct.begin(), direct.end());
+    out[at] = direct.size() / 4U;
+    at = section(4U, 6U);
+    out.insert(out.end(), mixes_out.begin(), mixes_out.end());
+    out[at] = mixes_out.size() / 6U;
+    at = section(5U, 3U);
+    out.insert(out.end(), columns_out.begin(), columns_out.end());
+    out[at] = columns_out.size() / 3U;
+    at = section(6U, 5U);
+    out.insert(out.end(), mixed_out.begin(), mixed_out.end());
+    out[at] = mixed_out.size() / 5U;
+    at = section(7U, 1U);
+    out.insert(out.end(), weights_out.begin(), weights_out.end());
+    out[at] = weights_out.size();
+    return out;
+}
+} // namespace
 
 BatchedActionTemplates::BatchedActionTemplates(std::shared_ptr<const Impl> impl)
     : impl_(std::move(impl)) {}
@@ -405,6 +486,8 @@ void group_runs(BatchedActionTemplates::Impl& out, std::map<GroupKey, std::vecto
         for (const auto& pairing : merged)
             if (++right_uses[pairing.right] != 1U)
                 direct = false;
+        if (key.owner != std::numeric_limits<std::size_t>::max())
+            direct = false;
         group.direct = direct;
         if (direct) {
             // Runs of consecutive left and right members, rows relative to the blocks' runs.
@@ -489,10 +572,12 @@ void group_runs(BatchedActionTemplates::Impl& out, std::map<GroupKey, std::vecto
 
 } // namespace
 
-BatchedActionTemplates plan_batched_action_templates(
-    const BatchedLayout& left, const BatchedLayout& right, std::span<const PG> orbital_irreps,
-    std::size_t first, std::span<const TaggedTerm* const> residual,
-    const BoundaryCoefficientPlan* plan, vm::execution::TaskExecutor* executor) {
+BatchedActionTemplates
+plan_batched_action_templates(const BatchedLayout& left, const BatchedLayout& right,
+                              std::span<const PG> orbital_irreps, std::size_t first,
+                              std::span<const TaggedTerm* const> residual,
+                              const BoundaryCoefficientPlan* plan,
+                              vm::execution::TaskExecutor* executor, std::size_t gpu_home_devices) {
     const auto started = Clock::now();
     const auto nsites = orbital_irreps.size();
     auto impl = std::make_shared<BatchedActionTemplates::Impl>();
@@ -556,13 +641,19 @@ BatchedActionTemplates plan_batched_action_templates(
         std::sort(members.begin(), members.end());
     }
     group_runs(out, groups, executor);
+    out.gpu_homes = gpu_home_devices != 0;
+    if (out.gpu_homes)
+        out.alias_keys = plan::gpu_home_action_alias_keys(left, right);
+    out.label_words = action_label_words(out);
+    out.groups.clear();
     out.seconds = std::chrono::duration<double>(Clock::now() - started).count();
     return BatchedActionTemplates(std::move(impl));
 }
 
 BatchedActionTemplates plan_identity_action_templates(const BatchedLayout& left,
                                                       const BatchedLayout& right,
-                                                      const OperatorIdentity& member) {
+                                                      const OperatorIdentity& member,
+                                                      bool gpu_homes) {
     const auto started = Clock::now();
     auto impl = std::make_shared<BatchedActionTemplates::Impl>();
     auto& out = *impl;
@@ -575,18 +666,23 @@ BatchedActionTemplates plan_identity_action_templates(const BatchedLayout& left,
     std::map<GroupKey, std::vector<Pairing>> groups;
     groups[{l->first, r->first, LocalOperatorKind::identity, LocalOperatorKind::identity, 0}]
         .push_back({l->second, r->second, 1.0});
+    out.gpu_homes = gpu_homes;
+    if (out.gpu_homes)
+        out.alias_keys = plan::gpu_home_action_alias_keys(left, right);
     out.products = 1U;
     out.operand_members = {std::vector{member}, std::vector{member}};
     group_runs(out, groups, nullptr);
+    out.label_words = action_label_words(out);
+    out.groups.clear();
     out.seconds = std::chrono::duration<double>(Clock::now() - started).count();
     return BatchedActionTemplates(std::move(impl));
 }
 
 std::vector<std::uint64_t>
-batched_action_planner_words(const BatchedActionTemplates& templates, const BatchedLayout& left,
-                             const BatchedLayout& right, const Su2PairCoupledBasis& basis,
-                             std::span<const PG> orbital_irreps, std::size_t first,
-                             std::size_t chunk_elements, std::size_t devices) {
+batched_action_input_words(const BatchedActionTemplates& templates, const BatchedLayout& left,
+                           const BatchedLayout& right, const Su2PairCoupledBasis& basis,
+                           std::span<const PG> orbital_irreps, std::size_t first,
+                           std::size_t chunk_elements, std::size_t devices) {
     const auto& made = templates.impl();
     const BatchedPairVector vector(basis);
     // Sections: tag, rows, width, then rows x width words (doubles and ints as their bits).
@@ -601,91 +697,31 @@ batched_action_planner_words(const BatchedActionTemplates& templates, const Batc
     };
     const auto bits = [](double value) { return std::bit_cast<std::uint64_t>(value); };
     const auto integer = [](std::int64_t value) { return static_cast<std::uint64_t>(value); };
-    const auto charge = [](ReducedCharge c) {
-        return static_cast<std::uint64_t>(static_cast<std::uint16_t>(c.spin_twice)) |
-               static_cast<std::uint64_t>(static_cast<std::uint16_t>(c.particle_number + 32768))
-                   << 16U |
-               static_cast<std::uint64_t>(c.point_group.irrep) << 32U;
-    };
     const LocalAlgebra algebras[2] = {LocalAlgebra(orbital_irreps[first]),
                                       LocalAlgebra(orbital_irreps[first + 1U])};
     auto at = section(1U, 6U);
     row(at, {first, made.products, made.group_count, devices, chunk_elements,
              algebras[0].operators().size()});
-    std::vector<std::uint64_t> direct, mixes_out, columns_out, mixed_out, weights_out;
-    at = section(2U, 17U);
-    for (const auto& group : made.groups) {
-        const auto mix_index = mixes_out.size() / 6U;
-        const auto direct_begin = direct.size() / 4U;
-        for (const auto& run : group.direct_runs)
-            direct.insert(direct.end(),
-                          {bits(run.coefficient), run.left, run.members, run.right_row});
-        std::array<std::uint64_t, 2U> runs_begin{}, runs_count{};
-        if (!group.direct)
-            for (std::size_t side = 0U; side < 2U; ++side) {
-                const auto& mix = group.mixes[side];
-                mixes_out.insert(mixes_out.end(),
-                                 {mix.left ? 1U : 0U, mix.columns.size(), mix.low, mix.count,
-                                  columns_out.size() / 3U, weights_out.size()});
-                for (std::size_t c = 0U; c < mix.columns.size(); ++c)
-                    columns_out.insert(
-                        columns_out.end(),
-                        {mix.columns[c], mix.column_range[c].first, mix.column_range[c].second});
-                for (const auto w : group.weights[side])
-                    weights_out.push_back(bits(w));
-                runs_begin[side] = mixed_out.size() / 5U;
-                runs_count[side] = group.mixed_runs[side].size();
-                for (const auto& run : group.mixed_runs[side])
-                    mixed_out.insert(mixed_out.end(),
-                                     {run.left, run.right_row, run.members, run.column,
-                                      (run.mixed ? 1U : 0U) | (run.left_mixed ? 2U : 0U)});
-            }
-        row(at, {group.key.left_class, group.key.right_class,
-                 static_cast<std::uint64_t>(group.key.first_kind),
-                 static_cast<std::uint64_t>(group.key.second_kind), integer(group.key.middle),
-                 group.direct ? 1U : 0U, bits(group.lefts), bits(group.rights), direct_begin,
-                 group.direct_runs.size(), runs_begin[0], runs_count[0], runs_begin[1],
-                 runs_count[1], group.distinct[0], group.distinct[1], mix_index});
-    }
-    at = section(3U, 4U);
-    out.insert(out.end(), direct.begin(), direct.end());
-    out[at] = direct.size() / 4U;
-    at = section(4U, 6U);
-    out.insert(out.end(), mixes_out.begin(), mixes_out.end());
-    out[at] = mixes_out.size() / 6U;
-    at = section(5U, 3U);
-    out.insert(out.end(), columns_out.begin(), columns_out.end());
-    out[at] = columns_out.size() / 3U;
-    at = section(6U, 5U);
-    out.insert(out.end(), mixed_out.begin(), mixed_out.end());
-    out[at] = mixed_out.size() / 5U;
-    at = section(7U, 1U);
-    out.insert(out.end(), weights_out.begin(), weights_out.end());
-    out[at] = weights_out.size();
+    out.insert(out.end(), made.label_words.begin(), made.label_words.end());
     const std::array<const BatchedLayout*, 2U> sides{&left, &right};
     for (std::size_t side = 0U; side < 2U; ++side) {
-        const auto& layout = *sides[side];
-        std::vector<std::uint64_t> blocks;
-        at = section(8U + 3U * side, 4U);
-        for (const auto& cls : layout.classes()) {
-            row(at, {integer(cls.quantum.two_rank), blocks.size() / 2U, cls.blocks.size(),
-                     cls.members.size()});
-            for (const auto& block : cls.blocks)
-                blocks.insert(blocks.end(), {block.slab, block.run});
-        }
-        at = section(9U + 3U * side, 2U);
-        out.insert(out.end(), blocks.begin(), blocks.end());
-        out[at] = blocks.size() / 2U;
-        at = section(10U + 3U * side, 6U);
-        for (const auto& slab : layout.slabs())
-            row(at, {charge(slab.source), charge(slab.target), slab.rows, slab.cols, slab.members,
-                     slab.offset});
+        const auto shape = batched_layout_words(*sides[side]);
+        const auto append = [&](std::uint64_t tag, std::uint64_t width,
+                                const std::vector<std::uint64_t>& values) {
+            const auto where = section(tag, width);
+            out.insert(out.end(), values.begin(), values.end());
+            out[where] = values.size() / width;
+        };
+        append(8U + 3U * side, 4U, shape.classes);
+        append(9U + 3U * side, 2U, shape.blocks);
+        append(10U + 3U * side, 6U, shape.slabs);
+        append(21U + side, 5U, shape.identities);
     }
     std::vector<std::uint64_t> super_tiles;
     at = section(14U, 7U);
     for (const auto& super : vector.supers()) {
-        row(at, {charge(super.left), charge(super.right), super.rows, super.cols, super.offset,
-                 super_tiles.size(), super.tiles.size()});
+        row(at, {batched_charge_word(super.left), batched_charge_word(super.right), super.rows,
+                 super.cols, super.offset, super_tiles.size(), super.tiles.size()});
         super_tiles.insert(super_tiles.end(), super.tiles.begin(), super.tiles.end());
     }
     at = section(15U, 1U);
@@ -704,8 +740,9 @@ batched_action_planner_words(const BatchedActionTemplates& templates, const Batc
         for (int middle = low; middle <= high; ++middle)
             if (const double value = basis.overlap(ordinal, middle); value != 0.0)
                 overlaps.insert(overlaps.end(), {integer(middle), bits(value)});
-        row(at, {charge(key.left_bond), charge(key.right_bond), charge(key.physical_left),
-                 charge(key.physical_right), key.physical_left_ordinal, key.physical_right_ordinal,
+        row(at, {batched_charge_word(key.left_bond), batched_charge_word(key.right_bond),
+                 batched_charge_word(key.physical_left), batched_charge_word(key.physical_right),
+                 key.physical_left_ordinal, key.physical_right_ordinal,
                  integer(key.pair_spin_twice), begin, overlaps.size() / 2U - begin});
     }
     at = section(17U, 2U);
@@ -719,7 +756,8 @@ batched_action_planner_words(const BatchedActionTemplates& templates, const Batc
             const auto begin = local_blocks.size() / 3U;
             for (const auto& block : op.blocks.blocks())
                 local_blocks.insert(local_blocks.end(),
-                                    {charge(block.source), charge(block.target),
+                                    {batched_charge_word(block.source),
+                                     batched_charge_word(block.target),
                                      bits(block.values.rows() == 1U && block.values.cols() == 1U
                                               ? block.values(0U, 0U)
                                               : std::numeric_limits<double>::quiet_NaN())});
@@ -732,29 +770,43 @@ batched_action_planner_words(const BatchedActionTemplates& templates, const Batc
     // The unit recouplings over every key a bond of these spins can ask for: a dense table
     // indexed (a, c - a + 1, d, e, f, g - a + 2, i - g + 1) for ket left a, ket right c,
     // ranks d, e, f, bra left g and bra right i (see unit_recoupling).
-    {
-        int largest = 0;
-        for (const auto& tile : basis.tiles())
-            largest =
-                std::max({largest, tile.key.left_bond.spin_twice, tile.key.right_bond.spin_twice,
-                          tile.key.left_bond.spin_twice + tile.key.physical_left.spin_twice});
-        const int spins = largest + 4; // numeric-literal: ranks reach two past a bond spin
-        at = section(20U, 1U);
-        out.push_back(static_cast<std::uint64_t>(spins));
-        for (int a = 0; a <= spins; ++a)
-            for (int dc = -1; dc <= 1; ++dc)
-                for (int d = 0; d <= 2; ++d)
-                    for (int e = 0; e <= 2; ++e)
-                        for (int f = 0; f <= 2; ++f)
-                            for (int dg = -2; dg <= 2; ++dg)
-                                for (int di = -1; di <= 1; ++di) {
-                                    const int c = a + dc, g = a + dg, i = g + di;
-                                    out.push_back(
-                                        bits(c < 0 || g < 0 || i < 0
-                                                 ? 0.0
-                                                 : unit_recoupling({{{a, c, d, e, f, g, i}}})));
-                                }
-        out[at] = out.size() - at - 2U;
+    int largest = 0;
+    for (const auto& tile : basis.tiles())
+        largest = std::max({largest, tile.key.left_bond.spin_twice, tile.key.right_bond.spin_twice,
+                            tile.key.left_bond.spin_twice + tile.key.physical_left.spin_twice});
+    const int spins = largest + 4; // numeric-literal: ranks reach two past a bond spin
+    at = section(20U, 1U);
+    out.push_back(static_cast<std::uint64_t>(spins));
+    for (int a = 0; a <= spins; ++a)
+        for (int dc = -1; dc <= 1; ++dc)
+            for (int d = 0; d <= 2; ++d)
+                for (int e = 0; e <= 2; ++e)
+                    for (int f = 0; f <= 2; ++f)
+                        for (int dg = -2; dg <= 2; ++dg)
+                            for (int di = -1; di <= 1; ++di) {
+                                const int c = a + dc, g = a + dg, i = g + di;
+                                out.push_back(
+                                    bits(c < 0 || g < 0 || i < 0
+                                             ? 0.0
+                                             : unit_recoupling({{{a, c, d, e, f, g, i}}})));
+                            }
+    out[at] = out.size() - at - 2U;
+    return out;
+}
+
+std::vector<std::uint64_t> batched_action_planner_words(
+    const BatchedActionTemplates& templates, const BatchedLayout& left, const BatchedLayout& right,
+    const Su2PairCoupledBasis& basis, std::span<const PG> orbital_irreps, std::size_t first,
+    std::size_t chunk_elements, std::size_t devices, std::array<const BatchedLayout*, 2> stored) {
+    auto out = batched_action_input_words(templates, left, right, basis, orbital_irreps, first,
+                                          chunk_elements, devices);
+    const auto& made = templates.impl();
+    if (made.gpu_homes) {
+        if (!stored[0] || !stored[1])
+            throw std::invalid_argument("GPU homes require the canonical source layouts");
+        plan::gpu_home_action_input_words(out, *stored[0], left, *stored[1], right,
+                                          orbital_irreps.size(), devices, basis.scalar_size(),
+                                          chunk_elements, made.alias_keys);
     }
     return out;
 }
@@ -785,48 +837,6 @@ batched_action_members(std::span<const SymbolicMember> left, std::span<const Sym
                                                  boundary_detail::ProductPartition(plan, first));
     return {std::vector<OperatorIdentity>(members[0].begin(), members[0].end()),
             std::vector<OperatorIdentity>(members[1].begin(), members[1].end())};
-}
-
-std::vector<OperatorIdentity>
-crossing_boundary_members(const BoundaryCoefficientPlan& plan, std::span<const PG> irreps,
-                          std::size_t cut, bool right,
-                          std::span<const TaggedTerm* const> residual) {
-    if (cut == 0U || cut >= irreps.size() || (right ? cut < 2U : cut + 1U >= irreps.size()))
-        throw std::invalid_argument("crossing members need two environment sites: cut " +
-                                    vm::base::text(cut) + ", " + (right ? "right" : "left") +
-                                    " side, " + vm::base::text(irreps.size()) + " sites");
-    const auto first = right ? cut - 2U : cut;
-    const BatchedSide left(plan.global_members(false, first), irreps.size());
-    const BatchedSide rhs(plan.global_members(true, first + 2U), irreps.size());
-    std::map<SingleComplementKey, BatchedOperand> singles;
-    const auto merge = [&](const auto& four, const auto& one, const auto& include) -> const auto& {
-        return merge_left_singles(four, one, include, singles);
-    };
-    using Key = std::tuple<OperatorIdentity, OperatorIdentity, int, int, int>;
-    std::map<Key, double> coefficients;
-    const auto append = [&](const BatchedOperand& l, LocalOperatorKind a, int rank,
-                            LocalOperatorKind b, const BatchedOperand& r, double scale, bool) {
-        for (std::size_t i = 0U; i < l.count; ++i)
-            for (std::size_t j = 0U; j < r.count; ++j) {
-                const auto kept = right ? r.terms[j].first : l.terms[i].first;
-                const auto env = right ? l.terms[i].first : r.terms[j].first;
-                if (kept.family == OperatorFamily::normal_scalar ||
-                    kept.family == OperatorFamily::scalar_complement ||
-                    (env.family == OperatorFamily::normal_scalar &&
-                     boundary_detail::is_carrier(a) && boundary_detail::is_carrier(b)))
-                    continue;
-                coefficients[{kept, env, static_cast<int>(a), rank, static_cast<int>(b)}] +=
-                    scale * l.terms[i].second * r.terms[j].second;
-            }
-    };
-    boundary_detail::enumerate_two_site_products(left, rhs, irreps, irreps.size(), first, residual,
-                                                 merge, append,
-                                                 boundary_detail::ProductPartition(&plan, first));
-    std::set<OperatorIdentity> members;
-    for (const auto& [key, value] : coefficients)
-        if (value != 0.0)
-            members.insert(std::get<0>(key));
-    return {members.begin(), members.end()};
 }
 
 BatchedLayout trim_batched_layout(const BatchedLayout& layout,

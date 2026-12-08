@@ -140,9 +140,8 @@ Each split ranks multiplets' Schmidt weights $\sigma^2$ across symmetry sectors,
 keeping the fewest with $\sum_{\rm discarded}\sigma^2/\sum\sigma^2$ at most
 `dmrg.bond_dims.discarded_weight_cutoff`, subject to cap and floor. Hitting the cap flags
 `maximum_limited`; the floor fills with available zero-weight multiplets to protect
-cold starts from a loose cutoff. StateAvg uses the weighted ensemble. On positive White sweeps,
-selection uses the eigenweights of the corrected density, including the correction, in place of
-Schmidt weights.
+cold starts from a loose cutoff. StateAvg uses the weighted ensemble. With noise,
+these are the Schmidt weights of the perturbed, normalized split inputs.
 See [dynamic block state selection](../developer/theory.md#6-mps-initialization-and-truncation).
 
 #### `[dmrg.sweeps]` — convergence, noise and stability
@@ -158,20 +157,54 @@ Continuing restarts keep the sweep count, which indexes noise and bond-dimension
 
 | Key | Type and default | Meaning |
 |---|---|---|
-| `dmrg.sweeps.noise` | float array; `[]` | White density weight $a$, one entry per leading directional sweep; finite and nonnegative. Empty disables; zero preserves the SVD path. |
+| `dmrg.sweeps.noise` | float array; `[]` | Relative random-wavefunction noise prefactor, one entry per leading directional sweep; finite and nonnegative. Empty disables; zero leaves the solved tensor unchanged. |
 | `dmrg.sweeps.stability_check` | boolean; `false` | Probe every bond for a lower state after convergence; costs at least one extra sweep of probe solves. |
 
-White density perturbation, e.g. `[1e-3, 1e-4]`, enriches the kept bond basis using the
-Hamiltonian operators that couple it to the environment. The weight is linear in the density;
-there is no random wavefunction addition or correction-trace normalization. StateAvg averages
-the original and corrected root densities with the root weights. The physical state is the
-projection of the original solved vector. The last bond of each directional sweep is unchanged.
-Convergence is declared only from the third noise-free sweep after the last positive entry; a
-smaller `dmrg.sweeps.max` stops the run unconverged.
+Random noise is added within every allowed block of each root's reduced two-site
+tensor immediately before the ordinary SVD. Draw $R_i$ uniformly from $[-1,1)$,
+including zero/near-zero legal tiles. For prefactor $\gamma_s$ and that root's
+preceding sweep maximum discarded weight $w_{s-1}$, set
 
-White cannot escape a symmetry conserved by H. Use `stability_check` to detect a lower state
-in another invariant subspace: a successful probe replaces the solution and resumes sweeps;
-StateAvg probes below and replaces its highest root.
+$$\eta=\tfrac12\gamma_s w_{s-1},\qquad
+\psi' = \psi + \eta\|\psi\|_2\frac{R}{\|R\|_2},\qquad
+\widetilde\psi=\frac{\psi'}{\|\psi'\|_2}.$$
+
+The added vector has norm exactly $\eta\|\psi\|_2$ before renormalization,
+independent of tensor dimension or the original norm. The prefactor is a
+**relative perturbation size**, not a per-entry amplitude or density weight.
+Random two-site noise and discarded-weight scaling are inspired by
+[Wouters et al., CPC 185, 1501 (2014), §§2.6, 4.2](https://arxiv.org/abs/1312.2415)
+and the [CheMPS2 manual §6.2](https://sebwouters.github.io/CheMPS2/inoutput.html#chemps2-convergencescheme).
+Normalizing the random direction is our convention; those sources describe a
+per-entry bound.
+
+Before any completed sweep, use $w_{-1}=1$, the unit-norm upper bound on discarded
+weight; this is our explicit initialization convention. The first kick therefore
+has relative norm $\gamma_s/2$, independent of D, and does not require a size-dependent
+bootstrap. Thereafter a zero preceding weight adds no noise, with no artificial
+floor. Continuing restarts recover each root's last maximum discarded weight from
+the checkpoint's result record; a new calculation from a checkpoint initializes the preceding weight to one. StateAvg
+perturbs each root independently before its shared weighted SVD. Sequential excited
+roots use the same path; their next constrained solve restores the root constraints.
+
+The last bond of each directional sweep is left unperturbed so endpoint energies
+and excited-root overlap checks describe a solved state. No noise is added during
+energy extrapolation. Noise preserves the declared particle/spin/point-group sector;
+it can populate near-zero legal tiles, but cannot create absent outer-bond sectors.
+
+The existing run seed and global sweep, bond, root and element indices determine
+each increment. Host generation perturbs the already-returned vector in place,
+with parallel scheduling and normalization independent of thread count; CPU and
+any device partition use the same increments. No noise buffer is allocated on a
+GPU. This does not guarantee identical optimized states across differing solver
+or factorization reduction orders.
+
+A typical schedule is `[0.05, 0.05, 0.01, 0.0]`; `[]` disables noise. Convergence
+needs three noise-free sweeps after the last positive entry; a smaller
+`dmrg.sweeps.max` stops the run unconverged. Noise is not guaranteed to find the
+ground state. `stability_check` independently probes for a lower state; a successful
+probe replaces the solution and resumes sweeps. StateAvg probes below and replaces
+its highest root.
 
 #### `[dmrg.davidson]` — local solver
 
@@ -231,19 +264,30 @@ On clusters, point `scratch_dir` at a scratch filesystem with enough free space,
 which is often held in memory.
 ```
 
-Each GPU reserves eight 2²⁴-double staging slots per exchange: four send and four receive
-(1 GiB total), independent of GPU count. Peers cycle through these slots in symmetric rounds.
-Canonical boundary trim and expansion copies stream whole blocks through a separate 2²⁴-double chunk
-(128 MiB); oversized blocks are tiled. This bounds staging while preserving the GEMM call
-lists; additional peer rounds can add communication latency. Copies from reader homes write
-directly to their destinations without assembling canonical input chunks.
-Chunk counts are agreed once per copy, with one final synchronization; descriptor memory is
-counted in the dry run.
+GPU homes keep canonical pair operators on their assigned GPUs. Pre-sums form in bounded
+frames, with sparse remote contributions added directly into reader sums. Packing and packet
+buffers reuse idle action scratch where possible and retire before Davidson. Boundary steps
+and RDMs stream nonpair inputs through bounded buffers. The dry run counts these explicit
+allocation lifetimes.
 
-##### Split factorizations
+##### Distributed split factorizations
 
-Blocks of the two-site SVD are shared by cost over the process's GPUs and host lanes.
-Each block is factorized once.
+Build with `cmake --preset cuda-mpi` and `cmake --build --preset cuda-mpi`. Launch one
+process per GPU on a single node and across nodes, with one visible GPU per process:
+
+```sh
+srun --nodes=2 --ntasks-per-node=4 --gpus-per-task=1 vibemaquis run.toml
+```
+
+Select `backend = "cuda"` and leave `gpu_devices = []` to use each process's visible GPU.
+Every process must drive the same number of exclusive GPUs; NCCL communicates between GPU
+ranks. Set `max_memory` per process, about the node's host memory divided by processes per
+node; each process subtracts its own resident memory at engine start and divides the remaining
+budget equally among its local GPUs. Only an explicit `scratch_dir` permits spilling to disk.
+
+Blocks of the two-site SVD are shared by cost over all ranks' selected GPUs and host lanes.
+Each block is factorized once; ranks agree one global truncation cut and exchange retained
+factors. Pre-sum and boundary contributions aggregate within nodes before exchange.
 
 ### `[measure]`
 

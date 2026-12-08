@@ -1,37 +1,36 @@
 #include "base/call_site.hpp"
 #include "base/text.hpp"
 #include "dmrg/backend/cuda/gpu_planned_backend.hpp"
+#include "dmrg/contraction/batched_cut_plan.hpp"
+#include "dmrg/plan/gpu_home_action_program.hpp"
 
 #include "base/cuda_check.hpp"
 #include "dmrg/backend/action_counts.hpp"
 #include "dmrg/backend/cuda/device_davidson.hpp"
 #include "dmrg/backend/cuda/gpu_bonds.hpp"
-#include "dmrg/backend/cuda/gpu_copies.hpp"
 #include "dmrg/backend/cuda/gpu_factorization.hpp"
+#include "dmrg/backend/cuda/gpu_home_states.hpp"
+#include "dmrg/backend/cuda/gpu_home_step_bond.hpp"
+#include "dmrg/backend/cuda/gpu_node.hpp"
 #include "dmrg/backend/cuda/gpu_tier.hpp"
-#include "dmrg/backend/member_products.hpp"
-#include "dmrg/backend/step_density.hpp"
-#include "dmrg/backend/stored_states.hpp"
+#include "dmrg/contraction/adjoint.hpp"
 #include "dmrg/contraction/batched_action.hpp"
 #include "dmrg/contraction/batched_boundary.hpp"
-#include "dmrg/contraction/batched_cut_plan.hpp"
+#include "dmrg/plan/gpu_home_ahead.hpp"
+#include <cub/block/block_reduce.cuh>
 
 #include <source_location>
-#include <thrust/execution_policy.h>
-#include <thrust/reduce.h>
 
 #include <algorithm>
 #include <array>
-#include <filesystem>
-#include <future>
+#include <bit>
+#include <cmath>
+#include <limits>
 #include <map>
 #include <memory>
 #include <mutex>
-#include <set>
 #include <stdexcept>
 #include <string>
-#include <system_error>
-#include <tuple>
 #include <utility>
 
 namespace vibemaquis {
@@ -39,66 +38,23 @@ namespace {
 
 using namespace gpu_run;
 
-// Waits for a background copy whose outcome no longer matters (its state was dropped, or the
-// engine is ending); its error, if any, is discarded rather than thrown from a destructor.
-void settle(std::future<void>& copy) noexcept {
-    if (!copy.valid())
-        return;
-    try {
-        copy.get();
-    } catch (...) {
-    }
-}
-
-class Engine;
-
-// A state's values: on the host (load), in slices on the GPUs at `cuts`, (kept) in the tiers, or
-// pending: an expansion of another state's slices (`blocks`), copied when a consumer cuts it.
-// Layouts derived from a full layout (trimmed, canonical, read) inherit its ownership: each slab
-// column lies where the full layout's same slab column lies (`full_rows` cut at `full_cuts`).
-// What an inner product's copies received from other ranks.
-struct CopyTally {
-    Word elements = 0, pieces = 0;
-};
-
-struct Values final : PlannedValues, std::enable_shared_from_this<Values> {
-    Engine* backend = nullptr;
-    Word elements = 0;
-    plan::OperandHomes homes;
-    std::vector<Word> cuts;
-    std::vector<double*> slice; // per local GPU
-    std::vector<double> host;
-    std::vector<Word> full_rows, full_cuts;
-    Word full_elements = 0;
-    std::shared_ptr<Values> pending; // the expanded state's source
-    std::vector<Word> blocks;
-    bool kept = false;       // in every GPU's store (`tickets`, one per local GPU) until read
-    bool ahead = false;      // kept and being read ahead: its slices come into every GPU's `ahead`
-    std::uint64_t order = 0; // the keeps' order (a sweep reads the newest unread first)
-    std::vector<StoredStates::Ticket> tickets;
-    ~Values() override;
-};
-
-Values& values_of(const PlannedValues& v) {
-    return const_cast<Values&>(static_cast<const Values&>(v));
+using Values = GpuHomeValues;
+const Values& values_of(const PlannedValues& value) {
+    return static_cast<const Values&>(value);
 }
 
 // The planned work on the GPUs of every process: one thread per local GPU, NCCL between all ranks'
-// GPUs; states in slices at slab-column cuts, distributed mixes, bounded staging, stored states in
+// GPUs; canonical states at fixed homes, distributed mixes, bounded staging, stored states in
 // host memory and files; the local solve in device Davidson over the ranks' row segments.
 class Engine {
 public:
     Engine(const std::vector<std::size_t>& devices, vm::execution::Communicator* ranks,
-           std::size_t host_budget, std::size_t chunk_elements, bool fold_every_fit,
+           std::size_t host_budget, std::size_t chunk_elements,
            const std::filesystem::path& scratch_dir)
-        : node_(devices, ranks), workers_(node_), local_(std::size_t(node_.G)),
-          fold_every_fit_(fold_every_fit) {
+        : node_(devices, ranks), workers_(node_),
+          states_(node_, workers_, host_budget, scratch_dir), local_(std::size_t(node_.G)) {
         std::optional<dmrg_detail::Timeline::Scope> timing(std::in_place,
                                                            dmrg_detail::Segment::device_handles);
-        // Each GPU's stored slices: its share of the host budget, then files.
-        const auto host = host_budget / std::size_t(node_.G);
-        for (auto& g : local_)
-            g.tier = std::make_unique<StoredStates>(host, scratch_dir);
         try {
             chunk_ = ~Word{0};
             workers_.run([&](Gpu& gpu) {
@@ -110,8 +66,15 @@ public:
             });
             if (chunk_elements != 0U)
                 chunk_ = chunk_elements;
-            workers_.run(
-                [&](Gpu& gpu) { gpu.chunk = chunk_; }); // the planner's chunk, on every GPU
+            const Word local_chunk = chunk_;
+            workers_.run([&](Gpu& gpu) {
+                Word chunk = local_chunk;
+                for (const auto& value : node_.gather(gpu.local, {chunk}))
+                    chunk = std::min(chunk, value[0]);
+                gpu.chunk = chunk;
+                if (gpu.local == 0)
+                    chunk_ = chunk;
+            });
             timing.emplace(dmrg_detail::Segment::device_factorizations);
             for (std::size_t lane = 0; lane < device_factorizations_per_gpu; ++lane)
                 for (const auto ordinal : devices) {
@@ -124,6 +87,7 @@ public:
                 cuda_detail::check(cudaDeviceSynchronize(), "capacity synchronize");
                 std::size_t free = 0U, total = 0U;
                 cuda_detail::check(cudaMemGetInfo(&free, &total), "device capacity");
+                local_[std::size_t(gpu.local)].after_open = device_memory(gpu.pool);
                 const auto all = node_.gather(gpu.local, {Word(free)});
                 if (gpu.local == 0)
                     for (std::size_t d = 0; d < all.size(); ++d)
@@ -146,14 +110,11 @@ public:
         std::optional<dmrg_detail::OperationRegion> timing(std::in_place,
                                                            OperationDetail::cleanup_gpu_work);
         const cuda_detail::CurrentDevice restore;
-        held_[0] = held_[1] = nullptr;
+        end_action();
         workers_.run([&](Gpu& gpu) {
             auto& g = local_[std::size_t(gpu.local)];
-            g.action.reset();
             g.scratch.reset();
             g.segments.reset();
-            settle(g.storing);
-            settle(g.prefetching);
             (void)cublasDestroy(g.vectors);
             (void)cudaStreamSynchronize(gpu.stream);
         });
@@ -167,30 +128,26 @@ public:
     Engine(const Engine&) = delete;
     Engine& operator=(const Engine&) = delete;
 
-    void release(Values& v);
-
-    PlannedHandle load(std::vector<double> values) {
-        auto v = make(Word(values.size()), {});
-        v->host = std::move(values);
-        return v;
+    PlannedHandle load(BatchedState state, std::size_t orbitals) {
+        return states_.load(std::move(state), orbitals);
     }
     PlannedStepResult step(std::span<const std::uint64_t> words, std::span<const double> site,
                            PlannedHandle source, std::span<const double> bra);
-    ReducedBlockMatrix step_density(std::span<const std::vector<std::uint64_t>> words,
-                                    std::span<const std::vector<double>> sites,
-                                    std::span<const double> weights, std::span<const double> bra,
-                                    PlannedHandle source, ReducedBlockMatrix density, double noise);
-    PlannedHandle trim(const PlannedValues& values, const BatchedLayout& from,
-                       const BatchedLayout& to);
-    void keep(const PlannedHandle& stored);
-    PlannedHandle expand(const PlannedValues& stored, const BatchedAdjointExpansion& expansion);
-    void prefetch_before(std::uint64_t order);
+    PlannedHandle keep(const PlannedValues& source, const BatchedLayout& canonical) {
+        return states_.keep(source, canonical);
+    }
+    PlannedHandle expand(const PlannedValues& stored, const BatchedAdjointExpansion& expansion,
+                         const BatchedLayout& logical) {
+        if (logical.elements() != expansion.full_elements)
+            throw std::invalid_argument("home expansion has inconsistent logical geometry");
+        return states_.expand(stored, logical);
+    }
     std::vector<double> inner_products(const PlannedValues& left, const BatchedLayout& left_layout,
                                        const PlannedValues& right,
                                        const BatchedLayout& right_layout,
                                        std::span<const MemberPair> pairs);
     void prepare(std::span<const std::uint64_t> words, PlannedHandle left, PlannedHandle right,
-                 const Su2PairCoupledBasis& basis, int moving_side);
+                 const Su2PairCoupledBasis& basis);
     BatchedSolve solve(std::span<const std::vector<double>> initial,
                        std::span<const std::vector<double>> constraints,
                        const solver::EigensolverConfiguration& configuration,
@@ -204,11 +161,12 @@ public:
         auto out = statistics_;
         out.disk_spilled_bytes = others_written_;
         out.disk_read_bytes = others_read_;
-        for (const auto& g : local_) {
-            const auto [written, read] = g.tier->disk_totals();
+        for (std::size_t l = 0; l < local_.size(); ++l) {
+            const auto [written, read] = states_.disk_totals(l);
             out.disk_spilled_bytes += written;
             out.disk_read_bytes += read;
         }
+        out.host_spilled_bytes = states_.kept_bytes();
         return out;
     }
     PlannedReport take_report();
@@ -234,14 +192,6 @@ public:
 private:
     std::vector<std::size_t> capacity_;
     struct Local {
-        std::unique_ptr<StoredStates> tier; // this GPU's slices of the kept states
-        Pinned out;                         // a kept slice's download, kept in the tier from there
-        Pinned planning_host;               // reused metadata downloads piggyback planner reads
-        Pinned in;                          // a read slice (or one read ahead), uploaded from there
-        std::future<void> storing;          // that keep
-        std::future<void> prefetching;      // a read ahead into `in`
-        StorageTelemetry spill; // worker waits and staging growth since the previous report
-        std::size_t storing_bytes = 0U, prefetch_bytes = 0U;
         std::unique_ptr<ActionBond> action;
         std::unique_ptr<Arena> segments; // the prepared action's diagonal segment
         std::unique_ptr<Arena> scratch;  // one solve's or apply's vectors, replaced by the next
@@ -249,28 +199,30 @@ private:
         cublasHandle_t vectors = nullptr;
         // The largest action, step and solve allocations since the last report (bytes).
         std::size_t action_bytes = 0, step_bytes = 0, solve_bytes = 0;
+        DeviceMemory after_open, after_prepare, after_step;
+        std::array<Word, 6> capture_memory{};
+        std::array<Word, 5> graph_counts{};
     };
-    // `v`'s slices on the GPUs at `cuts` (moving them if they lie elsewhere); on worker `gpu`.
-    double* at_cuts(Gpu& gpu, Values& v, const std::vector<Word>& cuts);
-    // This rank's slice, at `cuts`, of `blocks` (words) copied out of `source` (all ranks call).
-    // With `tally` (the inner products'), it marks the pair_* phases and adds what it received
-    // from other ranks: elements and exchange pieces.
-    double* copy_part(Gpu& gpu, const Values& source, const std::vector<Word>& blocks,
-                      const std::vector<Word>& cuts,
-                      TransferClass transfer = TransferClass::boundary_expand,
-                      CopyTally* tally = nullptr);
-    void release_mine(Values& v, Gpu& gpu) { // on that GPU's worker
-        if (v.slice[std::size_t(gpu.local)] != nullptr)
-            cuda_detail::check(cudaFreeAsync(v.slice[std::size_t(gpu.local)], gpu.stream), "free");
-        v.slice[std::size_t(gpu.local)] = nullptr;
-    }
-    std::shared_ptr<Values> make(Word elements, std::vector<Word> cuts) {
-        auto v = std::make_shared<Values>();
-        v->backend = this;
-        v->elements = elements;
-        v->cuts = std::move(cuts);
-        v->slice.assign(std::size_t(node_.G), nullptr);
-        return v;
+    void end_action() {
+        const bool active = !local_.empty() && bool(local_.front().action);
+        if (active)
+            workers_.run([](Gpu& gpu) { gpu.enter(PhaseClock::step_action_cleanup); });
+        workers_.run([&](Gpu& gpu) {
+            // Public numerical calls have already joined the action's output stream.
+            local_[std::size_t(gpu.local)].action.reset();
+        });
+        held_[0] = held_[1] = nullptr;
+        vector_.reset();
+        counts_ = {};
+        apply_flops_ = 0;
+        workers_.run([&](Gpu& gpu) {
+            auto& local = local_[std::size_t(gpu.local)];
+            local.scratch.reset();
+            local.segments.reset();
+            local.diagonal = nullptr;
+            if (active)
+                gpu.enter(PhaseClock::wait);
+        });
     }
     // The prepared action's row segment of this rank: [lo, hi) of the pair vector.
     [[nodiscard]] std::pair<Word, Word> segment(int rank) const {
@@ -279,12 +231,13 @@ private:
     }
     // A pair vector in batched order from every rank's segment (`parts[l]`, this process's).
     std::vector<double> whole(const std::vector<const double*>& parts);
+    void apply_segments(std::span<const double* const>, std::span<double* const>);
 
     Node node_;
     Workers workers_;
+    GpuHomeStates states_;
     std::vector<Local> local_;
     std::mutex lock_;
-    bool fold_every_fit_ = false;
     Word chunk_ = 0;
     std::vector<std::unique_ptr<GpuFactorization>> factorizations_;
     std::vector<const DenseFactorizationProvider*> providers_;
@@ -297,724 +250,415 @@ private:
     PlannedStatistics statistics_;
     double apply_flops_ = 0.0; // the prepared action's per apply, over the ranks
     std::size_t others_written_ = 0, others_read_ = 0; // other processes' files, at the last report
-    std::uint64_t kept_count_ = 0;
-    std::vector<std::weak_ptr<Values>> kept_; // the kept states, in order
-    std::weak_ptr<Values> ahead_;             // the one read ahead
-
-    friend struct Values;
 };
-
-Values::~Values() {
-    if (backend != nullptr) {
-        backend->release(*this); // its tickets free what is still stored
-    }
-}
-
-void Engine::release(Values& v) { // from any thread: its current device is kept
-    const cuda_detail::CurrentDevice restore;
-    for (int l = 0; l < node_.G; ++l)
-        if (v.slice[std::size_t(l)] != nullptr) {
-            cuda_detail::check(cudaSetDevice(node_.devices[std::size_t(l)]), "select device");
-            (void)cudaFreeAsync(v.slice[std::size_t(l)], workers_.gpu(l).stream);
-            v.slice[std::size_t(l)] = nullptr;
-        }
-}
-
-double* Engine::at_cuts(Gpu& gpu, Values& v, const std::vector<Word>& cuts) {
-    if (!v.homes.empty()) {
-        std::vector<Word> blocks;
-        for (std::size_t q = 0; q < v.homes.slabs.size(); q += 6) {
-            const auto* sl = v.homes.slabs.data() + q;
-            blocks.insert(blocks.end(), {sl[5], sl[5], sl[2] * sl[4], sl[2] * sl[4], sl[2] * sl[4],
-                                         sl[3], 0U, plan::as_word(1.0), 1U});
-        }
-        auto* out = copy_part(gpu, v, blocks, cuts, TransferClass::placement);
-        release_mine(v, gpu);
-        v.slice[std::size_t(gpu.local)] = out;
-        node_.sync->arrive_and_wait();
-        if (gpu.local == 0) {
-            v.homes = {};
-            v.cuts = cuts;
-        }
-        node_.sync->arrive_and_wait();
-        return out;
-    }
-    const int l = gpu.local, r = gpu.rank;
-    const auto lu = std::size_t(l);
-    const Word n = cuts[std::size_t(r) + 1] - cuts[std::size_t(r)];
-    if (v.pending) { // a pending expansion: copied into these cuts, its source read once
-        double* p = copy_part(gpu, *v.pending, v.blocks, cuts);
-        release_mine(*v.pending, gpu); // read once
-        node_.sync->arrive_and_wait();
-        v.slice[lu] = p;
-        if (l == 0) {
-            v.cuts = cuts;
-            v.pending.reset();
-            v.blocks.clear();
-        }
-        node_.sync->arrive_and_wait();
-        return p;
-    }
-    if (v.cuts.empty()) { // loaded on the host: this rank's range
-        double* p = gpu_run::allocate(n, gpu.stream);
-        const Word from = cuts[std::size_t(r)];
-        const Word have = from < v.host.size() ? std::min<Word>(n, v.host.size() - from) : 0;
-        cuda_detail::check(cudaMemsetAsync(p, 0, n * sizeof(double), gpu.stream), "clear");
-        if (have != 0U)
-            cuda_detail::check(cudaMemcpyAsync(p, v.host.data() + from, have * sizeof(double),
-                                               cudaMemcpyHostToDevice, gpu.stream),
-                               "load");
-        cuda_detail::check(cudaStreamSynchronize(gpu.stream), "sync");
-        node_.sync->arrive_and_wait();
-        if (l == 0)
-            v.cuts = cuts;
-        v.slice[lu] = p;
-        node_.sync->arrive_and_wait();
-        if (l == 0)
-            v.host.clear();
-        return p;
-    }
-    if (v.cuts == cuts)
-        return v.slice[lu];
-    // Elsewhere: every rank sends the ranges of its slice the new cuts give to others.
-    const int R = node_.R;
-    std::vector<std::vector<Word>> send(static_cast<std::size_t>(R)),
-        receive(static_cast<std::size_t>(R));
-    for (int e = 0; e < R; ++e) {
-        const auto eu = std::size_t(e), ru = std::size_t(r);
-        const Word a = std::max(v.cuts[ru], cuts[eu]), b = std::min(v.cuts[ru + 1], cuts[eu + 1]);
-        if (a < b)
-            send[eu] = {a - v.cuts[ru], b - a, a - cuts[eu]};
-        const Word c = std::max(v.cuts[eu], cuts[ru]), d = std::min(v.cuts[eu + 1], cuts[ru + 1]);
-        if (c < d)
-            receive[eu] = {c - v.cuts[eu], d - c, c - cuts[ru]};
-    }
-    Arena staging(gpu.stream);
-    Exchange x;
-    double* stage = staging.get<double>(Index(plan::exchange_staging(Word(R), 2U)));
-    x.build(r, R, send, receive, plan::exchange_stage_cap, stage,
-            R > 1 ? stage + plan::exchange_peer_slots * plan::exchange_stage_cap : nullptr, staging,
-            plan::DeviceExecution{gpu.stream}, TransferClass::placement);
-    const auto batches = node_.agree(l, x.batches.size());
-    double* out = gpu_run::allocate(n, gpu.stream);
-    x.copy_self(v.slice[lu], out, gpu.stream);
-    run_batches(
-        batches, {&x}, [&](std::size_t) { return v.slice[lu]; }, [&](std::size_t) { return out; },
-        gpu, R);
-    cuda_detail::check(cudaFreeAsync(v.slice[lu], gpu.stream), "free");
-    node_.sync->arrive_and_wait();
-    v.slice[lu] = out;
-    if (l == 0)
-        v.cuts = cuts;
-    node_.sync->arrive_and_wait();
-    return out;
-}
-
-double* Engine::copy_part(Gpu& gpu, const Values& source, const std::vector<Word>& blocks,
-                          const std::vector<Word>& cuts, TransferClass transfer, CopyTally* tally) {
-    const int l = gpu.local, r = gpu.rank, R = node_.R;
-    const auto ru = std::size_t(r);
-    const auto enter = [&](PhaseClock::Phase phase) {
-        if (tally != nullptr)
-            gpu.enter(phase);
-    };
-    enter(PhaseClock::pair_copy_plan);
-    if (!source.homes.empty()) {
-        const plan::DeviceExecution x{gpu.stream};
-        Arena work(gpu.stream);
-        Exchange exchange;
-        {
-            Arena routing(gpu.stream);
-            const auto h = plan::place_homes(x, source.homes, routing);
-            const auto rows = plan::route_table(x, blocks, routing);
-            const auto target = plan::route_table(x, cuts, routing);
-            const plan::TrimHomeRoutes routes{h,      rows,    Index(blocks.size() / block_words),
-                                              target, Word(r), Word(R)};
-            exchange.build_routes(r, R, routes, plan::exchange_stage_cap, cuts.back(), nullptr,
-                                  nullptr, work, x, transfer);
-        }
-        if (tally != nullptr) {
-            tally->elements += exchange.moved;
-            tally->pieces += exchange.peer_received_pieces;
-        }
-        auto* stage = work.get<double>(Index(plan::exchange_staging(Word(R), 2U)));
-        exchange.sendbuf = stage;
-        exchange.recvbuf = stage + plan::exchange_peer_slots * plan::exchange_stage_cap;
-        const Word n = cuts[ru + 1] - cuts[ru];
-        auto* out = gpu_run::allocate(n, gpu.stream);
-        x.zero(out, Index(n * sizeof(double)));
-        exchange.copy_self(source.slice[std::size_t(l)], out, gpu.stream);
-        const auto batches = node_.agree(l, exchange.batches.size());
-        enter(PhaseClock::pair_exchange);
-        run_batches(
-            batches, {&exchange}, [&](std::size_t) { return source.slice[std::size_t(l)]; },
-            [&](std::size_t) { return out; }, gpu, R);
-        return out; // planning's metadata read replaces the old trailing synchronization
-    }
-    const std::vector<Word> S = source.cuts;
-    const double* mine = source.slice[std::size_t(l)];
-    const auto cp = plan_copy(blocks, S, cuts, r);
-    const Word n = cuts[ru + 1] - cuts[ru];
-    Arena work(gpu.stream);
-    double* staging = work.get<double>(Index(cp.staging));
-    double* stage = work.get<double>(Index(plan::exchange_staging(Word(R), 2U)));
-    enter(PhaseClock::pair_pack);
-    double* p = gpu_run::allocate(n, gpu.stream);
-    cuda_detail::check(cudaMemsetAsync(p, 0, n * sizeof(double), gpu.stream), "clear");
-    copy_plan::CopyTables descriptors(cp, r, R);
-    if (tally != nullptr) {
-        tally->elements += descriptors.received_elements;
-        tally->pieces += descriptors.received_pieces;
-        gpu.clock.reserve(2U * descriptors.chunks.size());
-    }
-    copy_chunks(descriptors, mine, p, staging, stage, cuts[ru], cuts[ru + 1], work, node_, gpu,
-                local_[std::size_t(l)].spill, transfer, enter);
-    return p;
-}
-
-PlannedHandle Engine::trim(const PlannedValues& values, const BatchedLayout& from,
-                           const BatchedLayout& to) {
-    // Every member block of `to` from `from` (production's trim table).
-    std::vector<Word> blocks;
-    for (std::size_t c = 0U; c < to.classes().size(); ++c) {
-        const auto& cls = to.classes()[c];
-        for (std::size_t b = 0U; b < cls.blocks.size(); ++b) {
-            const auto& slab = to.slab(c, b);
-            for (std::size_t member = 0U; member < cls.members.size(); ++member) {
-                const auto found = from.find(cls.members[member]);
-                if (!found)
-                    throw std::logic_error("trim source lacks a member: class " +
-                                           vm::base::text(c) + " member " + vm::base::text(member) +
-                                           vm::base::call_site(std::source_location::current()));
-                const auto fb = from.find_block(found->first, slab.source, slab.target);
-                if (fb == BatchedLayout::npos)
-                    continue;
-                blocks.insert(blocks.end(),
-                              {from.offset(found->first, fb, found->second),
-                               to.offset(c, b, member), from.leading_dimension(found->first, fb),
-                               slab.leading_dimension(), slab.rows, slab.cols, 0U,
-                               plan::as_word(1.0), 1U});
-            }
-        }
-    }
-    auto& v = values_of(values);
-    const auto full = slab_rows(from);
-    const auto fcuts = plan::column_cuts(full, from.elements(), Word(node_.R));
-    if (v.homes.empty() &&
-        v.cuts != fcuts) // a loaded state (or one cut otherwise): to the full layout's cuts
-        workers_.run([&](Gpu& gpu) {
-            gpu.enter(PhaseClock::trim);
-            (void)at_cuts(gpu, v, fcuts);
-        });
-    const auto cuts = plan::derived_cuts(slab_rows(to), to.elements(), full, fcuts);
-    auto out = make(to.elements(), cuts);
-    workers_.run([&](Gpu& gpu) {
-        gpu.enter(PhaseClock::trim);
-        out->slice[std::size_t(gpu.local)] =
-            copy_part(gpu, v, blocks, cuts, TransferClass::storage_trim);
-        gpu.enter(PhaseClock::wait);
-    });
-    out->full_rows = full;
-    out->full_cuts = fcuts;
-    out->full_elements = from.elements();
-    leave();
-    return out;
-}
-
-void Engine::keep(const PlannedHandle& stored) {
-    auto& v = values_of(*stored);
-    if (v.kept)
-        throw std::logic_error("planned GPU values kept twice: keep order " +
-                               vm::base::text(v.order) + " of " + vm::base::text(kept_count_));
-    v.kept = true;
-    v.order = ++kept_count_;
-    v.tickets.resize(std::size_t(node_.G));
-    kept_.push_back(v.weak_from_this());
-    workers_.run([&](Gpu& gpu) {
-        const int l = gpu.local, r = gpu.rank;
-        auto& g = local_[std::size_t(l)];
-        const Word n = v.cuts[std::size_t(r) + 1] - v.cuts[std::size_t(r)];
-        gpu.enter(PhaseClock::store);
-        if (g.storing.valid())
-            g.spill.measure(StorageTelemetry::store_wait, g.storing_bytes,
-                            [&] { g.storing.get(); }); // the previous slot is free
-        double* slot = g.out.at_least(n, g.spill);
-        cuda_detail::check(cudaMemcpyAsync(slot, v.slice[std::size_t(l)], n * sizeof(double),
-                                           cudaMemcpyDeviceToHost, gpu.stream),
-                           "store");
-        cuda_detail::check(cudaFreeAsync(v.slice[std::size_t(l)], gpu.stream), "free");
-        v.slice[std::size_t(l)] = nullptr;
-        cuda_detail::check(cudaStreamSynchronize(gpu.stream), "sync");
-        gpu.enter(PhaseClock::wait);
-        g.storing_bytes = std::size_t(n) * sizeof(double);
-        // In the background; the state lives until its ticket is in it.
-        g.storing =
-            std::async(std::launch::async, [&g, self = v.shared_from_this(), l, n]() mutable {
-                self->tickets[std::size_t(l)] =
-                    g.tier->keep(std::span<const double>(static_cast<const double*>(g.out.p), n));
-                self.reset();
-            });
-    });
-    statistics_.host_spilled_bytes += std::size_t(v.elements) * sizeof(double);
-    leave();
-}
-
-PlannedHandle Engine::expand(const PlannedValues& stored,
-                             const BatchedAdjointExpansion& expansion) {
-    auto& v = values_of(stored);
-    if (v.kept) { // back from the stores into the GPUs, read once
-        // Another state read ahead and not read yet keeps `in`: this one (out of the sweep's
-        // order) goes through ordinary host memory.
-        const auto waiting = ahead_.lock();
-        const bool in_taken = !v.ahead && waiting && waiting->kept;
-        workers_.run([&](Gpu& gpu) {
-            const int l = gpu.local, r = gpu.rank;
-            auto& g = local_[std::size_t(l)];
-            const Word n = v.cuts[std::size_t(r) + 1] - v.cuts[std::size_t(r)];
-            gpu.enter(PhaseClock::fetch);
-            double* in = nullptr;
-            std::vector<double> unordered;
-            if (v.ahead) { // read ahead
-                g.spill.measure(StorageTelemetry::fetch_wait, g.prefetch_bytes,
-                                [&] { g.prefetching.get(); });
-                in = static_cast<double*>(g.in.p);
-            } else {
-                if (g.storing.valid())
-                    g.spill.measure(StorageTelemetry::fetch_wait, g.storing_bytes,
-                                    [&] { g.storing.get(); }); // its ticket is in place
-                if (in_taken) {
-                    g.spill.measure(StorageTelemetry::fetch_wait, std::size_t(n) * sizeof(double),
-                                    [&] { unordered = v.tickets[std::size_t(l)].take(); });
-                    in = unordered.data();
-                } else {
-                    if (g.prefetching.valid())
-                        g.spill.measure(StorageTelemetry::fetch_wait, g.prefetch_bytes,
-                                        [&] { g.prefetching.get(); }); // dropped read ahead
-                    in = g.in.at_least(n, g.spill);
-                    g.spill.measure(
-                        StorageTelemetry::fetch_wait, std::size_t(n) * sizeof(double),
-                        [&] { v.tickets[std::size_t(l)].take_into(std::span<double>(in, n)); });
-                }
-            }
-            double* p = gpu_run::allocate(n, gpu.stream);
-            cuda_detail::check(
-                cudaMemcpyAsync(p, in, n * sizeof(double), cudaMemcpyHostToDevice, gpu.stream),
-                "fetch");
-            cuda_detail::check(cudaStreamSynchronize(gpu.stream), "sync");
-            gpu.enter(PhaseClock::wait);
-            v.slice[std::size_t(l)] = p;
-        });
-        v.kept = v.ahead = false;
-        v.tickets.clear();
-        prefetch_before(v.order);
-        leave();
-    }
-    std::vector<Word> blocks;
-    blocks.reserve(expansion.blocks.size() * block_words);
-    for (const auto& b : expansion.blocks)
-        blocks.insert(blocks.end(),
-                      {b.source, b.destination, b.source_ld, b.destination_ld, b.rows, b.cols,
-                       b.transposed ? 1U : 0U, plan::as_word(b.scale), b.batch});
-    if (v.full_rows.empty())
-        throw std::logic_error("expand: a state without its full layout: expanding to " +
-                               vm::base::text(expansion.full_elements) + " elements from " +
-                               vm::base::text(expansion.blocks.size()) + " blocks");
-    auto out = make(expansion.full_elements, {});
-    out->pending = v.shared_from_this();
-    out->blocks = std::move(blocks);
-    out->full_rows = v.full_rows;
-    out->full_cuts = v.full_cuts;
-    out->full_elements = v.full_elements;
-    return out;
-}
-
-// Reads ahead, on every GPU in the background, the state a sweep reads next: the newest kept before
-// `order` and not read yet. One at a time: not while the last one read ahead waits to be read.
-void Engine::prefetch_before(std::uint64_t order) {
-    if (const auto last = ahead_.lock(); last && last->kept)
-        return;
-    std::erase_if(kept_, [](const std::weak_ptr<Values>& w) {
-        const auto s = w.lock();
-        return !s || !s->kept;
-    });
-    std::shared_ptr<Values> next;
-    for (const auto& w : kept_)
-        if (const auto s = w.lock(); s && s->order < order && (!next || s->order > next->order))
-            next = s;
-    if (!next)
-        return;
-    next->ahead = true;
-    ahead_ = next;
-    workers_.run([&](Gpu& gpu) {
-        const int l = gpu.local, r = gpu.rank;
-        auto& g = local_[std::size_t(l)];
-        const Word n = next->cuts[std::size_t(r) + 1] - next->cuts[std::size_t(r)];
-        if (g.prefetching.valid())
-            g.spill.measure(StorageTelemetry::fetch_wait, g.prefetch_bytes,
-                            [&] { g.prefetching.get(); }); // dropped read ahead
-        double* to = g.in.at_least(n, g.spill);            // free: the last read's upload is done
-        g.prefetch_bytes = std::size_t(n) * sizeof(double);
-        // Its keep finished before the later ones began: its ticket is in place.
-        g.prefetching = std::async(std::launch::async,
-                                   [ticket = std::move(next->tickets[std::size_t(l)]), to,
-                                    n]() mutable { ticket.take_into(std::span<double>(to, n)); });
-    });
-}
 
 PlannedStepResult Engine::step(std::span<const std::uint64_t> words, std::span<const double> site,
                                PlannedHandle source, std::span<const double> bra) {
-    auto& v = values_of(*source);
-    held_[0] = held_[1] = nullptr; // a step ends the prepared action
-    vector_.reset();
-    counts_ = {};
-    apply_flops_ = 0.0;
-    const bool handed_over = source.use_count() == 1; // the step may free it once read
-    PlannedStepResult result;
-    std::shared_ptr<Values> out;
-    std::vector<Word> dcuts, full_cuts, full_rows;
-    Word full_elements = 0, destination_elements = 0;
-    double flops = 0.0;
-    std::mutex once;
+    end_action();
+    const auto& state = values_of(*source);
+    const bool handed_over = source.use_count() == 1;
+    auto input = states_.values(*source);
+    const auto input_views = states_.canonical_views(*source);
+    GpuHomeLayoutPlan layout;
+    GpuHomeStepFinal final;
+    PlannedHandle output;
+    const auto work = gpu_home_step(
+        node_, workers_, words, site, bra, states_.canonical(*source),
+        states_.physical_layout(*source), input_views, input, state.orbitals,
+        [&] {
+            if (handed_over)
+                states_.release(*source);
+        },
+        [&](const GpuHomeStepFinal& requested) {
+            final = requested;
+            layout = states_.layout(final.canonical, final.canonical, final.right, state.orbitals,
+                                    plan::gpu_home_member_section(words));
+            return GpuHomeStepLayout{layout.host, states_.views(layout)};
+        },
+        [&] {
+            output =
+                states_.allocate(final.canonical, layout, state.orbitals, final.cut, final.right);
+            return states_.values(*output);
+        });
+    if (!output)
+        throw std::logic_error("home step returned without a destination");
     workers_.run([&](Gpu& gpu) {
-        const int l = gpu.local, R = node_.R;
-        auto& g = local_[std::size_t(l)];
-        g.action.reset();
-        g.scratch.reset();
-        g.segments.reset();
-        gpu.enter(PhaseClock::step_plan);
-        // The source as it lies, or (pending or loaded) as its ownership gives it.
-        StepBond s(
-            node_, gpu, std::span<const Word>(words.data(), words.size()), {}, {},
-            [&](const std::vector<Word>& slabs, Word extent) {
-                if (!v.cuts.empty() && v.cuts.back() == extent)
-                    return v.cuts;
-                if (!v.full_rows.empty())
-                    return plan::derived_cuts(slabs, extent, v.full_rows, v.full_cuts);
-                return plan::column_cuts(slabs, extent, Word(R));
-            },
-            fold_every_fit_, false, &v.homes);
-        gpu.enter(PhaseClock::step_place);
-        double* own = v.homes.empty() ? at_cuts(gpu, v, s.cuts) : v.slice[std::size_t(l)];
-        const plan::DeviceExecution x{gpu.stream};
-        const auto& full = s.p.in.trimmed != 0U ? s.p.full : s.p.destination;
-        const auto full_slabs = x.read(full.slabs, full.slab_count * 6);
-        const auto fcuts = plan::column_cuts(full_slabs, full.elements, Word(R));
-        const auto kept_rows = x.read(s.p.destination.slabs, s.p.destination.slab_count * 6);
-        const auto kept =
-            s.p.in.trimmed != 0U
-                ? plan::derived_cuts(kept_rows, s.p.destination.elements, full_slabs, fcuts)
-                : fcuts;
-        s.set_destination(kept);
-        gpu.enter(PhaseClock::step_gather);
-        s.gather_source(own);
-        if (handed_over)
-            release_mine(v, gpu);
-        gpu.enter(PhaseClock::step_prepare);
-        s.prepare(site, bra);
-        double* p = gpu_run::allocate(s.destination_slice(), gpu.stream);
-        s.compute(p);
-        cuda_detail::check(cudaStreamSynchronize(gpu.stream), "sync");
-        gpu.enter(PhaseClock::wait);
-        g.step_bytes = std::max(g.step_bytes, s.tables.bytes + s.values.bytes);
-        const std::lock_guard<std::mutex> hold(once);
-        if (l == 0) {
-            result.classes = x.read(full.classes, full.class_count * 3);
-            result.blocks = x.read(full.blocks, full.block_count * 2);
-            result.slabs = full_slabs;
-            dcuts = kept;
-            full_cuts = fcuts;
-            full_rows = full_slabs;
-            full_elements = full.elements;
-            destination_elements = s.p.destination.elements;
-            flops = thrust::reduce(thrust::cuda::par.on(gpu.stream), s.p.product_flops,
-                                   s.p.product_flops + s.p.products_count, 0.0);
-        }
-        if (!out)
-            out = make(0, {});
-        out->slice[std::size_t(l)] = p;
+        const auto& local = work.at(std::size_t(gpu.local));
+        local_[std::size_t(gpu.local)].step_bytes =
+            std::max(local_[std::size_t(gpu.local)].step_bytes, local.transient_bytes);
+        const auto live = local.program_memory_bytes;
+        local_[std::size_t(gpu.local)].after_step = {Word(live[0]), Word(live[1]), Word(live[2])};
+        constexpr std::array phases{PhaseClock::step_phase_a, PhaseClock::step_rounds,
+                                    PhaseClock::step_drain};
+        for (std::size_t stage = 0; stage < phases.size(); ++stage)
+            gpu.flops[phases[stage]] += local.gemm_flops[stage];
     });
-    out->elements = destination_elements;
-    out->cuts = dcuts;
-    out->full_cuts = full_cuts;
-    out->full_rows = full_rows;
-    out->full_elements = full_elements;
-    result.values = out;
+    double step_flops = 0;
+    for (const auto& local : work)
+        for (double flops : local.gemm_flops)
+            step_flops += flops;
+    if (node_.ranks && node_.nodes > 1)
+        node_.ranks->sum({&step_flops, 1});
+    statistics_.step_flops += step_flops;
     ++statistics_.steps;
-    statistics_.step_flops += flops;
+    PlannedStepResult result{output, std::move(final.classes), std::move(final.blocks),
+                             std::move(final.slabs)};
     leave();
     return result;
 }
 
-ReducedBlockMatrix Engine::step_density(std::span<const std::vector<std::uint64_t>> words,
-                                        std::span<const std::vector<double>> sites,
-                                        std::span<const double> weights,
-                                        std::span<const double> bra, PlannedHandle source,
-                                        ReducedBlockMatrix density, double noise) {
-    if (words.size() != devices() || sites.size() != weights.size())
-        throw std::invalid_argument(
-            "step density input counts differ: " + vm::base::text(words.size()) +
-            " word lists for " + vm::base::text(devices()) + " devices, " +
-            vm::base::text(sites.size()) + " sites, " + vm::base::text(weights.size()) +
-            " weights" + vm::base::call_site(std::source_location::current()));
-    auto& v = values_of(*source);
-    held_[0] = held_[1] = nullptr;
-    vector_.reset();
-    counts_ = {};
-    apply_flops_ = 0.0;
-    StepDensity packed(density);
-    workers_.run([&](Gpu& gpu) {
-        auto& g = local_[std::size_t(gpu.local)];
-        g.action.reset();
-        g.scratch.reset();
-        g.segments.reset();
-        StepBond step(
-            node_, gpu, words[std::size_t(gpu.rank)], {}, {},
-            [&](const std::vector<Word>& slabs, Word extent) {
-                if (!v.cuts.empty() && v.cuts.back() == extent)
-                    return v.cuts;
-                return v.full_rows.empty()
-                           ? plan::column_cuts(slabs, extent, Word(node_.R))
-                           : plan::derived_cuts(slabs, extent, v.full_rows, v.full_cuts);
-            },
-            fold_every_fit_, true, &v.homes);
-        step.gather_source(v.homes.empty() ? at_cuts(gpu, v, step.cuts)
-                                           : v.slice[std::size_t(gpu.local)]);
-        const plan::DeviceExecution x{gpu.stream};
-        const auto grams = step_grams(x, step.p, packed);
-        const auto base = gpu.rank == 0 ? base_grams(x, step.p, packed) : std::vector<StepGram>{};
-        double flops = thrust::reduce(thrust::cuda::par.on(gpu.stream), step.p.product_flops,
-                                      step.p.product_flops + step.p.products_count, 0.0);
-        for (const auto& gram : grams)
-            flops += 2.0 * double(gram.n) * double(gram.n) * double(gram.k);
-        for (const auto& gram : base)
-            flops += 2.0 * double(gram.n) * double(gram.n) * double(gram.k);
-        gpu.flops[PhaseClock::white] += double(sites.size()) * flops;
-        gpu.enter(PhaseClock::white);
-        Arena buffer(gpu.stream);
-        auto* rho = buffer.get<double>(Index(packed.values.size()));
-        if (gpu.rank == 0)
-            x.copy(rho, packed.values.data(), Index(packed.values.size() * sizeof(double)));
-        else
-            x.zero(rho, Index(packed.values.size() * sizeof(double)));
-        for (std::size_t root = 0; root < sites.size(); ++root) {
-            step.prepare(sites[root], bra);
-            const auto accumulate = [&](const StepGram& gram, const double* data, double weight) {
-                const double alpha = weight * gram.weight, beta = 1.0;
-                plan_gpu::gemm(gpu.blas, gram.transpose, gram.n, gram.n, gram.k, &alpha,
-                               data + gram.a, gram.lda, data + gram.a, gram.lda, &beta,
-                               rho + gram.c, gram.n, "step density Gram", !gram.transpose);
-            };
-            for (const auto& gram : base)
-                accumulate(gram, step.site, weights[root]);
-            step.compute(nullptr, [&](Index round, const double* partial, Word, Word) {
-                for (const auto& gram : grams)
-                    if (gram.round == Word(round)) {
-                        accumulate(gram, partial, weights[root] * noise);
-                    }
-            });
+// Columns reduce independently; one launch consumes a member block in either orientation.
+__global__ void member_block_dot(Word rows, Word cols, const double* left, Word ld_left,
+                                 bool transpose_left, const double* right, Word ld_right,
+                                 bool transpose_right, double scale, double* result,
+                                 double* nonfinite) {
+    using Reduce = cub::BlockReduce<double, 128>;
+    __shared__ typename Reduce::TempStorage scratch;
+    for (Word col = blockIdx.x; col < cols; col += gridDim.x) {
+        double partial = 0;
+        for (Word row = threadIdx.x; row < rows; row += blockDim.x) {
+            const auto l = transpose_left ? col + row * ld_left : row + col * ld_left;
+            const auto r = transpose_right ? col + row * ld_right : row + col * ld_right;
+            partial += left[l] * right[r];
         }
-        nc(ncclReduce(rho, rho, packed.values.size(), ncclDouble, ncclSum, 0, gpu.comm, gpu.stream),
-           "reduce step density");
-        if (gpu.rank == 0)
-            x.copy(packed.values.data(), rho, Index(packed.values.size() * sizeof(double)));
-        x.sync();
-        g.step_bytes = std::max(g.step_bytes, step.tables.bytes + step.values.bytes + buffer.bytes);
-    });
-    if (node_.ranks != nullptr) {
-        constexpr std::size_t chunk = std::size_t{1U} << 27U; // MPI byte counts are int
-        for (std::size_t first = 0U; first < packed.values.size(); first += chunk)
-            node_.ranks->broadcast(
-                std::as_writable_bytes(
-                    std::span(packed.values)
-                        .subspan(first, std::min(chunk, packed.values.size() - first))),
-                0U);
+        const double value = Reduce(scratch).Sum(partial);
+        if (threadIdx.x == 0) {
+            // Check before scaling so a zero coefficient cannot hide a nonfinite column.
+            if (!isfinite(value))
+                atomicAdd(nonfinite, 1.0);
+            else
+                atomicAdd(result, scale * value);
+        }
+        __syncthreads();
     }
-    packed.unpack(density);
-    leave();
-    return density;
 }
 
-// Every rank calls; every rank gets the sums. Each right block's column range is computed on the
-// rank holding it (plan_member_gram): the right state's needed members copied side by side there,
-// the left's matching columns brought there (copy_part), one GEMM per (class pair, block, rank)
-// into the class-pair matrices, and a pair's entry added up over the GPUs and processes.
+// RDM strings stream only when their homes differ; co-owned operators are read as views.
 std::vector<double> Engine::inner_products(const PlannedValues& left,
                                            const BatchedLayout& left_layout,
                                            const PlannedValues& right,
                                            const BatchedLayout& right_layout,
                                            std::span<const MemberPair> pairs) {
-    const int R = node_.R;
-    std::vector<double> out(pairs.size(), 0.0);
+    const auto received_before = statistics_.pair_received_bytes;
+    const auto pieces_before = statistics_.pair_pieces;
+    std::vector<double> result(pairs.size());
     if (pairs.empty())
-        return out;
-    auto& vl = values_of(left);
-    auto& vr = values_of(right);
-    for (auto* v : {&vl, &vr}) // a loaded or expanded state: to its full layout's cuts first
-        if (v->cuts.empty() || v->pending) {
-            const auto& layout = v == &vl ? left_layout : right_layout;
-            const auto cuts = plan::column_cuts(slab_rows(layout), layout.elements(), Word(R));
-            workers_.run([&](Gpu& gpu) {
-                gpu.enter(PhaseClock::pair_place);
-                (void)at_cuts(gpu, *v, cuts);
-            });
+        return result;
+    const auto& left_state = values_of(left);
+    const auto& right_state = values_of(right);
+    const auto ap = states_.layout(states_.canonical(left), left_layout, left_state.right,
+                                   left_state.orbitals, {});
+    const auto bp = states_.layout(states_.canonical(right), right_layout, right_state.right,
+                                   right_state.orbitals, {});
+    const auto& a = ap.host;
+    const auto& b = bp.host;
+    auto av = states_.values(left), bv = states_.values(right);
+    std::vector<std::vector<double>> partial(std::size_t(node_.G),
+                                             std::vector<double>(pairs.size()));
+    const auto each_block = [&](auto&& consume) {
+        for (std::size_t i = 0; i < pairs.size(); ++i) {
+            const auto& pair = pairs[i];
+            if (pair.a_class >= left_layout.classes().size() ||
+                pair.b_class >= right_layout.classes().size())
+                throw std::out_of_range("home member product class is absent");
+            const auto& cls = left_layout.classes()[pair.a_class];
+            static_cast<void>(cls.members.at(pair.a_member));
+            static_cast<void>(right_layout.classes()[pair.b_class].members.at(pair.b_member));
+            for (std::size_t q = 0; q < cls.blocks.size(); ++q) {
+                const auto& slab = left_layout.slab(pair.a_class, q);
+                const auto block = right_layout.find_block(pair.b_class, slab.source, slab.target);
+                if (block == BatchedLayout::npos)
+                    continue;
+                const auto& other = right_layout.slab(pair.b_class, block);
+                if (slab.rows != other.rows || slab.cols != other.cols)
+                    throw std::invalid_argument("home inner product block extents differ");
+                const auto& l = a.member(cls.blocks[q].slab, cls.blocks[q].run + pair.a_member);
+                const auto& r = b.member(right_layout.classes()[pair.b_class].blocks[block].slab,
+                                         right_layout.classes()[pair.b_class].blocks[block].run +
+                                             pair.b_member);
+                if (l.present && r.present)
+                    consume(i, slab.rows, slab.cols, l, r);
+            }
         }
-    workers_.run([](Gpu& gpu) { gpu.enter(PhaseClock::pair_plan); });
-    const auto gram = plan_member_gram(left_layout, pairs, right_layout, vr.cuts);
-    // Rank-major destinations and cuts of one side's copies (production's block words).
-    const auto words = [&](const std::vector<MemberGram::Part>& parts, std::vector<Word>& cuts,
-                           std::vector<Word>& blocks) {
-        cuts.assign(std::size_t(R) + 1, 0);
-        Word at = 0;
-        for (int r = 0; r < R; ++r) {
-            cuts[std::size_t(r)] = at;
-            for (const auto& c : parts[std::size_t(r)].copies)
-                blocks.insert(blocks.end(), {c.from, at + c.to, c.ld, c.rows, c.rows, c.cols, 0U,
-                                             plan::as_word(1.0), 1U});
-            at += parts[std::size_t(r)].elements;
-        }
-        cuts.back() = at;
     };
-    std::vector<Word> left_cuts, left_blocks, right_cuts, right_blocks;
-    words(gram.left, left_cuts, left_blocks);
-    words(gram.right, right_cuts, right_blocks);
-    std::vector<std::vector<double>> partial(std::size_t(node_.G));
-    std::vector<CopyTally> received(std::size_t(node_.G));
-    workers_.run([&](Gpu& gpu) {
-        const auto local = std::size_t(gpu.local);
-        double* x = copy_part(gpu, vl, left_blocks, left_cuts, TransferClass::pair_pack_left,
-                              &received[local]);
-        double* y = copy_part(gpu, vr, right_blocks, right_cuts, TransferClass::pair_pack_right,
-                              &received[local]);
-        gpu.enter(PhaseClock::pair_products);
-        Arena arena(gpu.stream);
-        double* sums = arena.get<double>(Index(std::max<Word>(gram.gram_elements, 1)));
-        cuda_detail::check(
-            cudaMemsetAsync(sums, 0, gram.gram_elements * sizeof(double), gpu.stream), "clear");
-        const auto handle = local_[local].vectors;
-        cuda_detail::check(cublasSetPointerMode(handle, CUBLAS_POINTER_MODE_HOST), "host scalars");
-        const double one = 1.0;
-        for (const auto& p : gram.products[std::size_t(gpu.rank)]) {
-            plan_gpu::gemm(handle, true, p.na, p.nb, p.e, &one, x + p.a, p.e, y + p.b, p.e, &one,
-                           sums + p.gram, p.ldc, "member products");
-            gpu.flops[PhaseClock::pair_products] += 2.0 * double(p.e) * double(p.na) * double(p.nb);
+    struct Dots {
+        int device = 0;
+        std::unique_ptr<Arena> arena;
+        Pinned host;
+        double *results = nullptr, *pinned = nullptr;
+        ~Dots() {
+            const cuda_detail::CurrentDevice restore;
+            (void)cudaSetDevice(device);
+            arena.reset();
         }
-        gpu.enter(PhaseClock::pair_read);
-        auto& host = partial[local];
-        host.resize(gram.gram_elements);
-        cuda_detail::check(cudaMemcpyAsync(host.data(), sums, gram.gram_elements * sizeof(double),
+    };
+    std::vector<Dots> dots(std::size_t(node_.G));
+    workers_.run([&](Gpu& gpu) {
+        auto& d = dots[std::size_t(gpu.local)];
+        d.device = int(node_.devices[std::size_t(gpu.local)]);
+        d.arena = std::make_unique<Arena>(gpu.stream);
+        d.results = d.arena->get<double>(Index(pairs.size() + 1));
+        StorageTelemetry telemetry;
+        d.pinned = d.host.at_least(pairs.size() + 1, telemetry);
+        plan::DeviceExecution{gpu.stream}.zero(d.results,
+                                               Index((pairs.size() + 1) * sizeof(double)));
+    });
+    const auto dot = [&](Gpu& gpu, std::size_t pair, Word rows, Word cols, const double* l,
+                         Word ld_l, bool transpose_l, const double* r, Word ld_r, bool transpose_r,
+                         double scale) {
+        if (!rows || !cols)
+            return;
+        auto* results = dots[std::size_t(gpu.local)].results;
+        member_block_dot<<<unsigned(std::min<Word>(65535, cols)), 128, 0, gpu.stream>>>(
+            rows, cols, l, ld_l, transpose_l, r, ld_r, transpose_r, scale, results + pair,
+            results + pairs.size());
+        cuda_detail::check(cudaGetLastError(), "home member block product");
+        gpu.flops[PhaseClock::pair_products] += 2.0 * double(rows) * double(cols);
+    };
+    workers_.run([&](Gpu& gpu) {
+        gpu.enter(PhaseClock::pair_products);
+        each_block([&](std::size_t i, Word rows, Word cols, const auto& l, const auto& r) {
+            if (l.owner == r.owner && l.owner == Word(gpu.rank))
+                dot(gpu, i, rows, cols, av[l.owner] + l.offset, l.leading_dimension, l.transposed,
+                    bv[r.owner] + r.offset, r.leading_dimension, r.transposed, l.scale * r.scale);
+        });
+    });
+    const Word capacity = plan::single_batch_bytes / sizeof(double);
+    std::vector<std::unique_ptr<Arena>> memory(std::size_t(node_.G));
+    std::vector<double*> receive(std::size_t(node_.G));
+    const auto& stored = states_.canonical(left);
+    using Read = std::pair<Word, OperatorIdentity>; // reader, canonical member
+    std::map<Read, std::vector<std::size_t>> readers;
+    for (std::size_t i = 0; i < pairs.size(); ++i) {
+        const auto& pair = pairs[i];
+        const auto& identity = left_layout.classes()[pair.a_class].members[pair.a_member];
+        const auto canonical = stored.find(identity) ? identity : adjoint_key(identity).stored;
+        const auto reader =
+            plan::operator_home(right_layout.classes()[pair.b_class].members[pair.b_member],
+                                right_state.orbitals, Word(node_.R));
+        if (reader != plan::operator_home(canonical, left_state.orbitals, Word(node_.R)))
+            readers[{reader, canonical}].push_back(i);
+    }
+    struct Product {
+        std::size_t pair;
+        plan::MemberView left, right;
+    };
+    for (const auto& [key, indices] : readers) {
+        const auto [reader, identity] = key;
+        if (plan::pair_operator(identity.family))
+            throw std::logic_error("member product would communicate a raw pair");
+        const auto at = stored.find(identity);
+        if (!at)
+            throw std::logic_error("RDM canonical source is absent");
+        const Word owner = plan::operator_home(identity, left_state.orbitals, Word(node_.R));
+        const auto& cls = stored.classes()[at->first];
+        for (std::size_t sector = 0; sector < cls.blocks.size(); ++sector) {
+            const auto& slab = stored.slab(at->first, sector);
+            const auto block =
+                std::find_if(a.blocks.begin(), a.blocks.end(), [&](const auto& item) {
+                    return item.owner == owner && item.cls == at->first && item.block == sector &&
+                           !plan::pair_operator(cls.members[item.members.front()].family);
+                });
+            if (block == a.blocks.end())
+                throw std::logic_error("RDM canonical physical block is absent");
+            const auto member =
+                std::lower_bound(block->members.begin(), block->members.end(), at->second);
+            if (member == block->members.end() || *member != at->second)
+                throw std::logic_error("RDM canonical local ordinal is absent");
+            const Word offset =
+                block->offset + Word(member - block->members.begin()) * block->member_stride;
+            std::vector<Product> products;
+            for (const auto i : indices) {
+                const auto& pair = pairs[i];
+                const auto& left_class = left_layout.classes()[pair.a_class];
+                const bool transpose = !stored.find(left_class.members[pair.a_member]);
+                const auto source = transpose ? slab.target : slab.source;
+                const auto target = transpose ? slab.source : slab.target;
+                const auto lb = left_layout.find_block(pair.a_class, source, target),
+                           rb = right_layout.find_block(pair.b_class, source, target);
+                if (lb == BatchedLayout::npos || rb == BatchedLayout::npos)
+                    continue;
+                const auto& l =
+                    a.member(left_class.blocks[lb].slab, left_class.blocks[lb].run + pair.a_member);
+                const auto& r =
+                    b.member(right_layout.classes()[pair.b_class].blocks[rb].slab,
+                             right_layout.classes()[pair.b_class].blocks[rb].run + pair.b_member);
+                if (l.present && r.present)
+                    products.push_back({i, l, r});
+            }
+            if (products.empty())
+                continue;
+            if (block->column_stride != block->rows || block->rows > capacity)
+                throw std::logic_error("streamed nonpair is not a bounded canonical matrix");
+            const Word columns = capacity / block->rows;
+            for (Word first = 0; first < block->cols; first += columns) {
+                const Word count = std::min(columns, block->cols - first),
+                           elements = block->rows * count;
+                workers_.run([&](Gpu& gpu) {
+                    const auto local = std::size_t(gpu.local);
+                    gpu.enter(PhaseClock::pair_exchange);
+                    if (Word(gpu.rank) == reader && !memory[local]) {
+                        memory[local] = std::make_unique<Arena>(gpu.stream);
+                        receive[local] = memory[local]->get<double>(Index(capacity));
+                    }
+                    nc(ncclGroupStart(), "RDM member stream");
+                    if (Word(gpu.rank) == owner) {
+                        gpu.transfer(TransferClass::member_stream)
+                            .peer(owner, reader, gpu.physical_nodes, elements * sizeof(double), 0);
+                        nc(ncclSend(av[owner] + offset + first * block->column_stride, elements,
+                                    ncclDouble, int(reader), gpu.comm, gpu.stream),
+                           "send RDM member");
+                    }
+                    if (Word(gpu.rank) == reader) {
+                        gpu.transfer(TransferClass::member_stream)
+                            .peer(reader, owner, gpu.physical_nodes, 0, elements * sizeof(double));
+                        nc(ncclRecv(receive[local], elements, ncclDouble, int(owner), gpu.comm,
+                                    gpu.stream),
+                           "receive RDM member");
+                    }
+                    nc(ncclGroupEnd(), "RDM member stream end");
+                    if (Word(gpu.rank) == reader) {
+                        gpu.enter(PhaseClock::pair_products);
+                        for (const auto& product : products) {
+                            const auto& l = product.left;
+                            const auto& r = product.right;
+                            const double* right_values = bv[r.owner] + r.offset;
+                            if (l.transposed) {
+                                right_values += r.transposed ? first * r.leading_dimension : first;
+                                dot(gpu, product.pair, count, l.rows, receive[local], l.rows, true,
+                                    right_values, r.leading_dimension, r.transposed,
+                                    l.scale * r.scale);
+                            } else {
+                                right_values += r.transposed ? first : first * r.leading_dimension;
+                                dot(gpu, product.pair, l.rows, count, receive[local], l.rows, false,
+                                    right_values, r.leading_dimension, r.transposed,
+                                    l.scale * r.scale);
+                            }
+                        }
+                    }
+                });
+                if (reader >= Word(node_.first) && reader < Word(node_.first + node_.G)) {
+                    statistics_.pair_received_bytes += elements * sizeof(double);
+                    ++statistics_.pair_pieces;
+                }
+            }
+        }
+    }
+    workers_.run([&](Gpu& gpu) {
+        auto& d = dots[std::size_t(gpu.local)];
+        cuda_detail::check(cudaMemcpyAsync(d.pinned, d.results, (pairs.size() + 1) * sizeof(double),
                                            cudaMemcpyDeviceToHost, gpu.stream),
-                           "download products");
-        cuda_detail::check(cudaFreeAsync(x, gpu.stream), "free");
-        cuda_detail::check(cudaFreeAsync(y, gpu.stream), "free");
-        cuda_detail::check(cudaStreamSynchronize(gpu.stream), "inner products");
+                           "download home pair products and finite flag");
+        cuda_detail::check(cudaStreamSynchronize(gpu.stream), "home products complete");
+        d.arena.reset();
+        memory[std::size_t(gpu.local)].reset();
+        const auto* values = d.pinned;
+        if (values[pairs.size()] != 0)
+            throw std::runtime_error("nonfinite home operator product");
+        for (std::size_t i = 0; i < pairs.size(); ++i) {
+            if (!std::isfinite(values[i]))
+                throw std::runtime_error("nonfinite home operator product");
+            partial[std::size_t(gpu.local)][i] = values[i];
+        }
+
         gpu.enter(PhaseClock::pair_sum);
     });
-    for (const auto& mine : partial)
-        for (std::size_t i = 0; i < out.size(); ++i)
-            out[i] += mine[gram.pair_entry[i]];
-    if (node_.ranks != nullptr && node_.nodes > 1)
-        node_.ranks->sum(out);
-    ++statistics_.inner_products;
-    for (const auto& tally : received) {
-        statistics_.pair_received_bytes += std::size_t(tally.elements) * sizeof(double);
-        statistics_.pair_pieces += std::size_t(tally.pieces);
+    for (const auto& values : partial)
+        for (std::size_t i = 0; i < pairs.size(); ++i)
+            result[i] += values[i];
+    if (node_.ranks && node_.nodes > 1)
+        node_.ranks->sum(result);
+    if (node_.ranks && node_.nodes > 1) {
+        std::array<double, 2> traffic{double(statistics_.pair_received_bytes - received_before),
+                                      double(statistics_.pair_pieces - pieces_before)};
+        node_.ranks->sum(traffic);
+        statistics_.pair_received_bytes = received_before + std::size_t(traffic[0]);
+        statistics_.pair_pieces = pieces_before + std::size_t(traffic[1]);
     }
+    ++statistics_.inner_products;
     leave();
-    return out;
+    return result;
 }
 
 void Engine::prepare(std::span<const std::uint64_t> words, PlannedHandle left, PlannedHandle right,
-                     const Su2PairCoupledBasis& basis, int moving_side) {
+                     const Su2PairCoupledBasis& basis) {
+    end_action();
     vector_ = std::make_unique<BatchedPairVector>(basis);
     size_ = vector_->size();
     segment_ = (size_ + Word(node_.R) - 1) / Word(node_.R);
-    auto& lv = values_of(*left);
-    auto& rv = values_of(*right);
+    auto left_values = states_.values(*left), right_values = states_.values(*right);
+    const auto left_layout = states_.canonical_views(*left);
+    const auto right_layout = states_.canonical_views(*right);
+    auto actions = prepare_actions(node_, workers_, words, left_layout, right_layout, left_values,
+                                   right_values, size_, chunk_);
+    for (std::size_t l = 0; l < local_.size(); ++l)
+        local_[l].action = std::move(actions[std::size_t(node_.first) + l]);
+    held_[0] = std::move(left);
+    held_[1] = std::move(right);
     PlannedActionCounts counts;
     workers_.run([&](Gpu& gpu) {
-        const int l = gpu.local;
-        auto& g = local_[std::size_t(l)];
-        g.action.reset();
-        g.scratch.reset();
-        g.segments.reset();
-        gpu.enter(PhaseClock::plan);
-        const auto rule = [&](int side, const std::vector<Word>& slabs, Word extent) {
-            const Values& h = side == 0 ? lv : rv;
-            if (!h.cuts.empty() && h.cuts.back() == extent)
-                return h.cuts;
-            if (!h.full_rows.empty())
-                return plan::derived_cuts(slabs, extent, h.full_rows, h.full_cuts);
-            return plan::column_cuts(slabs, extent, Word(node_.R));
-        };
-        g.action = std::make_unique<ActionBond>(node_, gpu,
-                                                std::span<const Word>(words.data(), words.size()),
-                                                size_, g.planning_host, g.spill, rule, moving_side);
-        auto& a = *g.action;
-        gpu.enter(PhaseClock::place);
-        double* states[2] = {at_cuts(gpu, lv, a.cuts[0]), at_cuts(gpu, rv, a.cuts[1])};
-        gpu.enter(PhaseClock::tables);
-        a.premix(states[0], states[1]);
-        if (a.homed) {
-            a.plan_moves();
-            Arena target(gpu.stream);
-            double* home[2] = {
-                target.get<double>(Index(a.homes[0].elements[std::size_t(gpu.rank)])),
-                target.get<double>(Index(a.homes[1].elements[std::size_t(gpu.rank)]))};
-            a.move_operands(home[0], home[1]);
-            release_mine(lv, gpu);
-            release_mine(rv, gpu);
-            lv.slice[std::size_t(l)] = home[0];
-            rv.slice[std::size_t(l)] = home[1];
-            target.blocks.clear(); // Values now own both allocations.
-            node_.sync->arrive_and_wait();
-            if (l == 0) {
-                lv.homes = a.homes[0];
-                rv.homes = a.homes[1];
-            }
-            node_.sync->arrive_and_wait();
-        } else {
-            a.packed[0] = states[0];
-            a.packed[1] = states[1];
-        }
-        a.place_homes();
-        gpu.enter(PhaseClock::capture);
-        a.capture();
-        // The diagonal's segments for the preconditioner (each rank holds its share's terms).
+        const auto l = std::size_t(gpu.local);
+        auto& local = local_[l];
+        local.capture_memory = local.action->capture_resources;
+        const auto graphs = local.action->graphs.counts();
+        const std::array<Word, 5> graph_counts{graphs.captured, graphs.updated, graphs.instantiated,
+                                               graphs.retired, graphs.nodes};
+        for (std::size_t i = 0; i < graph_counts.size(); ++i)
+            local.graph_counts[i] += graph_counts[i];
         gpu.enter(PhaseClock::diagonal);
-        g.action_bytes =
-            std::max(g.action_bytes, a.tables.bytes + a.values.bytes + a.transient.bytes);
-        g.segments = std::make_unique<Arena>(gpu.stream);
-        g.diagonal = g.segments->get<double>(Index(segment_));
+        local.action_bytes = std::max(local.action_bytes, local.action->arena.bytes);
+        local.segments = std::make_unique<Arena>(gpu.stream);
+        local.diagonal = local.segments->get<double>(Index(segment_));
         gpu.transfer(TransferClass::diagonal_reduce_scatter)
             .collective(std::size_t(gpu.rank), gpu.physical_nodes, segment_,
                         gpu.physical_nodes.size());
-        nc(ncclReduceScatter(a.diagonal, g.diagonal, segment_, ncclDouble, ncclSum, gpu.comm,
-                             gpu.stream),
-           "diagonal");
-        cuda_detail::check(cudaStreamSynchronize(gpu.stream), "sync");
+        nc(ncclReduceScatter(local.action->output, local.diagonal, segment_, ncclDouble, ncclSum,
+                             gpu.comm, gpu.stream),
+           "home diagonal reduce scatter");
+        // The diagonal and its consumers use this stream; let CPU setup overlap its tail.
+        local.after_prepare = device_memory(gpu.pool);
         gpu.enter(PhaseClock::wait);
         const std::lock_guard<std::mutex> hold(lock_);
-        merge_counts(counts, a.counts);
+        merge_counts(counts, local.action->counts());
     });
-    held_[0] = std::move(left);
-    held_[1] = std::move(right);
-    if (node_.ranks != nullptr) { // every process's shares: work sums, the largest are maxima
-        double sums[4]{counts.stage1, counts.stage2, counts.finals, double(counts.outputs)};
-        node_.ranks->sum(sums);
-        // Nonnegative doubles order like their bit patterns.
-        std::uint64_t largest[2]{plan::as_word(counts.largest_chunk),
-                                 plan::as_word(counts.largest_device)};
+    if (node_.ranks && node_.nodes > 1) {
+        std::array<double, 4> totals{counts.stage1, counts.stage2, counts.finals,
+                                     double(counts.outputs)};
+        node_.ranks->sum(totals);
+        counts.stage1 = totals[0];
+        counts.stage2 = totals[1];
+        counts.finals = totals[2];
+        counts.outputs = std::size_t(totals[3]);
+        // Nonnegative finite doubles sort in the same order as their unsigned bits.
+        std::array<std::uint64_t, 2> largest{std::bit_cast<std::uint64_t>(counts.largest_chunk),
+                                             std::bit_cast<std::uint64_t>(counts.largest_device)};
         node_.ranks->max(largest);
-        counts = {sums[0],
-                  sums[1],
-                  sums[2],
-                  std::size_t(sums[3]),
-                  plan::as_double(largest[0]),
-                  plan::as_double(largest[1])};
+        counts.largest_chunk = std::bit_cast<double>(largest[0]);
+        counts.largest_device = std::bit_cast<double>(largest[1]);
     }
     counts_ = counts;
     apply_flops_ = counts.stage1 + counts.stage2 + counts.finals;
     leave();
+}
+
+void Engine::apply_segments(std::span<const double* const> input, std::span<double* const> output) {
+    workers_.run([&](Gpu& gpu) {
+        const auto local = std::size_t(gpu.local);
+        auto& action = *local_[local].action;
+        gpu.enter(PhaseClock::gather);
+        gpu.transfer(TransferClass::apply_allgather)
+            .collective(std::size_t(gpu.rank), gpu.physical_nodes, segment_, std::size_t(node_.R));
+        nc(ncclAllGather(input[local], action.input, segment_, ncclDouble, gpu.comm, gpu.stream),
+           "all-gather");
+        action.apply();
+        gpu.enter(PhaseClock::reduce);
+        gpu.transfer(TransferClass::apply_reduce_scatter)
+            .collective(std::size_t(gpu.rank), gpu.physical_nodes, segment_, std::size_t(node_.R));
+        nc(ncclReduceScatter(action.output, output[local], segment_, ncclDouble, ncclSum, gpu.comm,
+                             gpu.stream),
+           "reduce-scatter");
+        gpu.enter(PhaseClock::davidson);
+    });
 }
 
 BatchedSolve Engine::solve(std::span<const std::vector<double>> initial,
@@ -1077,28 +721,8 @@ BatchedSolve Engine::solve(std::span<const std::vector<double>> initial,
          .across = node_.nodes > 1 ? node_.ranks : nullptr,
          .vector = vector_.get(),
          .apply = [&](const cuda_detail::DeviceVector& in, cuda_detail::DeviceVector& out) {
-             // Per rank: the whole input from every rank's segment, its share's partial sums,
-             // the sums of its segment back. Each GPU's thread enqueues its own.
-             workers_.run([&](Gpu& gpu) {
-                 const auto lu = std::size_t(gpu.local);
-                 auto& a = *local_[lu].action;
-                 gpu.enter(PhaseClock::gather);
-                 gpu.transfer(TransferClass::apply_allgather)
-                     .collective(std::size_t(gpu.rank), gpu.physical_nodes, segment_,
-                                 gpu.physical_nodes.size());
-                 nc(ncclAllGather(in.parts[lu], a.input(), segment_, ncclDouble, gpu.comm,
-                                  gpu.stream),
-                    "all-gather");
-                 a.apply();
-                 gpu.enter(PhaseClock::reduce);
-                 gpu.transfer(TransferClass::apply_reduce_scatter)
-                     .collective(std::size_t(gpu.rank), gpu.physical_nodes, segment_,
-                                 gpu.physical_nodes.size());
-                 nc(ncclReduceScatter(a.output(), out.parts[lu], segment_, ncclDouble, ncclSum,
-                                      gpu.comm, gpu.stream),
-                    "reduce-scatter");
-                 gpu.enter(PhaseClock::davidson);
-             });
+             const std::vector<const double*> inputs(in.parts.begin(), in.parts.end());
+             apply_segments(inputs, out.parts);
              ++applied;
          }});
     auto result = davidson.solve(initial, constraints, configuration, account_apply);
@@ -1131,41 +755,35 @@ std::vector<double> Engine::whole(const std::vector<const double*>& parts) {
 
 void Engine::apply(std::span<const double> input, std::span<double> output) {
     if (!vector_)
-        throw std::logic_error("planned GPU backend has no prepared action: apply called first");
+        throw std::logic_error("planned GPU backend has no prepared action");
     const cuda_detail::CurrentDevice restore;
     std::vector<double> batched(size_);
     vector_->gather(input, batched);
-    std::vector<const double*> parts(std::size_t(node_.G));
+    std::vector<const double*> inputs(std::size_t(node_.G));
+    std::vector<double*> outputs(std::size_t(node_.G));
     workers_.run([&](Gpu& gpu) {
-        const auto lu = std::size_t(gpu.local);
-        auto& g = local_[lu];
-        auto& a = *g.action;
+        const auto l = std::size_t(gpu.local);
+        auto& local = local_[l];
         const auto [first, last] = segment(gpu.rank);
         gpu.enter(PhaseClock::gather);
-        g.scratch = std::make_unique<Arena>(gpu.stream);
-        double* x = g.scratch->get<double>(Index(segment_));
-        double* y = g.scratch->get<double>(Index(segment_));
-        cuda_detail::check(cudaMemsetAsync(x, 0, segment_ * sizeof(double), gpu.stream), "clear");
+        local.scratch = std::make_unique<Arena>(gpu.stream);
+        auto* from = local.scratch->get<double>(Index(segment_));
+        inputs[l] = from;
+        outputs[l] = local.scratch->get<double>(Index(segment_));
+        cuda_detail::check(cudaMemsetAsync(from, 0, segment_ * sizeof(double), gpu.stream),
+                           "clear input segment");
         if (last > first)
-            cuda_detail::check(cudaMemcpyAsync(x, batched.data() + first,
+            cuda_detail::check(cudaMemcpyAsync(from, batched.data() + first,
                                                (last - first) * sizeof(double),
                                                cudaMemcpyHostToDevice, gpu.stream),
-                               "upload segment");
-        gpu.transfer(TransferClass::apply_allgather)
-            .collective(std::size_t(gpu.rank), gpu.physical_nodes, segment_,
-                        gpu.physical_nodes.size());
-        nc(ncclAllGather(x, a.input(), segment_, ncclDouble, gpu.comm, gpu.stream), "all-gather");
-        a.apply();
-        gpu.enter(PhaseClock::reduce);
-        gpu.transfer(TransferClass::apply_reduce_scatter)
-            .collective(std::size_t(gpu.rank), gpu.physical_nodes, segment_,
-                        gpu.physical_nodes.size());
-        nc(ncclReduceScatter(a.output(), y, segment_, ncclDouble, ncclSum, gpu.comm, gpu.stream),
-           "reduce-scatter");
-        parts[lu] = y;
-        cuda_detail::check(cudaStreamSynchronize(gpu.stream), "sync");
+                               "load input segment");
+    });
+    apply_segments(inputs, outputs);
+    workers_.run([&](Gpu& gpu) {
+        cuda_detail::check(cudaStreamSynchronize(gpu.stream), "home apply complete");
         gpu.enter(PhaseClock::wait);
     });
+    const std::vector<const double*> parts(outputs.begin(), outputs.end());
     vector_->scatter(whole(parts), output);
     ++statistics_.applies;
     statistics_.action_flops += apply_flops_;
@@ -1188,7 +806,43 @@ std::vector<double> Engine::diagonal() {
 PlannedReport Engine::take_report() {
     const cuda_detail::CurrentDevice restore;
     constexpr auto P = std::size_t(PhaseClock::count);
-    constexpr std::array<const char*, 5> memory{"peak", "pool_reserved", "action", "step", "solve"};
+    constexpr std::array memory{"peak",
+                                "pool_reserved",
+                                "action",
+                                "step",
+                                "solve",
+                                "device_total",
+                                "action_chunk_bytes",
+                                "baseline_device_used",
+                                "baseline_pool_used",
+                                "baseline_pool_reserved",
+                                "nccl_device_used",
+                                "nccl_pool_used",
+                                "nccl_pool_reserved",
+                                "handles_device_used",
+                                "handles_pool_used",
+                                "handles_pool_reserved",
+                                "connections_device_used",
+                                "connections_pool_used",
+                                "connections_pool_reserved",
+                                "open_device_used",
+                                "open_pool_used",
+                                "open_pool_reserved",
+                                "prepare_device_used",
+                                "prepare_pool_used",
+                                "prepare_pool_reserved",
+                                "report_device_used",
+                                "report_pool_used",
+                                "report_pool_reserved",
+                                "step_live_device_used",
+                                "step_live_pool_used",
+                                "step_live_pool_reserved",
+                                "capture_before_device_used",
+                                "capture_live_device_used",
+                                "capture_before_pool_reserved",
+                                "capture_live_pool_reserved",
+                                "capture_released_device_used",
+                                "capture_released_pool_reserved"};
     std::vector<std::vector<Word>> all;
     workers_.run([&](Gpu& gpu) {
         auto& g = local_[std::size_t(gpu.local)];
@@ -1198,10 +852,21 @@ PlannedReport Engine::take_report() {
         for (const auto* phases : {&host, &stream, &flops})
             for (const double x : *phases)
                 mine.push_back(plan::as_word(x));
-        for (const auto bytes : {std::size_t(gpu.high()), std::size_t(gpu.reserved_high()),
-                                 g.action_bytes, g.step_bytes, g.solve_bytes})
+        for (const auto bytes :
+             {std::size_t(gpu.high()), std::size_t(gpu.reserved_high()), g.action_bytes,
+              g.step_bytes, g.solve_bytes, std::size_t(gpu.device_total_bytes),
+              std::size_t(gpu.chunk * sizeof(double))})
             mine.push_back(plan::as_word(double(bytes)));
-        const auto [written, read] = g.tier->disk_totals();
+        const auto report_memory = device_memory(gpu.pool);
+        for (const auto& sample :
+             {node_.before_nccl[std::size_t(gpu.local)], node_.after_nccl[std::size_t(gpu.local)],
+              gpu.after_handles, gpu.after_connections, g.after_open, g.after_prepare,
+              report_memory, g.after_step})
+            for (const Word value : {sample.device_used, sample.pool_used, sample.pool_reserved})
+                mine.push_back(plan::as_word(double(value)));
+        for (const Word value : g.capture_memory)
+            mine.push_back(plan::as_word(double(value)));
+        const auto [written, read] = states_.disk_totals(std::size_t(gpu.local));
         mine.push_back(written);
         mine.push_back(read);
         for (const auto id : {std::uint64_t(node_.node), node_.gpu_nodes[std::size_t(gpu.rank)],
@@ -1220,16 +885,23 @@ PlannedReport Engine::take_report() {
         for (const double value : exchange)
             mine.push_back(plan::as_word(value));
         mine.push_back(plan::as_word(reduction[PhaseClock::reduce]));
-        const auto worker = std::exchange(g.spill, {});
-        const auto tier = g.tier->take_telemetry();
+        const auto storage = states_.take_telemetry(std::size_t(gpu.local));
         for (std::size_t i = 0; i < StorageTelemetry::count; ++i) {
-            const auto& sample = (i < StorageTelemetry::file_write ? worker : tier).samples[i];
+            const auto& sample = storage.samples[i];
             for (const double value :
                  {sample.sum, sample.maximum, double(sample.bytes), double(sample.operations)})
                 mine.push_back(plan::as_word(value));
         }
+        for (const Word value : g.graph_counts)
+            mine.push_back(plan::as_word(double(value)));
+        for (const Word value : gpu.matrix_counts)
+            mine.push_back(plan::as_word(double(value)));
+        gpu.matrix_counts = {};
         gpu.reset_high();
         g.action_bytes = g.step_bytes = g.solve_bytes = 0;
+        g.after_prepare = g.after_step = {};
+        g.capture_memory = {};
+        g.graph_counts = {};
         auto gathered = node_.gather(gpu.local, std::move(mine)); // every rank's, in rank order
         if (gpu.local == 0)
             all = std::move(gathered);
@@ -1282,6 +954,11 @@ PlannedReport Engine::take_report() {
         row(out.spill_counts, name.c_str(), at + 3, true);
         at += 4;
     }
+    for (const auto* name : {"captured", "updated", "instantiated", "retired", "nodes"})
+        row(out.graph_counts, name, at++, true);
+    for (const auto* name : {"mix.cublas_calls", "mix.pack_kernels", "mix.pack_bytes",
+                             "mix.classes", "boundary.cublas_calls", "boundary.classes"})
+        row(out.matrix_work, name, at++, true);
     // The busiest device's apply phases.
     double gather = 0.0, graphs = 0.0, reduce = 0.0;
     for (const auto& words : all) {
@@ -1301,26 +978,25 @@ PlannedReport Engine::take_report() {
 
 struct GpuPlannedBackend::Impl {
     Impl(const std::vector<std::size_t>& devices, vm::execution::Communicator* ranks,
-         std::size_t host_budget, std::size_t chunk_elements, bool fold_every_fit,
+         std::size_t host_budget, std::size_t chunk_elements,
          const std::filesystem::path& scratch_dir)
-        : engine(devices, ranks, host_budget, chunk_elements, fold_every_fit, scratch_dir) {}
+        : engine(devices, ranks, host_budget, chunk_elements, scratch_dir) {}
     Engine engine;
 };
 
 GpuPlannedBackend::GpuPlannedBackend(const std::vector<std::size_t>& devices,
                                      vm::execution::Communicator* ranks, std::size_t host_budget,
-                                     std::size_t chunk_elements, bool step_fold_every_fit,
+                                     std::size_t chunk_elements,
                                      std::filesystem::path scratch_dir) {
     if (devices.empty())
         throw std::invalid_argument("the planned GPU backend needs a device");
     const cuda_detail::CurrentDevice restore;
-    impl_ = std::make_unique<Impl>(devices, ranks, host_budget, chunk_elements, step_fold_every_fit,
-                                   scratch_dir);
+    impl_ = std::make_unique<Impl>(devices, ranks, host_budget, chunk_elements, scratch_dir);
 }
 GpuPlannedBackend::~GpuPlannedBackend() = default;
 
-PlannedHandle GpuPlannedBackend::load(std::vector<double> values) {
-    return impl_->engine.load(std::move(values));
+PlannedHandle GpuPlannedBackend::load(BatchedState state, std::size_t orbitals) {
+    return impl_->engine.load(std::move(state), orbitals);
 }
 PlannedStepResult GpuPlannedBackend::step(std::span<const std::uint64_t> words,
                                           std::span<const double> site, PlannedHandle source,
@@ -1328,26 +1004,17 @@ PlannedStepResult GpuPlannedBackend::step(std::span<const std::uint64_t> words,
     const cuda_detail::CurrentDevice restore;
     return impl_->engine.step(words, site, std::move(source), bra);
 }
-ReducedBlockMatrix
-GpuPlannedBackend::step_density(std::span<const std::vector<std::uint64_t>> words,
-                                std::span<const std::vector<double>> sites,
-                                std::span<const double> weights, std::span<const double> bra,
-                                PlannedHandle source, ReducedBlockMatrix density, double noise) {
-    const cuda_detail::CurrentDevice restore;
-    return impl_->engine.step_density(words, sites, weights, bra, std::move(source),
-                                      std::move(density), noise);
-}
 PlannedHandle GpuPlannedBackend::keep(const PlannedValues& values, const BatchedLayout& from,
                                       const BatchedLayout& to) {
     const cuda_detail::CurrentDevice restore;
-    auto stored = impl_->engine.trim(values, from, to);
-    impl_->engine.keep(stored);
-    return stored;
+    static_cast<void>(from);
+    return impl_->engine.keep(values, to);
 }
 PlannedHandle GpuPlannedBackend::expand(const PlannedValues& stored,
-                                        const BatchedAdjointExpansion& expansion) {
+                                        const BatchedAdjointExpansion& expansion,
+                                        const BatchedLayout& logical) {
     const cuda_detail::CurrentDevice restore;
-    return impl_->engine.expand(stored, expansion);
+    return impl_->engine.expand(stored, expansion, logical);
 }
 std::vector<double> GpuPlannedBackend::inner_products(const PlannedValues& left,
                                                       const BatchedLayout& left_layout,
@@ -1359,9 +1026,9 @@ std::vector<double> GpuPlannedBackend::inner_products(const PlannedValues& left,
 }
 void GpuPlannedBackend::prepare(std::span<const std::uint64_t> words, PlannedHandle left,
                                 PlannedHandle right, const Su2PairCoupledBasis& basis,
-                                int moving_side) {
+                                int /*moving_side*/) {
     const cuda_detail::CurrentDevice restore;
-    impl_->engine.prepare(words, std::move(left), std::move(right), basis, moving_side);
+    impl_->engine.prepare(words, std::move(left), std::move(right), basis);
 }
 BatchedSolve
 GpuPlannedBackend::solve(std::span<const std::vector<double>> initial,

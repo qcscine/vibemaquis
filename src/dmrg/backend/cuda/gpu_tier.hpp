@@ -4,6 +4,8 @@
 #include "dmrg/backend/cuda/gpu_pinned.hpp"
 
 #include <cstddef>
+#include <limits>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 

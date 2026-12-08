@@ -56,6 +56,7 @@ option(BUILD_SHARED_LIBS "Build shared libraries" OFF)
 option(VM_BUILD_PYTHON "Build the vibemaquis Python bindings" OFF)
 option(VM_PYTHON_STATIC_HDF5 "Statically link HDF5 into vibemaquis" OFF)
 option(VM_ENABLE_CUDA "Enable the CUDA GPU backend" OFF)
+option(VM_ENABLE_MPI "Distribute one run over MPI ranks, one per GPU" OFF)
 # Off for users: a compiler newer than any we build with may add warnings. The presets (and so
 # development and CI) turn it on.
 option(VM_WARNINGS_AS_ERRORS "Treat compiler warnings in repository targets as errors" OFF)
@@ -70,10 +71,14 @@ if(VM_COVERAGE AND VM_SANITIZE)
     message(FATAL_ERROR "VM_COVERAGE and VM_SANITIZE require separate build directories")
 endif()
 
-if(VM_ENABLE_MPI)
-    message(FATAL_ERROR "multi-node MPI runs are not available in this version")
-endif()
 include(cmake/cuda.cmake)
+if(VM_ENABLE_MPI)
+    # Only the CUDA backend distributes a run; its ranks exchange through NCCL.
+    if(NOT VM_ENABLE_CUDA)
+        message(FATAL_ERROR "VM_ENABLE_MPI requires VM_ENABLE_CUDA=ON")
+    endif()
+    find_package(MPI REQUIRED COMPONENTS CXX)
+endif()
 
 if(VM_BUILD_PYTHON)
     # Wheels use one statically linked solver payload inside the extension.

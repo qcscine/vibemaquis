@@ -18,6 +18,14 @@ inline constexpr Word exchange_peer_slots = 4U;
 inline constexpr Word exchange_stage_cap = Word{1U} << 24U;
 inline constexpr Word mix_group_cap = Word{1U} << 28U;
 
+// Budgets bound batches of whole matrices, never the admissible matrix dimensions.
+VM_PLAN_FN inline Word matrix_batch_capacity(Word cap, Word elements) {
+    if (!elements)
+        return 0;
+    const Word count = cap / elements;
+    return count ? count : 1;
+}
+
 // Buffers carved from one allocation start on 256-byte boundaries, as separate allocations do:
 // cuBLAS picks its kernels, and so its summation order, by operand alignment.
 inline constexpr Word buffer_alignment = 32U; // doubles

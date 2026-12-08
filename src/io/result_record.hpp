@@ -4,6 +4,7 @@
 #include "vibemaquis/dmrg.hpp"
 
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -43,13 +44,24 @@ dmrg_result_to_yaml(const vibemaquis::DMRGResult& result,
                     bool running = false,
                     std::span<const MeasurementTiming> measurement_timing = {});
 
-[[nodiscard]] std::optional<vibemaquis::WarmupResult> warmup_from_record(std::string_view);
+using ResultHistory = std::shared_ptr<const YAML::Node>;
+
+// Read the current result schema, discarding unconsumed matrix-shape census rows.
+[[nodiscard]] ResultHistory parse_result_history(std::string_view record);
+
+[[nodiscard]] std::optional<vibemaquis::WarmupResult> warmup_from_record(const ResultHistory&);
 
 // Whether a stored result record (empty: none) carries the operation timing its continuation
 // merges.
-[[nodiscard]] bool has_operation_timing(std::string_view record);
+[[nodiscard]] bool has_operation_timing(const ResultHistory& record);
+
+// Only the warmup and last two scalar sweep records, for distributed restart controls.
+[[nodiscard]] std::string compact_result_history(const ResultHistory& record);
 
 // Each root's energy one sweep before the checkpoint, when two sweeps completed.
-[[nodiscard]] std::vector<std::optional<double>> earlier_root_energies(std::string_view record);
+[[nodiscard]] std::vector<std::optional<double>> earlier_root_energies(const ResultHistory& record);
+
+// Each root's last completed sweep maximum discarded weight, for adaptive noise.
+[[nodiscard]] std::vector<double> previous_root_discarded_weights(const ResultHistory& record);
 
 } // namespace vm::io

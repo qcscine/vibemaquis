@@ -72,10 +72,6 @@ dmrg_detail::Su2PreparedDMRG::~Su2PreparedDMRG() {
         OperationRegion threads(OperationDetail::cleanup_threads);
         executor_.reset();
     }
-    OperationRegion host(OperationDetail::cleanup_host);
-    // Swap so the measured interval includes the allocation release.
-    std::vector<TaggedTerm>().swap(terms_);
-    integrals_ = {};
 }
 
 dmrg_detail::Su2PreparedDMRG dmrg_detail::prepare_su2_dmrg(::vibemaquis::DMRGOpts& opts,
@@ -113,7 +109,16 @@ dmrg_detail::Su2PreparedDMRG dmrg_detail::prepare_su2_dmrg(::vibemaquis::DMRGOpt
             for (const auto orbital : input.orbital_order)
                 prepared.init_occ_.push_back(opts.init_occ[orbital]);
         }
-        prepared.integrals_ = std::move(parsed.integrals);
+        prepared.integral_identity_ = chkp_integral_identity(opts, parsed.integrals);
+        for (std::size_t i = 0U; i < parsed.integrals.norb; ++i)
+            prepared.one_body_diagonal_.push_back(parsed.integrals.one_body(i, i));
+        if (parsed.integrals.norb == 1U) {
+            const auto electrons = parsed.integrals.nelec;
+            prepared.one_site_energy_ =
+                parsed.integrals.core_energy +
+                static_cast<double>(electrons) * parsed.integrals.one_body(0U, 0U) +
+                (electrons == 2 ? parsed.integrals.two_body(0U, 0U, 0U, 0U) : 0.0);
+        }
         prepared.irreps_ = std::move(request.irreps);
         input.orbital_irreps.reserve(prepared.irreps_.size());
         for (const auto irrep : prepared.irreps_)
@@ -158,19 +163,14 @@ dmrg_detail::Su2PreparedDMRG dmrg_detail::prepare_su2_dmrg(::vibemaquis::DMRGOpt
     (void)Timeline::current().take();
     Timeline::current().begin();
     const auto lowering_started = Clock::now();
-    {
-        prepared.terms_ =
-            lower_integrals(prepared.integrals_, prepared.irreps_, prepared.executor_.get());
-    }
-    // Ordinary single-node ground execution consumes the lowered terms directly.
-    // Deferred generic routes materialize their MPO only if they request it.
+    auto terms = lower_integrals(parsed.integrals, prepared.irreps_, prepared.executor_.get());
+    parsed.integrals = {};
     prepared.timing_.lowering_wall_seconds = elapsed(lowering_started);
     prepared.timing_.lowering_segment_seconds = Timeline::current().take();
     prepared.timing_.input_wall_seconds = input_seconds;
-    if (prepared.physical_.size() > 1U) {
+    {
         Timeline::current().begin();
-        auto [plan, seconds] =
-            make_coefficient_plan(prepared.irreps_, prepared.terms_, prepared.executor_);
+        auto [plan, seconds] = make_coefficient_plan(prepared.irreps_, terms, prepared.executor_);
         prepared.coefficient_plan_ = std::move(plan);
         prepared.timing_.coefficient_plan_wall_seconds = seconds;
         prepared.timing_.coefficient_plan_segment_seconds = Timeline::current().take();
@@ -291,7 +291,7 @@ void dmrg_detail::solve_sequential(const Su2PreparedDMRG& prepared, const DMRGOp
         if (runtime.options != nullptr || runtime.result_commit ||
             opts.init_method == InitMethod::chkp)
             begin_chkp_session(
-                runtime, opts, prepared.integrals(), prepared.irreps(), prepared.target(),
+                runtime, opts, prepared.integral_identity(), prepared.irreps(), prepared.target(),
                 context.initial_checkpoint,
                 {.method = CheckpointMethod::sequential, .nroots = opts.nroots, .weights = {}});
         runtime.record.input = output.input;

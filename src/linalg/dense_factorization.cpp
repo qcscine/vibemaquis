@@ -17,20 +17,6 @@
 
 namespace vibemaquis {
 
-DenseEigen dense_eigen(DenseMatrix<double> input) {
-    if (input.rows() == 0U || input.rows() != input.cols())
-        throw std::invalid_argument("symmetric eigensolve requires a nonempty square matrix: got " +
-                                    vm::base::text(input.rows()) + "x" +
-                                    vm::base::text(input.cols()));
-    std::vector<double> values(input.rows());
-    vm::linalg::symmetric_eigenvectors_upper(vm::linalg::view(input), vm::linalg::view(values));
-    return {std::move(input), std::move(values)};
-}
-
-DenseEigen DenseFactorizationProvider::eigen(DenseMatrix<double> input) const {
-    return dense_eigen(std::move(input));
-}
-
 DenseQr dense_qr(DenseMatrix<double> input) {
     const std::size_t m = input.rows();
     const std::size_t n = input.cols();

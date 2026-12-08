@@ -20,8 +20,8 @@ class Su2PairCoupledBasis;
 struct DenseSvd;
 
 // A split shares its blocks by cost over the run's providers and host lanes. MPI ranks agree
-// on all inputs, factorize each block once, then broadcast from its owner so factors agree
-// bitwise. Explicit density splits retain root ownership and the selected device-0 providers.
+// on original input identity, factorize each block once, share spectra for one deterministic
+// cut, then exchange retained vectors from their owners so all ranks use identical factors.
 struct SplitExecution {
     vm::execution::TaskExecutor* executor = nullptr;
     std::span<const DenseFactorizationProvider* const> factorizations = {};
@@ -46,7 +46,7 @@ struct TruncationLimits {
     std::size_t minimum = 1U;
     std::size_t maximum = 0U;
     double discarded_weight_cutoff = 0.0;
-    // Exact directional ensemble capacities, required when splitting a supplied density.
+    // Exact directional ensemble capacities.
     const ReducedIndex* sector_capacities = nullptr;
 };
 
@@ -93,10 +93,8 @@ struct StateAvgSplitResult {
 };
 
 namespace detail {
-// A state-averaged singular value, or zero at or below the singular-value `tolerance`,
-// unless a tiny root weight requires preserving positive roundoff.
-[[nodiscard]] double state_avg_singular_value(double singular, double tolerance,
-                                              bool preserve_positive_roundoff = false);
+// A state-averaged singular value, or zero at or below the singular-value `tolerance`.
+[[nodiscard]] double state_avg_singular_value(double singular, double tolerance);
 [[nodiscard]] double checked_projection_loss(double norm_squared, double retained_squared,
                                              std::size_t projection_dimension);
 } // namespace detail
@@ -108,6 +106,9 @@ class TwoSiteTensor {
 public:
     TwoSiteTensor(const MpsTensor& left, const MpsTensor& right);
     [[nodiscard]] static TwoSiteTensor shape_for(const MpsTensor& left, const MpsTensor& right);
+    [[nodiscard]] static TwoSiteTensor shape_for(ReducedIndex physical_left,
+                                                 ReducedIndex physical_right, ReducedIndex left,
+                                                 ReducedIndex right);
 
     [[nodiscard]] const ReducedIndex& physical_left_index() const noexcept {
         return physical_left_;
@@ -142,8 +143,7 @@ public:
     [[nodiscard]] static StateAvgSplitResult
     split_state_avg(std::span<const TwoSiteTensor> roots, std::span<const double> weights,
                     SplitDirection direction, const TruncationLimits& limits, double gram_tolerance,
-                    const SplitExecution& execution = {},
-                    const ReducedBlockMatrix* density = nullptr);
+                    const SplitExecution& execution = {});
 
 private:
     TwoSiteTensor(ReducedIndex physical_left, ReducedIndex physical_right, ReducedIndex left,

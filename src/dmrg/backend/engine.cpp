@@ -4,10 +4,10 @@
 #include "base/host_memory.hpp"
 #include "dmrg/backend/host_planned_backend.hpp"
 #include "dmrg/support/errors.hpp"
+#include "execution/communicator.hpp"
 #ifdef VM_ENABLE_CUDA
 #include "dmrg/backend/cuda/device.hpp"
 #include "dmrg/backend/cuda/gpu_planned_backend.hpp"
-#include "execution/communicator.hpp"
 #endif
 
 #include <algorithm>
@@ -38,7 +38,7 @@ std::unique_ptr<PlannedBackend> make_engine(const Execution& spec) {
             .host_budget = host, .scratch_dir = scratch, .lanes = spec.cpu_threads});
 #ifdef VM_ENABLE_CUDA
     return std::make_unique<GpuPlannedBackend>(resolve_cuda_devices(spec.gpu_devices),
-                                               vm::execution::world(), host, 0U, false, scratch);
+                                               vm::execution::world(), host, 0U, scratch);
 #else
     throw dmrg_detail::ValidationError(
         "SU2 CUDA execution is not available in this build: requested backend is not CPU and "

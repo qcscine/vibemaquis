@@ -58,6 +58,15 @@
       }
     },
     {
+      "name": "cuda-mpi",
+      "displayName": "CUDA Release (static, MPI)",
+      "inherits": "cuda",
+      "binaryDir": "${sourceDir}/build/cuda-mpi",
+      "cacheVariables": {
+        "VM_ENABLE_MPI": "ON"
+      }
+    },
+    {
       "name": "sanitize",
       "displayName": "C++ Debug (ASan+UBSan)",
       "inherits": "cpp-base",
@@ -118,6 +127,10 @@
     {
       "name": "cuda",
       "configurePreset": "cuda"
+    },
+    {
+      "name": "cuda-mpi",
+      "configurePreset": "cuda-mpi"
     }
   ],
   "testPresets": [

@@ -12,6 +12,7 @@
 #include "dmrg/tensor/mps.hpp"
 #include "dmrg/tensor/reduced_tensor.hpp"
 #include "dmrg/tensor/wf_state.hpp"
+#include "execution/communicator.hpp"
 #include "io/result_record.hpp"
 #include "linalg/blas_threads.hpp"
 #include "vibemaquis/dmrg.hpp"
@@ -365,7 +366,7 @@ RestartIdentity read_identity(hid_t file, std::size_t nsites, const CheckpointRe
     out.davidson_max_iterations = read_scalar<std::uint64_t>(group, "davidson_max_iter");
     out.davidson_tolerance = read_scalar<double>(group, "davidson_tolerance");
     out.seed = read_scalar<std::uint64_t>(group, "initial_seed");
-    // One White density weight per directional sweep, bounded like the sweep count.
+    // One wavefunction-noise prefactor per directional sweep, bounded like the sweep count.
     out.noise = read_vector_bounded<double>(group, "noise", std::size_t{1} << 20U);
     const auto stability_check = read_scalar<std::uint8_t>(group, "stability_check");
     if (stability_check > 1U ||
@@ -1032,9 +1033,57 @@ CheckpointMetadata read_metadata(hid_t file, const CheckpointReadLimits& limits)
     return out;
 }
 
+void read_result_history(hid_t file, RestartState& out, vm::execution::Communicator* ranks) {
+    std::string summary, failure;
+    bool allocation_failure = false;
+    const bool writer = ranks == nullptr || ranks->rank() == 0U;
+    if (writer) {
+        try {
+            const auto record = read_vector_bounded<std::uint8_t>(
+                file, "result_record", std::numeric_limits<std::size_t>::max());
+            out.result_record = vm::io::parse_result_history(
+                {reinterpret_cast<const char*>(record.data()), record.size()});
+            if (ranks != nullptr)
+                summary = vm::io::compact_result_history(out.result_record);
+            out.summary = {vm::io::has_operation_timing(out.result_record),
+                           vm::io::warmup_from_record(out.result_record),
+                           vm::io::earlier_root_energies(out.result_record),
+                           vm::io::previous_root_discarded_weights(out.result_record)};
+        } catch (const std::bad_alloc&) {
+            allocation_failure = true;
+        } catch (const std::exception& error) {
+            failure = error.what();
+        }
+    }
+    if (ranks != nullptr) {
+        if (!failure.empty())
+            summary = failure;
+        std::array<std::uint64_t, 2> header{summary.size(), allocation_failure ? 2U
+                                                            : failure.empty()  ? 0U
+                                                                               : 1U};
+        ranks->broadcast(std::as_writable_bytes(std::span(header)), 0U);
+        summary.resize(static_cast<std::size_t>(header[0]));
+        ranks->broadcast(std::as_writable_bytes(std::span(summary)), 0U);
+        if (header[1] == 2U)
+            throw std::bad_alloc();
+        if (header[1] == 1U)
+            failure = summary;
+        else if (!writer) {
+            const auto record = vm::io::parse_result_history(summary);
+            out.summary = {vm::io::has_operation_timing(record), vm::io::warmup_from_record(record),
+                           vm::io::earlier_root_energies(record),
+                           vm::io::previous_root_discarded_weights(record)};
+        }
+    }
+    if (allocation_failure)
+        throw std::bad_alloc();
+    if (!failure.empty())
+        throw std::runtime_error(failure);
+}
+
 RestartState read_chkp_impl(hid_t file, const CheckpointMetadata& metadata, const std::string& path,
-                            const RestartIdentity* expected, bool start = false,
-                            std::optional<std::size_t> root = {}) {
+                            const RestartIdentity* expected, bool start,
+                            std::optional<std::size_t> root, vm::execution::Communicator* ranks) {
     OperationRegion read_detail(OperationDetail::checkpoint_read);
     [[maybe_unused]] Hdf5ApiLock hdf5_api_lock;
     try {
@@ -1046,9 +1095,7 @@ RestartState read_chkp_impl(hid_t file, const CheckpointMetadata& metadata, cons
         if (expected != nullptr)
             validate_checkpoint_identity(metadata, *expected, path, root);
         RestartState out;
-        const auto record = read_vector_bounded<std::uint8_t>(
-            file, "result_record", std::numeric_limits<std::size_t>::max());
-        out.result_record.assign(record.begin(), record.end());
+        read_result_history(file, out, ranks);
         {
             auto restart = open_group(file, "restart");
             const auto next = read_scalar<std::uint64_t>(restart, "next_sweep");
@@ -1069,8 +1116,7 @@ RestartState read_chkp_impl(hid_t file, const CheckpointMetadata& metadata, cons
             out.capture.metadata.norm_squared = read_scalar<double>(restart, "norm_squared");
             const bool exact_one_site_cursor = nsites == 1U && next == 0U && converged == 1U;
             const bool warmup_cursor = nsites > 1U && next == 0U && converged == 0U &&
-                                       identity.nroots == 1U &&
-                                       vm::io::warmup_from_record(out.result_record).has_value();
+                                       identity.nroots == 1U && out.summary.warmup.has_value();
             const bool sweep_cursor = nsites > 1U && next > 0U && next <= identity.max_sweeps &&
                                       (converged == 0U || next >= identity.min_sweeps);
             if (identity.min_sweeps == 0U || identity.max_sweeps < identity.min_sweeps ||
@@ -1123,7 +1169,8 @@ RestartState read_chkp_impl(hid_t file, const CheckpointMetadata& metadata, cons
                                           "multi-root checkpoints without dmrg.init.chkp_root: " +
                                           path);
                 out.kind = RestartKind::started;
-                out.result_record.clear();
+                out.result_record.reset();
+                out.summary = {};
                 out.sweep_origin = (out.next_sweep + out.sweep_origin) % 2U;
                 out.next_sweep = 0U;
                 out.converged = false;
@@ -1301,9 +1348,11 @@ void validate_checkpoint_sector(std::span<const PG> stored_irreps, ReducedCharge
 }
 
 RestartState CheckpointReader::read(const RestartIdentity* expected, bool start,
-                                    std::optional<std::size_t> root) {
+                                    std::optional<std::size_t> root,
+                                    vm::execution::Communicator* ranks) {
     OperationRegion phase(OperationPhase::checkpoint_load_validate);
-    auto out = read_chkp_impl(*impl_->file, impl_->metadata, impl_->path, expected, start, root);
+    auto out =
+        read_chkp_impl(*impl_->file, impl_->metadata, impl_->path, expected, start, root, ranks);
     if (root) {
         auto capture = checkpoint_root(std::move(out), impl_->path, root);
         // Accepted sequential roots can have a different end-centre from the active root.
@@ -1320,13 +1369,13 @@ RestartState CheckpointReader::read(const RestartIdentity* expected, bool start,
 }
 
 RestartState read_checkpoint(const std::string& path, const RestartIdentity* expected, bool start,
-                             std::optional<std::size_t> root) {
+                             std::optional<std::size_t> root, vm::execution::Communicator* ranks) {
     const auto limits = expected != nullptr
                             ? CheckpointReadLimits{expected->orbital_order.size(),
                                                    expected->max_bond_schedule.size(),
                                                    expected->min_bond_schedule.size()}
                             : CheckpointReadLimits{};
-    return CheckpointReader(path, limits).read(expected, start, root);
+    return CheckpointReader(path, limits).read(expected, start, root, ranks);
 }
 
 StateCapture read_wavefunction_checkpoint(const std::string& path,

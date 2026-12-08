@@ -3,6 +3,22 @@ set(VM_VIBEMAQUIS_SOURCES
     dmrg/backend/planning_backend.cpp
     dmrg/backend/host_planned_backend.cpp
     dmrg/backend/stored_states.cpp
+    dmrg/plan/gpu_home_plan.cpp
+    dmrg/plan/gpu_home_tables.cpp
+    dmrg/plan/gpu_home_ahead.cpp
+    dmrg/plan/gpu_home_action_input.cpp
+    dmrg/plan/gpu_home_mixes.cpp
+    dmrg/plan/gpu_home_geometry.cpp
+    dmrg/plan/gpu_home_aliases.cpp
+    dmrg/plan/gpu_home_action_schedule.cpp
+    dmrg/plan/gpu_home_action_census.cpp
+    dmrg/plan/gpu_home_step.cpp
+    dmrg/plan/gpu_home_action_layout.cpp
+    dmrg/plan/gpu_home_action_diagonal.cpp
+    dmrg/plan/gpu_home_action_bind.cpp
+    dmrg/plan/gpu_home_action_calls.cpp
+    dmrg/plan/gpu_home_step_census.cpp
+    dmrg/plan/gpu_home_step_dispatch.cpp
     dmrg/tensor/reduced_tensor.cpp
     linalg/dense_factorization.cpp
     dmrg/hamiltonian/model.cpp

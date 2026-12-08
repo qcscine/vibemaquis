@@ -204,25 +204,25 @@ public:
         return workspaces_.empty() ? 0U : workspaces_.front().scratch.capacity();
     }
     template <class InputBlock, class OutputBlock>
-    void apply(const void* input_owner, const void* output_owner, std::span<const InputBlock> input,
+    void apply(const void* input_home, const void* output_home, std::span<const InputBlock> input,
                std::span<OutputBlock> output) const {
-        require_layout(input_owner, output_owner, input, output);
+        require_layout(input_home, output_home, input, output);
         apply_resolved(input, output, true);
     }
 
     template <class InputBlock, class OutputBlock>
-    void apply_add(const void* input_owner, const void* output_owner,
+    void apply_add(const void* input_home, const void* output_home,
                    std::span<const InputBlock> input, std::span<OutputBlock> output) const {
-        require_layout(input_owner, output_owner, input, output);
+        require_layout(input_home, output_home, input, output);
         apply_resolved(input, output, false);
     }
 
     // Symmetry descriptors that have already performed their stronger full
     // charge/layout validation may skip the duplicate extent traversal.
     template <class InputBlock, class OutputBlock>
-    void apply_validated(const void* input_owner, const void* output_owner,
+    void apply_validated(const void* input_home, const void* output_home,
                          std::span<const InputBlock> input, std::span<OutputBlock> output) const {
-        require_distinct_owners(input_owner, output_owner);
+        require_distinct_homes(input_home, output_home);
         apply_resolved(input, output, true);
     }
 
@@ -343,8 +343,8 @@ private:
                                           assembly->rows);
     }
 
-    static void require_distinct_owners(const void* input_owner, const void* output_owner) {
-        if (input_owner == output_owner)
+    static void require_distinct_homes(const void* input_home, const void* output_home) {
+        if (input_home == output_home)
             throw std::invalid_argument("environment contraction rejects aliased input/output");
     }
 
@@ -366,9 +366,9 @@ private:
     }
 
     template <class InputBlock, class OutputBlock>
-    void require_layout(const void* input_owner, const void* output_owner,
+    void require_layout(const void* input_home, const void* output_home,
                         std::span<const InputBlock> input, std::span<OutputBlock> output) const {
-        require_distinct_owners(input_owner, output_owner);
+        require_distinct_homes(input_home, output_home);
         require_block_layout(input);
         require_output_layout(output);
     }

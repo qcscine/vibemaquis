@@ -13,6 +13,14 @@
 #include <string_view>
 #include <vector>
 
+namespace vm::execution {
+class Communicator;
+}
+
+namespace YAML {
+class Node;
+}
+
 namespace vibemaquis::dmrg_detail {
 
 // Multi-root method in a checkpoint identity.
@@ -84,6 +92,14 @@ struct StabilityCursor {
     std::uint64_t instabilities = 0U;
 };
 
+// Scientific restart controls shared with every rank; full history stays on the writer.
+struct RestartSummary {
+    bool operation_timing = true;
+    std::optional<WarmupResult> warmup;
+    std::vector<std::optional<double>> earlier_root_energies;
+    std::vector<double> previous_discarded_weights;
+};
+
 // A checkpoint read for a run. `continued` keeps the checkpoint's cursor, energies, and roots
 // (its converged flag unless `changed` is nonempty); `started` keeps only the
 // wavefunction(s) and starts at sweep 0. Sweep `s` runs left to right when
@@ -101,7 +117,8 @@ struct RestartState {
     bool recorded_converged = false;       // `converged` as written, before any reset
     std::vector<std::string> changed;      // the solver controls (TOML keys) this run changed
     std::optional<MultiRootRestart> roots; // multi-root checkpoints
-    std::string result_record;             // canonical result YAML through this sweep
+    RestartSummary summary;
+    std::shared_ptr<const YAML::Node> result_record; // parsed result through this sweep
 };
 
 class ChkpReservation {
@@ -171,8 +188,8 @@ void write_measurements_file(ChkpReservation&, const MeasurementOutput&);
 // root selection permits a single-root run from a multi-root checkpoint. Orbital order must
 // match in either case; without root selection, method and root count must also match.
 [[nodiscard]] RestartState read_checkpoint(const std::string&, const RestartIdentity*,
-                                           bool start = false,
-                                           std::optional<std::size_t> root = {});
+                                           bool start = false, std::optional<std::size_t> root = {},
+                                           vm::execution::Communicator* ranks = nullptr);
 // Request bounds for metadata payloads; zero schedule lengths skip unused payloads.
 struct CheckpointReadLimits {
     std::optional<std::size_t> nsites = {};
@@ -188,7 +205,8 @@ public:
     CheckpointReader& operator=(const CheckpointReader&) = delete;
     [[nodiscard]] const CheckpointMetadata& metadata() const noexcept;
     [[nodiscard]] RestartState read(const RestartIdentity* expected = nullptr, bool start = false,
-                                    std::optional<std::size_t> root = {});
+                                    std::optional<std::size_t> root = {},
+                                    vm::execution::Communicator* ranks = nullptr);
 
 private:
     struct Impl;

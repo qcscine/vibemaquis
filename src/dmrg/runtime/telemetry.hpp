@@ -8,12 +8,16 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+namespace YAML {
+class Node;
+}
 
 namespace vibemaquis {
 struct SplitTiming;
@@ -65,6 +69,7 @@ struct ScalarGpuActionUpdateRecord {
     DeviceTable stream_seconds, host_seconds, flops, bytes;
     DeviceTable devices{}, transfer_bytes{}, transfer_counts{}, exchange_stream_seconds{};
     DeviceTable spill_seconds{}, spill_bytes{}, spill_counts{};
+    DeviceTable graph_counts{}, matrix_work{};
 };
 
 struct ScalarSetupPhaseTimingRecord {
@@ -110,9 +115,8 @@ struct ScalarUpdatePhaseTimingRecord {
 };
 
 struct ScalarPhaseTiming {
-    // Completed record from the checkpoint this segment continues. Opaque YAML retains every
-    // historical field, including optional CUDA telemetry, in the canonical result format.
-    std::string restart_record;
+    // Parsed once at checkpoint load; shared with the restart's scientific history readers.
+    std::shared_ptr<const YAML::Node> restart_record;
     ScalarSetupPhaseTimingRecord setup;
     ScalarPreparationTimingRecord preparation;
     double sweep_finalize_wall_seconds = 0.0;
@@ -134,7 +138,7 @@ inline constexpr std::array<UpdatePhaseField, 8U> update_phase_fields{{
     {"descriptor", "Descriptors", &ScalarUpdatePhaseWallSeconds::descriptor},
     {"diagonal", "Diagonal", &ScalarUpdatePhaseWallSeconds::diagonal},
     {"local_solve", "Local Solve", &ScalarUpdatePhaseWallSeconds::local_solve},
-    {"white", "White", &ScalarUpdatePhaseWallSeconds::white},
+    {"noise", "Noise", &ScalarUpdatePhaseWallSeconds::noise},
     {"split", "Split", &ScalarUpdatePhaseWallSeconds::split},
     {"gauge", "Gauge", &ScalarUpdatePhaseWallSeconds::gauge},
     {"boundary", "Boundary", &ScalarUpdatePhaseWallSeconds::boundary},

@@ -353,9 +353,10 @@ class DMRGCI:
                 fraction in ``[0, 1]``.
             davidson_max_iterations: Positive local Davidson iteration limit.
             davidson_tol: Positive absolute normalized local Davidson residual tolerance.
-            noise: Optional finite nonnegative White density weight a of each leading
-                directional sweep; ``None`` or an empty sequence disables it. White cannot
-                escape symmetries conserved by H; use ``stability_check``.
+            noise: Optional finite nonnegative relative random-wavefunction noise prefactors per
+                leading directional sweep; ``None`` or an empty sequence disables them.
+                Added-vector relative norm is half the prefactor times the preceding
+                sweep maximum discarded weight (one before the first sweep).
             stability_check: Probe every bond for a lower state after the sweeps converge;
                 off by default.
             orbital_order: Optional zero-based permutation of the active orbitals, or

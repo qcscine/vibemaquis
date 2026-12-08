@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
 #include <limits>
 #include <numeric>
 #include <stdexcept>
@@ -19,6 +20,18 @@ using cuda_detail::check;
 } // namespace
 
 std::size_t cuda_device_count() {
+    // Eager module loading precedes CUDA initialization; the productive prefix precedes NCCL.
+    static const bool ready = [] {
+#ifdef _WIN32
+        const int status = _putenv_s("CUDA_MODULE_LOADING", "EAGER");
+#else
+        const int status = setenv("CUDA_MODULE_LOADING", "EAGER", 1);
+#endif
+        if (status)
+            throw std::runtime_error("cannot set CUDA eager module loading");
+        return true;
+    }();
+    (void)ready;
     int count = 0;
     check(cudaGetDeviceCount(&count), "query CUDA device count");
     return static_cast<std::size_t>(std::max(count, 0));

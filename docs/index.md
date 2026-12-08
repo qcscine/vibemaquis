@@ -28,6 +28,7 @@ Build from the repository root with these *dependencies*:
   - **CUDA 13+** (cuBLAS, cuSOLVER)
   - **NCCL 2.23+** with headers
   - GPU **compute capability 8.0+**
+  - **MPI** for multi-node runs
 - Fetched automatically by CMake:
   - **Wigner symbols**: [libwignernj](https://github.com/susilehtola/libwignernj)
   - **Input**: [toml++](https://github.com/marzer/tomlplusplus)
@@ -40,6 +41,7 @@ Build from the repository root with these *dependencies*:
 ::::{tab-set}
 :::{tab-item} NVIDIA GPU
 :sync: cuda
+Add `-DVM_ENABLE_MPI=ON` to run on several nodes.
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVM_ENABLE_CUDA=ON
 cmake --build build
@@ -93,39 +95,31 @@ import vibemaquis as vm
 
 result = vm.run("benchmarks/accuracy/data/n2_eq_cas10_8.fcidump",
                 vm.DMRGOpts(max_bond_dims=(128,), chkp="n2.h5"))
-print(result.roots[0].energy)
+print(result.roots[0].energy)        # -109.03438035
 ```
 :::
 :::{tab-item} PySCF
 :sync: pyscf
-The same active space built by PySCF, with orbitals optimized by DMRG-SCF:
+The same active space built by PySCF, with DMRG as the CASCI solver:
 ```python
-from pyscf import gto, scf
-from vibemaquis.pyscf import DMRGSCF
+from pyscf import gto, mcscf, scf
+from vibemaquis.pyscf import DMRGCI
 
 mol = gto.M(atom="N 0 0 0; N 0 0 1.0977", basis="cc-pvdz")
 mf = scf.RHF(mol).run()
-mc = DMRGSCF(mf, 8, 10, maxM=128).run()
+mc = mcscf.CASCI(mf, ncas=8, nelecas=10)
+mc.fcisolver = DMRGCI(mol, max_bond_dims=(128,), chkp="n2.h5")
+mc.kernel()                          # E = -109.03438036
 ```
-VibeMaquis is also the active-space solver of any PySCF `CASCI` or `CASSCF` object. With the
-Hartree–Fock orbitals of the other tabs:
-```python
-from pyscf import mcscf
-from vibemaquis.pyscf import DMRGCI
-
-mc = mcscf.CASCI(mf, 8, 10).set(
-    fcisolver=DMRGCI(mol, max_bond_dims=(128,))
-)
-mc.kernel()
-```
-See [PySCF](user/features.md#pyscf) for spin, excited states and two-step CASSCF.
+To optimize the orbitals too, use `mcscf.CASSCF` with the same attached `DMRGCI` solver
+and call `mc.mc2step()`.
 :::
 ::::
 
 ## Running
 
-The same input runs on CPUs or on the GPUs of one process on one node; select them in
-`[dmrg.execution]`.
+The same input runs on CPUs, on the GPUs of one node, or on several nodes; only `[dmrg.execution]` and the
+launch change.
 
 ::::{tab-set}
 :::{tab-item} GPU
@@ -142,6 +136,21 @@ vibemaquis n2.toml
 ```
 A GPU failure ends the run; there is no CPU fallback.
 
+````{dropdown} Several nodes (experimental)
+Build with `-DVM_ENABLE_CUDA=ON -DVM_ENABLE_MPI=ON` and bind each process to one or more
+exclusive GPUs, with the same GPU count per process. Two-site SVD blocks share every rank's
+GPUs and host lanes; see [assignment rules](user/input.md#distributed-split-factorizations).
+Only rank 0 writes output.
+```sh
+mpirun -n 2 vibemaquis n2.toml
+```
+```{admonition} NCCL settings
+:class: tip
+Use your site's recommended NCCL settings. Some HPE Slingshot sites recommend `NCCL_PROTO=^LL128`
+(CSCS Alps, for example). Requirements differ between systems, so check your site's documentation.
+```
+From Python, pass an mpi4py communicator: [several nodes](user/python.md#several-nodes).
+````
 :::
 :::{tab-item} CPU
 :sync: cpu
@@ -163,9 +172,7 @@ vibemaquis n2.toml
 
 ## Output
 
-`output.verbosity` (or `-q`, `-v`, `-vv`) chooses how much it prints. These CPU
-examples use `-j 14`; paths, memory, times and rates are normalized, and optional
-timing-summary detail rows are omitted:
+`output.verbosity` (or `-q`, `-v`, `-vv`) chooses how much it prints:
 
 ::::{tab-set}
 :::{tab-item} quiet

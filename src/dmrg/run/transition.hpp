@@ -65,7 +65,8 @@ struct PlannedState {
     PlannedHandle values;
     BatchedLayout layout;
 };
-[[nodiscard]] PlannedState load_state(PlannedBackend& backend, BatchedState state);
+[[nodiscard]] PlannedState load_state(PlannedBackend& backend, BatchedState state,
+                                      std::size_t orbitals);
 // `step` of `ket` (site `site`) on `source`, every final kept; with `bra` (the ket's shape), a
 // transition. The step owns `source`: moved in, it is released once read (a copied handle keeps
 // the caller's state).

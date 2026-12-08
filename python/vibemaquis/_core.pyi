@@ -288,7 +288,7 @@ class DMRGOpts:
         ...
     @property
     def noise(self) -> tuple[float, ...]:
-        """White density weight a of each leading directional sweep; finite, nonnegative; empty disables."""
+        """Relative random-wavefunction noise prefactor per leading directional sweep; finite, nonnegative; empty disables."""
         ...
     @property
     def stability_check(self) -> bool:
@@ -436,7 +436,7 @@ class RootUpdateTrace:
         ...
     @property
     def capacity_discarded_weight(self) -> float:
-        """Density eigenweight or squared singular weight excluded by exact sector capacities."""
+        """Squared singular weight excluded by exact sector capacities."""
         ...
     @property
     def maximum_limited(self) -> bool:
@@ -987,10 +987,7 @@ def load_wf(path: str | PathLike[str], root: int | None = None) -> WF:
     """
     ...
 
-def _set_communicator(handle: int | None) -> None:
-    """This build has no MPI support; a non-None communicator handle is rejected."""
-    ...
-
+def _set_communicator(handle: int | None) -> None: ...
 def _run(
     source: str | PathLike[str] | DMRGOpts,
     opts: DMRGOpts | None = None,

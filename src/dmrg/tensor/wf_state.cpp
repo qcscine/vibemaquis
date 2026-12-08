@@ -96,12 +96,12 @@ WF WFAccess::make(dmrg_detail::StateCapture capture) {
 }
 WFAccess::Snapshot WFAccess::snapshot(const WF& value) noexcept {
     Snapshot result;
-    result.owner_ = value;
-    if (!result.owner_.impl_)
+    result.gpu_home_ = value;
+    if (!result.gpu_home_.impl_)
         return result;
-    result.metadata_ = &result.owner_.impl_->metadata;
-    result.state_ = &result.owner_.impl_->state;
-    result.mutex_ = &result.owner_.impl_->measurement_mutex;
+    result.metadata_ = &result.gpu_home_.impl_->metadata;
+    result.state_ = &result.gpu_home_.impl_->state;
+    result.mutex_ = &result.gpu_home_.impl_->measurement_mutex;
     return result;
 }
 
