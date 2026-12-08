@@ -117,6 +117,15 @@ def generate(executable, h14):
     return outputs
 
 
+# |ΔE| between consecutive steps is rounding noise (~1e-14 Eh) that differs between CPUs and BLAS
+# builds; --check ignores that column and compares everything else exactly.
+STEP_DELTA = re.compile(r"^(\s+(?:\d+–\d+|\d+)\s+\d+/\d+\s+-\d+\.\d+\s+)\d\.\d+e[-+]\d+", re.M)
+
+
+def comparable(text):
+    return STEP_DELTA.sub(r"\1<delta>", text)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--executable", type=Path, default=REPO / "build/default/vibemaquis")
@@ -130,7 +139,7 @@ def main():
         path = OUTPUTS / name
         if args.check:
             expected = path.read_text()
-            if expected != output:
+            if comparable(expected) != comparable(output):
                 different = True
                 print(
                     "".join(

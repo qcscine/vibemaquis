@@ -18,8 +18,8 @@ jobs:
   lint:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: sudo apt-get update && sudo apt-get install -y libopenblas-dev liblapacke-dev libhdf5-dev clang-tidy-18
@@ -29,8 +29,8 @@ jobs:
   cpu-tests:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: sudo apt-get update && sudo apt-get install -y libopenblas-dev liblapacke-dev libhdf5-dev
@@ -41,8 +41,8 @@ jobs:
   cuda-build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install CUDA 13 and NCCL
@@ -51,7 +51,7 @@ jobs:
           sudo dpkg -i cuda-keyring_1.1-1_all.deb
           sudo apt-get update
           sudo apt-get install -y cuda-nvcc-13-0 cuda-cudart-dev-13-0 cuda-cccl-13-0 \
-            libcublas-dev-13-0 libcusolver-dev-13-0 libnccl-dev \
+            libcublas-dev-13-0 libcusolver-dev-13-0 libcusparse-13-0 libnvjitlink-13-0 libnccl-dev \
             libopenblas-dev liblapacke-dev libhdf5-dev
           echo /usr/local/cuda-13.0/bin >> "$GITHUB_PATH"
       - run: pip install PyYAML
