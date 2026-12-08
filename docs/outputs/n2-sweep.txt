@@ -14,16 +14,16 @@ MPO Bond Dim: [1, 10, 26, 50, 82, 54, 28, 10, 1]
 Sweeps
   Sweep  Max Bond Dim             Energy        |ΔE|    Residual   H·v GFLOP/s   Wall (s)
   -----  ------------  -----------------  ----------  ----------  ------------  ---------
-      0        42/128  -109.034380335373           —   8.764e-06  <rate>  <time>
-      1        42/128  -109.034380349784   1.441e-08   3.930e-06  <rate>  <time>
-      2        42/128  -109.034380349784   0.000e+00   2.949e-06  <rate>  <time>
-      3        42/128  -109.034380349784   1.421e-14   2.949e-06  <rate>  <time>
+      0        42/128  -109.034380349762           —   8.629e-06  <rate>  <time>
+      1        42/128  -109.034380349763   1.180e-12   8.100e-06  <rate>  <time>
+      2        42/128  -109.034380349763   0.000e+00   7.674e-06  <rate>  <time>
+      3        42/128  -109.034380349763   0.000e+00   7.674e-06  <rate>  <time>
 
 Result: converged (✓)
-  Energy:             -109.034380349784
+  Energy:             -109.034380349763
   Sweeps:                             4
   Bond Dim:                      42/128
-  Residual:                   2.949e-06
+  Residual:                   7.674e-06
   Result YAML:        /path/to/vibemaquis/n2.result.yaml
   Checkpoint:         /path/to/vibemaquis/n2.h5
 
@@ -56,9 +56,9 @@ Run summary · CAS(10,8) · D 128 · 4 sweeps · CPU, 14 threads
   unaccounted                           <time>  <share>
 
   Nested solver detail (overlapping parents and device clocks)
-        H·v                             <time>  <share>  257.03  MFLOP  <rate>
+        H·v                             <time>  <share>  247.11  MFLOP  <rate>
 
   main thread in the sweep              <time>  <share>
 =====================================================================================
-  H·v: 155 applies, <time> s/apply
+  H·v: 143 applies, <time> s/apply
   peak host <memory>
