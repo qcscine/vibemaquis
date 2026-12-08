@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CMAKE_BUILD_PARALLEL_LEVEL: 4
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y libopenblas-dev liblapacke-dev libhdf5-dev clang-tidy-18
+      - run: pip install pre-commit PyYAML
+      - run: make lint CLANG_TIDY=clang-tidy-18 STRICT="-DVM_WARNINGS_AS_ERRORS=ON -DPython3_EXECUTABLE=$(which python)"
+
+  cpu-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y libopenblas-dev liblapacke-dev libhdf5-dev
+      - run: pip install PyYAML
+      - run: make check STRICT="-DVM_WARNINGS_AS_ERRORS=ON -DPython3_EXECUTABLE=$(which python)"
+
+  # Hosted runners have no GPU: compile the CUDA build and its tests without running them.
+  cuda-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CUDA 13 and NCCL
+        run: |
+          wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
+          sudo dpkg -i cuda-keyring_1.1-1_all.deb
+          sudo apt-get update
+          sudo apt-get install -y cuda-nvcc-13-0 cuda-cudart-dev-13-0 cuda-cccl-13-0 \
+            libcublas-dev-13-0 libcusolver-dev-13-0 libnccl-dev \
+            libopenblas-dev liblapacke-dev libhdf5-dev
+          echo /usr/local/cuda-13.0/bin >> "$GITHUB_PATH"
+      - run: pip install PyYAML
+      - run: cmake --preset cuda -DVM_WARNINGS_AS_ERRORS=ON -DCMAKE_CUDA_ARCHITECTURES=90 -DPython3_EXECUTABLE=$(which python)
+      - run: cmake --build --preset cuda
