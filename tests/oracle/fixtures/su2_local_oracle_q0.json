@@ -1,0 +1,347 @@
+{
+  "schema_version": 1,
+  "scope": "research-only local CAR authority; not a production input",
+  "mode_ordering": {
+    "spatial_orbitals": "zero-based FCIDUMP order",
+    "spin_order": [
+      "alpha",
+      "beta"
+    ],
+    "mode_formula": "mode = 2 * orbital + spin_offset; alpha=0, beta=1",
+    "bit_basis": "bit mode is occupied when set; least significant bit is mode 0",
+    "matrix_axes": "target-row, source-column"
+  },
+  "operator_words": {
+    "written_order": "left-to-right as displayed",
+    "ket_application": "right-to-left",
+    "ladder_sign": "(-1)^popcount(occupied modes below mode)",
+    "adjoint": "reverse the word and exchange create with annihilate"
+  },
+  "spin_free_hamiltonian": {
+    "formula": "H = Ecore + sum_pq_sigma h[p,q] a\u2020(p,sigma) a(q,sigma) + 1/2 sum_pqrs_sigma_tau eri[p,q,r,s] a\u2020(p,sigma) a\u2020(r,tau) a(s,tau) a(q,sigma)",
+    "one_body": {
+      "indices": [
+        "p",
+        "q"
+      ],
+      "word": [
+        "create(p,sigma)",
+        "annihilate(q,sigma)"
+      ],
+      "prefactor": "1"
+    },
+    "two_body": {
+      "indices": [
+        "p",
+        "q",
+        "r",
+        "s"
+      ],
+      "word": [
+        "create(p,sigma)",
+        "create(r,tau)",
+        "annihilate(s,tau)",
+        "annihilate(q,sigma)"
+      ],
+      "prefactor": "1/2"
+    },
+    "source_reference": "tests/python/exact_determinant_oracle.py:83-109"
+  },
+  "su2": {
+    "cg_convention": "Condon-Shortley",
+    "wigner_eckart": "M[target,source] = CG(source, rank | target) * RME",
+    "source_reference": "tools/su2_rdm_codegen/conventions.py:26-67",
+    "local_multiplets": [
+      {
+        "name": "vacuum",
+        "two_spin": 0,
+        "particles": 0,
+        "magnetic_rows": [
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "name": "single",
+        "two_spin": 1,
+        "particles": 1,
+        "magnetic_rows": [
+          [
+            1,
+            1
+          ],
+          [
+            -1,
+            2
+          ]
+        ]
+      },
+      {
+        "name": "pair",
+        "two_spin": 0,
+        "particles": 2,
+        "magnetic_rows": [
+          [
+            0,
+            3
+          ]
+        ]
+      }
+    ],
+    "local_basis": [
+      "vacuum",
+      "alpha",
+      "beta",
+      "alpha_beta"
+    ],
+    "local_basis_bits": [
+      0,
+      1,
+      2,
+      3
+    ]
+  },
+  "point_group": {
+    "c1_irrep": 0,
+    "composition": "total_irrep = XOR of orbital irreps",
+    "identity": 0
+  },
+  "both_paired_ordering": {
+    "block_key": "intermediate reduced charge",
+    "row_product": [
+      "physical_left",
+      "left"
+    ],
+    "column_product": [
+      "adjoint(physical_right)",
+      "right"
+    ],
+    "row_fusion": "forward",
+    "column_fusion": "adjoint_left",
+    "source_references": [
+      "src/dmrg/tensor/two_site.cpp:360-370",
+      "src/dmrg/tensor/mps.hpp:15-31"
+    ]
+  },
+  "fixtures": [
+    {
+      "name": "c1_k4",
+      "K": 4,
+      "electrons": 4,
+      "two_spin": 0,
+      "orbsym": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "target_irrep": 0,
+      "ecore": "0",
+      "h1e_nonzero": [
+        [
+          [
+            0,
+            0
+          ],
+          "1"
+        ],
+        [
+          [
+            1,
+            1
+          ],
+          "2"
+        ],
+        [
+          [
+            2,
+            2
+          ],
+          "3"
+        ],
+        [
+          [
+            3,
+            3
+          ],
+          "4"
+        ]
+      ],
+      "eri_nonzero": [
+        [
+          [
+            0,
+            0,
+            0,
+            0
+          ],
+          "1"
+        ],
+        [
+          [
+            1,
+            1,
+            1,
+            1
+          ],
+          "1"
+        ]
+      ],
+      "unlisted_integrals": "0"
+    },
+    {
+      "name": "c1_k6",
+      "K": 6,
+      "electrons": 6,
+      "two_spin": 0,
+      "orbsym": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "target_irrep": 0,
+      "ecore": "0",
+      "h1e_nonzero": [
+        [
+          [
+            0,
+            0
+          ],
+          "1"
+        ],
+        [
+          [
+            1,
+            1
+          ],
+          "2"
+        ],
+        [
+          [
+            2,
+            2
+          ],
+          "3"
+        ],
+        [
+          [
+            3,
+            3
+          ],
+          "4"
+        ],
+        [
+          [
+            4,
+            4
+          ],
+          "5"
+        ],
+        [
+          [
+            5,
+            5
+          ],
+          "6"
+        ]
+      ],
+      "eri_nonzero": [
+        [
+          [
+            0,
+            0,
+            0,
+            0
+          ],
+          "1"
+        ],
+        [
+          [
+            5,
+            5,
+            5,
+            5
+          ],
+          "1"
+        ]
+      ],
+      "unlisted_integrals": "0"
+    },
+    {
+      "name": "xor_k4",
+      "K": 4,
+      "electrons": 4,
+      "two_spin": 0,
+      "orbsym": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "target_irrep": 0,
+      "ecore": "0",
+      "h1e_nonzero": [
+        [
+          [
+            0,
+            0
+          ],
+          "1"
+        ],
+        [
+          [
+            1,
+            1
+          ],
+          "2"
+        ],
+        [
+          [
+            2,
+            2
+          ],
+          "3"
+        ],
+        [
+          [
+            3,
+            3
+          ],
+          "4"
+        ]
+      ],
+      "eri_nonzero": [
+        [
+          [
+            0,
+            0,
+            0,
+            0
+          ],
+          "1"
+        ],
+        [
+          [
+            1,
+            1,
+            1,
+            1
+          ],
+          "1"
+        ]
+      ],
+      "unlisted_integrals": "0"
+    }
+  ],
+  "q1_deferred": [
+    "singlet/triplet pair tensors",
+    "scalar/vector particle-hole tensors",
+    "three-operator reduced tensors",
+    "reduced adjoints, reflected orientation, and graded tensor products"
+  ]
+}

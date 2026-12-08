@@ -1,0 +1,44 @@
+MPO Bond Dim: [1, 10, 26, 50, 82, 54, 28, 10, 1]
+Result: converged (✓)
+  Energy:             -109.034380349784
+  Sweeps:                             4
+  Bond Dim:                      42/128
+  Residual:                   2.949e-06
+  Result YAML:        /path/to/vibemaquis/n2.result.yaml
+  Checkpoint:         /path/to/vibemaquis/n2.h5
+
+Run summary · CAS(10,8) · D 128 · 4 sweeps · CPU, 14 threads
+=====================================================================================
+  phase                                 time (s)   % wall            work        rate
+-------------------------------------------------------------------------------------
+  total                                 <time>  <share>
+  input                                 <time>  <share>
+  preparation                           <time>  <share>
+  restart_identity                      <time>  <share>
+  checkpoint_load_validate              <time>  <share>
+  checkpoint_copy                       <time>  <share>
+  warmup                                <time>  <share>
+  solve_setup                           <time>  <share>
+  solve_sweeps                          <time>  <share>
+  solve_finalize                        <time>  <share>
+  publication                           <time>  <share>
+  final_validation                      <time>  <share>
+  checkpoint_write                      <time>  <share>
+  compression                           <time>  <share>
+  measurements                          <time>  <share>
+  measurement_write                     <time>  <share>
+  result_output                         <time>  <share>
+  progress_output                       <time>  <share>
+  cleanup                               <time>  <share>
+  mpi_initialize                        <time>  <share>
+  synchronization                       <time>  <share>
+  mpi_finalize                          <time>  <share>
+  unaccounted                           <time>  <share>
+
+  Nested solver detail (overlapping parents and device clocks)
+        H·v                             <time>  <share>  257.03  MFLOP  <rate>
+
+  main thread in the sweep              <time>  <share>
+=====================================================================================
+  H·v: 155 applies, <time> s/apply
+  peak host <memory>

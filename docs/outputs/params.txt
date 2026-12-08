@@ -1,0 +1,51 @@
+  input.fcidump                           string         required              FCIDUMP integral input.
+  input.restart                           string         absent                Checkpoint used to restart a run.
+  system.spin_twice                       integer        derived               Target total spin as 2S.
+  system.irrep                            integer        1                     Target irrep.
+  system.orbital_order                    integer array  derived               Spatial-orbital permutation.
+  system.fiedler_bond_dim                 integer        512                   Bond dimension of the entropy pre-run.
+  dmrg.init.method                        string         "random"              Initial bond-sector allocation.
+  dmrg.init.chkp                          string         absent                Checkpoint MPS for a new run.
+  dmrg.init.chkp_root                     integer        absent                Checkpoint root for a single-root start.
+  dmrg.init.occ                           float array    absent                Spin-summed occupations in FCIDUMP orbital order for initial sector allocation.
+  dmrg.init.ci_deas_excitation_level      integer        2                     Environment CI excitation level.
+  dmrg.bond_dims.max                      integer array  [64, 128, 256, 512]   Bond-dimension cap schedule (multiplets).
+  dmrg.bond_dims.min                      integer array  [1]                   Bond-dimension floor schedule (multiplets).
+  dmrg.init.warmup.roots                  integer        1                     State-averaged warm-up root count.
+  dmrg.init.warmup.sweeps                 integer        4                     Directional warm-up sweeps.
+  dmrg.init.warmup.bond_dim               integer        derived               Fixed warm-up bond dimension.
+  dmrg.sweeps.max                         integer        1000                  Maximum number of complete sweeps.
+  dmrg.sweeps.energy_tol                  float          1e-08                 Sweep-energy convergence tolerance.
+  dmrg.bond_dims.discarded_weight_cutoff  float          1e-10                 Maximum cumulative discarded Schmidt-weight fraction.
+  dmrg.davidson.max_iterations            integer        1000                  Maximum cumulative Davidson iterations per local solve.
+  dmrg.davidson.tol                       float          1e-05                 Absolute normalized Davidson residual tolerance.
+  dmrg.sweeps.noise                       float array    []                    White density weight a, one entry per leading directional sweep.
+  dmrg.sweeps.stability_check             boolean        false                 Probe every bond for a lower state after the sweeps converge.
+  dmrg.execution.cpu_threads              integer        0                     Total CPU worker count.
+  dmrg.execution.backend                  string         "cpu"                 Execution backend.
+  dmrg.execution.gpu_devices              integer array  []                    GPU device indices.
+  dmrg.execution.max_memory               integer        4000                  MB of host memory one process may use, as PySCF's max_memory.
+  dmrg.execution.scratch_dir              string         absent                Directory for stored boundaries beyond max_memory.
+  dmrg.roots.count                        integer        1                     Number of requested roots.
+  dmrg.roots.method                       string         "state_avg"           Multi-root optimization method.
+  dmrg.roots.weights                      float array    []                    StateAvg root weights.
+  dmrg.extrapolation.bond_dims            integer array  absent                Energy extrapolation in the discarded fraction after the ground state converges.
+  measure.rdm1                            boolean        false                 Write dense spin-summed 1-RDM.
+  measure.rdm2                            boolean        false                 Write dense spin-summed 2-RDM.
+  measure.rdm12                           boolean        false                 Write dense spin-summed 1- and 2-RDMs.
+  measure.rdm3                            boolean        false                 Write packed spin-summed 3-RDM.
+  measure.rdm3_fock                       boolean        false                 Write packed 3-RDM and Fock-contracted 4-RDM.
+  measure.orb_q_info                      boolean        false                 Write orbital entropies, mutual information and Fiedler ordering.
+  measure.roots                           integer array  derived               Roots selected for diagonal measurements.
+  measure.fock_diagonal                   float array    []                    Orbital energies for Fock-contracted 4-RDMs only.
+  measure.trdm12                          integer pairs  absent                Independent [bra, ket] pairs for trdm12.
+  measure.trdm3                           integer pairs  absent                Independent [bra, ket] pairs for trdm3.
+  measure.trdm3_fock                      integer pairs  absent                Independent [bra, ket] pairs for trdm3_fock.
+  measure.bond_dim                        integer        absent                SVD compression cap for selected high-rank measurements.
+  output.verbosity                        string         "sweep"               Progress reporting level.
+  output.chkp                             string         absent                Checkpoint output destination.
+  output.measure                          string         absent                Unified HDF5 measurement output destination.
+  output.result_yaml                      string         absent                Canonical result YAML destination.
+  output.progress_jsonl                   string         absent                Progress JSONL destination.
+
+vibemaquis --params SECTION|PARAMETER shows the constraints.

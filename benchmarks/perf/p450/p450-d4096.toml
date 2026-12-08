@@ -1,0 +1,21 @@
+[input]
+fcidump = "p450-cas63-58.fcidump"
+
+[system]
+spin_twice = 5
+orbital_order = "fiedler"
+
+[dmrg.bond_dims]
+max = [4096]
+min = [4096]
+discarded_weight_cutoff = 0.0
+
+[dmrg.sweeps]
+max = 1
+
+[dmrg.execution]
+backend = "cuda"
+max_memory = 320000
+
+[output]
+verbosity = "timing"

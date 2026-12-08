@@ -1,0 +1,198 @@
+{
+  "version": 5,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "cpp-base",
+      "hidden": true,
+      "cacheVariables": {
+        "BUILD_TESTING": "ON",
+        "VM_BUILD_PYTHON": "OFF",
+        "VM_BLAS": "openblas"
+      }
+    },
+    {
+      "name": "clang-tidy",
+      "displayName": "Clang-Tidy analysis",
+      "inherits": "cpp-base",
+      "binaryDir": "${sourceDir}/build/clang-tidy",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "BUILD_SHARED_LIBS": "OFF"
+      }
+    },
+    {
+      "name": "default",
+      "displayName": "C++ Release (static)",
+      "inherits": "cpp-base",
+      "binaryDir": "${sourceDir}/build/default",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUILD_SHARED_LIBS": "OFF"
+      }
+    },
+    {
+      "name": "shared",
+      "displayName": "C++ Release (shared)",
+      "inherits": "cpp-base",
+      "binaryDir": "${sourceDir}/build/shared",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUILD_SHARED_LIBS": "ON"
+      }
+    },
+    {
+      "name": "cuda",
+      "displayName": "CUDA Release (static)",
+      "inherits": "cpp-base",
+      "binaryDir": "${sourceDir}/build/cuda",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BUILD_SHARED_LIBS": "OFF",
+        "VM_ENABLE_CUDA": "ON"
+      }
+    },
+    {
+      "name": "sanitize",
+      "displayName": "C++ Debug (ASan+UBSan)",
+      "inherits": "cpp-base",
+      "binaryDir": "${sourceDir}/build/sanitize",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "BUILD_SHARED_LIBS": "OFF",
+        "VM_SANITIZE": "address,undefined"
+      }
+    },
+    {
+      "name": "coverage",
+      "displayName": "C++ Debug (LLVM coverage)",
+      "inherits": "cpp-base",
+      "binaryDir": "${sourceDir}/build/coverage",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "BUILD_SHARED_LIBS": "OFF",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "VM_COVERAGE": "ON"
+      }
+    },
+    {
+      "name": "cuda-coverage",
+      "displayName": "CUDA Debug (gcov coverage)",
+      "inherits": "cpp-base",
+      "binaryDir": "${sourceDir}/build/cuda-coverage",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "BUILD_SHARED_LIBS": "OFF",
+        "VM_ENABLE_CUDA": "ON",
+        "VM_COVERAGE": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "default",
+      "configurePreset": "default"
+    },
+    {
+      "name": "shared",
+      "configurePreset": "shared"
+    },
+    {
+      "name": "sanitize",
+      "configurePreset": "sanitize"
+    },
+    {
+      "name": "coverage",
+      "configurePreset": "coverage"
+    },
+    {
+      "name": "cuda-coverage",
+      "configurePreset": "cuda-coverage"
+    },
+    {
+      "name": "cuda",
+      "configurePreset": "cuda"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "test-base",
+      "hidden": true,
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error"
+      }
+    },
+    {
+      "name": "default",
+      "inherits": "test-base",
+      "configurePreset": "default",
+      "filter": {
+        "include": {
+          "label": "ordinary"
+        }
+      }
+    },
+    {
+      "name": "shared",
+      "inherits": "test-base",
+      "configurePreset": "shared",
+      "filter": {
+        "include": {
+          "label": "ordinary"
+        }
+      }
+    },
+    {
+      "name": "sanitize",
+      "inherits": "test-base",
+      "configurePreset": "sanitize",
+      "filter": {
+        "include": {
+          "label": "ordinary"
+        },
+        "exclude": {
+          "label": "consumer"
+        }
+      }
+    },
+    {
+      "name": "coverage",
+      "inherits": "test-base",
+      "configurePreset": "coverage",
+      "filter": {
+        "include": {
+          "label": "ordinary"
+        },
+        "exclude": {
+          "label": "consumer"
+        }
+      }
+    },
+    {
+      "name": "cuda-coverage",
+      "inherits": "test-base",
+      "configurePreset": "cuda-coverage",
+      "filter": {
+        "include": {
+          "label": "ordinary"
+        },
+        "exclude": {
+          "label": "consumer"
+        }
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "jobs": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+minimum_pre_commit_version: "4.0.0"
+default_install_hook_types: [pre-commit]
+
+repos:
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v22.1.3
+    hooks:
+      - id: clang-format
+        name: Check C/C++ formatting
+        args: [--dry-run, -Werror]
+        types_or: [c, c++]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.15.11
+    hooks:
+      - id: ruff-check
+        name: Check Python lint and import formatting
+        files: ^(examples/|scripts/|tests/contract/)
+      - id: ruff-format
+        name: Check Python formatting
+        args: [--check]
+
+  - repo: local
+    hooks:
+      - id: physics-literals
+        name: Check SU(2) physics constants come from generated tables
+        entry: python3 scripts/check_physics_literals.py
+        language: system
+        pass_filenames: false
+        files: ^(src/dmrg/|scripts/check_physics_literals\.py)
+      - id: portability
+        name: Check for constructs that break on other platforms or compilers
+        entry: python3 scripts/check_portability.py
+        language: system
+        pass_filenames: false
+        files: ^(src/|include/|python/bindings/|tests/|tools/|scripts/check_portability\.py)

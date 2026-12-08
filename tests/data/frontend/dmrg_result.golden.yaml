@@ -1,0 +1,64 @@
+status: "runtime_failed"
+excited_method: "sequential"
+symmetry: "su2"
+restart: null
+checkpoint_fallback_reason: ""
+message: ""
+input:
+  nsites: 0
+  header_nelec: 0
+  header_ms2: 0
+  orbital_irreps: []
+  one_body_nrecords: 0
+  two_body_nrecords: 0
+  orbital_order: []
+weights: []
+roots: []
+configuration: null
+warnings: []
+wall_seconds: 0
+operation:
+  snapshot_boundary: "api_return"
+  seconds:
+    input: 0
+    preparation: 0
+    restart_identity: 0
+    checkpoint_load_validate: 0
+    checkpoint_copy: 0
+    warmup: 0
+    solve_setup: 0
+    solve_sweeps: 0
+    solve_finalize: 0
+    publication: 0
+    final_validation: 0
+    checkpoint_write: 0
+    compression: 0
+    measurements: 0
+    measurement_write: 0
+    result_output: 0
+    progress_output: 0
+    cleanup: 0
+    mpi_initialize: 0
+    synchronization: 0
+    mpi_finalize: 0
+    unaccounted: 0
+  detail_seconds:
+    checkpoint_metadata: 0
+    checkpoint_read: 0
+    checkpoint_validation: 0
+    checkpoint_norm_algebra: 0
+    checkpoint_norm_engine: 0
+    checkpoint_norm_overlap: 0
+    checkpoint_norm_planning: 0
+    checkpoint_norm_execution: 0
+    cleanup_route: 0
+    cleanup_engine: 0
+    cleanup_gpu_work: 0
+    cleanup_factorizations: 0
+    cleanup_gpu_workers: 0
+    cleanup_gpu_pool: 0
+    cleanup_communicators: 0
+    cleanup_host: 0
+    cleanup_threads: 0
+    cleanup_unattributed: 0
+    checkpoint_unattributed: 0

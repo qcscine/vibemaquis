@@ -1,0 +1,408 @@
+VibeMaquis DMRG
+  Input: /path/to/vibemaquis/n2.toml
+  System: 8 orb, 10 elec, SU2, 2S=0, Irrep=1
+  Compute: CPU, Threads=14
+  Memory: max_memory 4000 MB (current use <memory> MB)
+  Bond Schedule: [128] (multiplets)
+  Discarded-Weight Cutoff: 1.000e-10
+  Energy Tolerance: 1.000e-08
+  Davidson Residual Tolerance: 1.000e-05
+  Max Sweeps: 1000
+
+MPO Bond Dim: [1, 10, 26, 50, 82, 54, 28, 10, 1]
+
+Sweep 0 · 0 → 7 · Max Bond Dim 128
+     Bond    Bond Dim             Energy        |ΔE|    Residual   H·v   H·v GFLOP/s   Wall (s)
+  -------  ----------  -----------------  ----------  ----------  ----  ------------  ---------
+      0–1       3/128  -106.683952399964           —   8.764e-06    19  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      1–2      10/128  -107.134152013262   4.502e-01   8.688e-06    20  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      2–3      33/128  -108.328211046719   1.194e+00   4.764e-06    46  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      3–4      42/128  -109.034380335371   7.062e-01   4.061e-06    20  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      4–5      33/128  -109.034380335371   4.547e-13   3.555e-06     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      5–6      10/128  -109.034380335373   1.592e-12   2.055e-06     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      6–7       3/128  -109.034380335373   1.421e-14   7.087e-07     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+
+Sweep 1 · 0 ← 7 · Max Bond Dim 128
+     Bond    Bond Dim             Energy        |ΔE|    Residual   H·v   H·v GFLOP/s   Wall (s)
+  -------  ----------  -----------------  ----------  ----------  ----  ------------  ---------
+      6–7       3/128  -109.034380335373   1.421e-14   7.087e-07     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      5–6      10/128  -109.034380335373   2.842e-14   2.055e-06     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      4–5      33/128  -109.034380335373   1.421e-14   3.677e-06     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      3–4      42/128  -109.034380335373   1.421e-14   3.930e-06     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      2–3      24/128  -109.034380349784   1.441e-08   2.173e-06     4  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      1–2      10/128  -109.034380349784   1.421e-14   2.071e-06     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      0–1       3/128  -109.034380349784   0.000e+00   5.026e-07     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+
+Sweep 2 · 0 → 7 · Max Bond Dim 128
+     Bond    Bond Dim             Energy        |ΔE|    Residual   H·v   H·v GFLOP/s   Wall (s)
+  -------  ----------  -----------------  ----------  ----------  ----  ------------  ---------
+      0–1       3/128  -109.034380349784   1.421e-14   5.026e-07     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      1–2      10/128  -109.034380349784   1.421e-14   2.071e-06     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      2–3      24/128  -109.034380349784   1.421e-14   2.169e-06     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      3–4      42/128  -109.034380349784   2.842e-14   2.949e-06     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      4–5      33/128  -109.034380349784   1.421e-14   2.868e-06     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      5–6      10/128  -109.034380349784   2.842e-14   1.547e-06     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      6–7       3/128  -109.034380349784   0.000e+00   5.877e-07     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+
+Sweep 3 · 0 ← 7 · Max Bond Dim 128
+     Bond    Bond Dim             Energy        |ΔE|    Residual   H·v   H·v GFLOP/s   Wall (s)
+  -------  ----------  -----------------  ----------  ----------  ----  ------------  ---------
+      6–7       3/128  -109.034380349784   0.000e+00   5.877e-07     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      5–6      10/128  -109.034380349784   1.421e-14   1.547e-06     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      4–5      33/128  -109.034380349784   0.000e+00   2.868e-06     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      3–4      42/128  -109.034380349784   0.000e+00   2.949e-06     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      2–3      24/128  -109.034380349784   2.842e-14   2.169e-06     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      1–2      10/128  -109.034380349784   0.000e+00   2.071e-06     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+      0–1       3/128  -109.034380349784   0.000e+00   5.026e-07     2  <rate>  <time>
+    Phase                Time (s)    Share
+    Merge                   <time>  <share>
+    Descriptors             <time>  <share>
+    Diagonal                <time>  <share>
+    Local Solve             <time>  <share>
+      H·v Apply             <time>  <share>
+    White                   <time>  <share>
+    Split                   <time>  <share>
+    Gauge                   <time>  <share>
+    Boundary                <time>  <share>
+    Other/Unattributed      <time>  <share>
+
+Result: converged (✓)
+  Energy:             -109.034380349784
+  Sweeps:                             4
+  Bond Dim:                      42/128
+  Residual:                   2.949e-06
+  Result YAML:        /path/to/vibemaquis/n2.result.yaml
+  Checkpoint:         /path/to/vibemaquis/n2.h5
+
+Run summary · CAS(10,8) · D 128 · 4 sweeps · CPU, 14 threads
+=====================================================================================
+  phase                                 time (s)   % wall            work        rate
+-------------------------------------------------------------------------------------
+  total                                 <time>  <share>
+  input                                 <time>  <share>
+  preparation                           <time>  <share>
+  restart_identity                      <time>  <share>
+  checkpoint_load_validate              <time>  <share>
+  checkpoint_copy                       <time>  <share>
+  warmup                                <time>  <share>
+  solve_setup                           <time>  <share>
+  solve_sweeps                          <time>  <share>
+  solve_finalize                        <time>  <share>
+  publication                           <time>  <share>
+  final_validation                      <time>  <share>
+  checkpoint_write                      <time>  <share>
+  compression                           <time>  <share>
+  measurements                          <time>  <share>
+  measurement_write                     <time>  <share>
+  result_output                         <time>  <share>
+  progress_output                       <time>  <share>
+  cleanup                               <time>  <share>
+  mpi_initialize                        <time>  <share>
+  synchronization                       <time>  <share>
+  mpi_finalize                          <time>  <share>
+  unaccounted                           <time>  <share>
+
+  Nested solver detail (overlapping parents and device clocks)
+        H·v                             <time>  <share>  257.03  MFLOP  <rate>
+
+  main thread in the sweep              <time>  <share>
+=====================================================================================
+  H·v: 155 applies, <time> s/apply
+  peak host <memory>

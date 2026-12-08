@@ -1,0 +1,10 @@
+{#- The page's own sections, under the page list: Furo shows them on the right only on wide
+    screens. -#}
+{%- if not furo_hide_toc %}
+<div class="sidebar-page-toc">
+  <p class="caption" role="heading"><span class="caption-text">On this page</span></p>
+  <div class="toc-tree">
+    {{ toc }}
+  </div>
+</div>
+{%- endif %}

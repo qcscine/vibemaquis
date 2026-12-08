@@ -1,0 +1,17 @@
+# Linear H14 (1.8 bohr, STO-3G): extrapolate the D = 512 energy
+# in the discarded weight using smaller bond dimensions.
+[input]
+fcidump = "../benchmarks/accuracy/data/h14_chain_r1.8.fcidump"
+
+[system]
+spin_twice = 0
+
+[dmrg.bond_dims]
+max = [32, 512]
+discarded_weight_cutoff = 0.0
+
+[dmrg.sweeps]
+energy_tol = 1.0e-6
+
+[dmrg.extrapolation]
+bond_dims = "auto"

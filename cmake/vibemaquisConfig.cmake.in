@@ -1,0 +1,148 @@
+@PACKAGE_INIT@
+
+# A repeated import finds the targets the first one made (and the BLAS it recreated).
+if(TARGET vibemaquis::vibemaquis)
+    return()
+endif()
+
+include(CMakeFindDependencyMacro)
+include(CheckCXXSourceRuns)
+include(CMakePushCheckState)
+find_dependency(Threads)
+
+set(_vm_package_shared "@BUILD_SHARED_LIBS@")
+set(_vm_package_provider "@_vm_blas_resolved@")
+set(_vm_package_separate_lapacke "@_vm_blas_separate_lapacke@")
+
+function(_vm_validate_lp64_blas target output)
+    if(CMAKE_CROSSCOMPILING AND NOT CMAKE_CROSSCOMPILING_EMULATOR)
+        set(${output}
+            "the required LP64 BLAS ABI cannot be validated while cross-compiling without CMAKE_CROSSCOMPILING_EMULATOR"
+            PARENT_SCOPE)
+        return()
+    endif()
+    cmake_push_check_state(RESET)
+    set(CMAKE_REQUIRED_LIBRARIES "${target}")
+    unset(VIBEMAQUIS_BLAS_LP64_RUNTIME CACHE)
+    check_cxx_source_runs([[extern "C" double ddot_(const int*, const double*, const int*, const double*, const int*);
+int main(void) {
+    const int count = 2, stride = 1;
+    const double values[2] = {3.0, 5.0};
+    return ddot_(&count, values, &stride, values, &stride) == 34.0 ? 0 : 1;
+}]] VIBEMAQUIS_BLAS_LP64_RUNTIME)
+    set(lp64 "${VIBEMAQUIS_BLAS_LP64_RUNTIME}")
+    unset(VIBEMAQUIS_BLAS_LP64_RUNTIME CACHE)
+    cmake_pop_check_state()
+    if(NOT lp64)
+        set(${output} "the resolved BLAS does not provide the required LP64 ABI" PARENT_SCOPE)
+    endif()
+endfunction()
+
+function(_vm_resolve_static_blas output)
+    if(DEFINED BLA_SIZEOF_INTEGER AND NOT BLA_SIZEOF_INTEGER STREQUAL "4")
+        set(${output} "BLA_SIZEOF_INTEGER must be 4 for the LP64 ABI" PARENT_SCOPE)
+        return()
+    endif()
+    list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}")
+    if(_vm_package_provider STREQUAL "accelerate")
+        if(NOT APPLE)
+            set(${output} "the recorded Accelerate provider requires macOS" PARENT_SCOPE)
+            return()
+        endif()
+        if(CMAKE_OSX_DEPLOYMENT_TARGET AND CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS 15.0)
+            set(${output} "the recorded Accelerate provider requires macOS 15.0 or newer"
+                PARENT_SCOPE)
+            return()
+        endif()
+        find_library(accelerate_library Accelerate)
+        _vm_validate_lp64_blas("${accelerate_library}" lp64_failure)
+        set(${output} "${lp64_failure}" PARENT_SCOPE)
+        return()
+    endif()
+
+    if(_vm_package_provider STREQUAL "mkl")
+        if(TARGET MKL::MKL)
+            set(${output}
+                "pre-existing MKL::MKL prevents validated recreation of the recorded mkl provider"
+                PARENT_SCOPE)
+            return()
+        endif()
+        find_package(MKL QUIET)
+        if(NOT TARGET MKL::MKL)
+            set(${output} "the recorded MKL mkl_rt provider could not be recreated" PARENT_SCOPE)
+        else()
+            _vm_validate_lp64_blas(MKL::MKL lp64_failure)
+            set(${output} "${lp64_failure}" PARENT_SCOPE)
+        endif()
+        return()
+    endif()
+
+    set(BLA_SIZEOF_INTEGER 4)
+    if(_vm_package_provider STREQUAL "openblas")
+        set(BLA_VENDOR OpenBLAS)
+        # Homebrew keeps OpenBLAS keg-only on macOS; mirror cmake/blas.cmake's hint
+        # so an installed package can rediscover the provider without extra options.
+        if(APPLE)
+            execute_process(
+                COMMAND brew --prefix openblas
+                RESULT_VARIABLE _vm_brew_openblas_status
+                OUTPUT_VARIABLE _vm_brew_openblas_prefix
+                OUTPUT_STRIP_TRAILING_WHITESPACE
+                ERROR_QUIET
+            )
+            if(_vm_brew_openblas_status STREQUAL "0" AND
+               IS_DIRECTORY "${_vm_brew_openblas_prefix}/include")
+                list(APPEND CMAKE_PREFIX_PATH "${_vm_brew_openblas_prefix}")
+            endif()
+        endif()
+    elseif(_vm_package_provider STREQUAL "generic")
+        set(BLA_VENDOR Generic)
+    else()
+        set(${output} "unknown recorded BLAS provider '${_vm_package_provider}'" PARENT_SCOPE)
+        return()
+    endif()
+    if(TARGET BLAS::BLAS)
+        set(${output}
+            "pre-existing BLAS::BLAS prevents validated recreation of the recorded ${_vm_package_provider} provider"
+            PARENT_SCOPE)
+        return()
+    endif()
+    find_package(BLAS QUIET)
+    if(NOT TARGET BLAS::BLAS)
+        set(${output}
+            "the recorded ${_vm_package_provider} LP64 BLAS provider could not be recreated"
+            PARENT_SCOPE)
+        return()
+    endif()
+    _vm_validate_lp64_blas(BLAS::BLAS lp64_failure)
+    if(lp64_failure)
+        set(${output} "${lp64_failure}" PARENT_SCOPE)
+        return()
+    endif()
+    if(_vm_package_separate_lapacke)
+        if(TARGET LAPACKE::LAPACKE)
+            set(${output}
+                "pre-existing LAPACKE::LAPACKE prevents validated recreation of the recorded standalone LAPACKE closure"
+                PARENT_SCOPE)
+            return()
+        endif()
+        find_package(LAPACKE QUIET)
+        if(NOT TARGET LAPACKE::LAPACKE)
+            set(${output} "the recorded standalone LAPACKE closure could not be recreated"
+                PARENT_SCOPE)
+        endif()
+    endif()
+endfunction()
+
+if(NOT _vm_package_shared)
+    find_dependency(HDF5 REQUIRED COMPONENTS C)
+    _vm_resolve_static_blas(_vm_blas_failure)
+    if(_vm_blas_failure)
+        set(vibemaquis_FOUND FALSE)
+        set(vibemaquis_NOT_FOUND_MESSAGE "vibemaquis: ${_vm_blas_failure}")
+        return()
+    endif()
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/vibemaquisTargets.cmake")
+check_required_components(vibemaquis)

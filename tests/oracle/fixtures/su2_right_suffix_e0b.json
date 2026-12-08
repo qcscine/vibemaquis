@@ -1,0 +1,2641 @@
+{
+  "active_family_spans": [
+    {
+      "components": {
+        "three_destroy0:q=-1": {
+          "columns": 1,
+          "left_nullity": 1,
+          "rank": 1,
+          "right_nullity": 0,
+          "rows": 2
+        },
+        "three_destroy0:q=1": {
+          "columns": 1,
+          "left_nullity": 1,
+          "rank": 1,
+          "right_nullity": 0,
+          "rows": 2
+        },
+        "three_destroy2:q=-1": {
+          "columns": 1,
+          "left_nullity": 2,
+          "rank": 0,
+          "right_nullity": 1,
+          "rows": 2
+        },
+        "three_destroy2:q=1": {
+          "columns": 1,
+          "left_nullity": 2,
+          "rank": 0,
+          "right_nullity": 1,
+          "rows": 2
+        }
+      },
+      "family_span": {
+        "drop_three_destroy2_natural_rank": 2,
+        "natural_rank": 2,
+        "persistent_rank": 2,
+        "union_rank": 2,
+        "zero_three_destroy0_q_minus_one_natural_rank": 1
+      },
+      "source": [
+        2,
+        1,
+        0
+      ],
+      "target": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "components": {
+        "three_destroy0:q=-1": {
+          "columns": 3,
+          "left_nullity": 2,
+          "rank": 0,
+          "right_nullity": 3,
+          "rows": 2
+        },
+        "three_destroy0:q=1": {
+          "columns": 3,
+          "left_nullity": 2,
+          "rank": 0,
+          "right_nullity": 3,
+          "rows": 2
+        },
+        "three_destroy2:q=-1": {
+          "columns": 3,
+          "left_nullity": 0,
+          "rank": 2,
+          "right_nullity": 1,
+          "rows": 2
+        },
+        "three_destroy2:q=1": {
+          "columns": 3,
+          "left_nullity": 0,
+          "rank": 2,
+          "right_nullity": 1,
+          "rows": 2
+        }
+      },
+      "family_span": {
+        "drop_three_destroy2_natural_rank": 0,
+        "natural_rank": 2,
+        "persistent_rank": 2,
+        "union_rank": 2,
+        "zero_three_destroy0_q_minus_one_natural_rank": 2
+      },
+      "source": [
+        2,
+        1,
+        2
+      ],
+      "target": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "components": {
+        "three_destroy0:q=-1": {
+          "columns": 4,
+          "left_nullity": 0,
+          "rank": 1,
+          "right_nullity": 3,
+          "rows": 1
+        },
+        "three_destroy0:q=1": {
+          "columns": 4,
+          "left_nullity": 0,
+          "rank": 1,
+          "right_nullity": 3,
+          "rows": 1
+        },
+        "three_destroy2:q=-1": {
+          "columns": 4,
+          "left_nullity": 0,
+          "rank": 1,
+          "right_nullity": 3,
+          "rows": 1
+        },
+        "three_destroy2:q=1": {
+          "columns": 4,
+          "left_nullity": 0,
+          "rank": 1,
+          "right_nullity": 3,
+          "rows": 1
+        }
+      },
+      "family_span": {
+        "drop_three_destroy2_natural_rank": 2,
+        "natural_rank": 2,
+        "persistent_rank": 2,
+        "union_rank": 2,
+        "zero_three_destroy0_q_minus_one_natural_rank": 2
+      },
+      "source": [
+        3,
+        0,
+        1
+      ],
+      "target": [
+        2,
+        3,
+        0
+      ]
+    },
+    {
+      "components": {
+        "three_destroy0:q=-1": {
+          "columns": 4,
+          "left_nullity": 1,
+          "rank": 2,
+          "right_nullity": 2,
+          "rows": 3
+        },
+        "three_destroy0:q=1": {
+          "columns": 4,
+          "left_nullity": 1,
+          "rank": 2,
+          "right_nullity": 2,
+          "rows": 3
+        },
+        "three_destroy2:q=-1": {
+          "columns": 4,
+          "left_nullity": 1,
+          "rank": 2,
+          "right_nullity": 2,
+          "rows": 3
+        },
+        "three_destroy2:q=1": {
+          "columns": 4,
+          "left_nullity": 1,
+          "rank": 2,
+          "right_nullity": 2,
+          "rows": 3
+        }
+      },
+      "family_span": {
+        "drop_three_destroy2_natural_rank": 2,
+        "natural_rank": 2,
+        "persistent_rank": 2,
+        "union_rank": 2,
+        "zero_three_destroy0_q_minus_one_natural_rank": 2
+      },
+      "source": [
+        3,
+        0,
+        1
+      ],
+      "target": [
+        2,
+        3,
+        2
+      ]
+    },
+    {
+      "components": {
+        "three_destroy0:q=-1": {
+          "columns": 4,
+          "left_nullity": 0,
+          "rank": 1,
+          "right_nullity": 3,
+          "rows": 1
+        },
+        "three_destroy0:q=1": {
+          "columns": 4,
+          "left_nullity": 0,
+          "rank": 1,
+          "right_nullity": 3,
+          "rows": 1
+        },
+        "three_destroy2:q=-1": {
+          "columns": 4,
+          "left_nullity": 0,
+          "rank": 1,
+          "right_nullity": 3,
+          "rows": 1
+        },
+        "three_destroy2:q=1": {
+          "columns": 4,
+          "left_nullity": 0,
+          "rank": 1,
+          "right_nullity": 3,
+          "rows": 1
+        }
+      },
+      "family_span": {
+        "drop_three_destroy2_natural_rank": 2,
+        "natural_rank": 2,
+        "persistent_rank": 2,
+        "union_rank": 2,
+        "zero_three_destroy0_q_minus_one_natural_rank": 2
+      },
+      "source": [
+        3,
+        1,
+        1
+      ],
+      "target": [
+        2,
+        2,
+        0
+      ]
+    },
+    {
+      "components": {
+        "three_destroy0:q=-1": {
+          "columns": 4,
+          "left_nullity": 1,
+          "rank": 2,
+          "right_nullity": 2,
+          "rows": 3
+        },
+        "three_destroy0:q=1": {
+          "columns": 4,
+          "left_nullity": 1,
+          "rank": 2,
+          "right_nullity": 2,
+          "rows": 3
+        },
+        "three_destroy2:q=-1": {
+          "columns": 4,
+          "left_nullity": 1,
+          "rank": 2,
+          "right_nullity": 2,
+          "rows": 3
+        },
+        "three_destroy2:q=1": {
+          "columns": 4,
+          "left_nullity": 1,
+          "rank": 2,
+          "right_nullity": 2,
+          "rows": 3
+        }
+      },
+      "family_span": {
+        "drop_three_destroy2_natural_rank": 2,
+        "natural_rank": 2,
+        "persistent_rank": 2,
+        "union_rank": 2,
+        "zero_three_destroy0_q_minus_one_natural_rank": 2
+      },
+      "source": [
+        3,
+        1,
+        1
+      ],
+      "target": [
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "components": {
+        "three_destroy0:q=-1": {
+          "columns": 4,
+          "left_nullity": 2,
+          "rank": 1,
+          "right_nullity": 3,
+          "rows": 3
+        },
+        "three_destroy0:q=1": {
+          "columns": 4,
+          "left_nullity": 2,
+          "rank": 1,
+          "right_nullity": 3,
+          "rows": 3
+        },
+        "three_destroy2:q=-1": {
+          "columns": 4,
+          "left_nullity": 2,
+          "rank": 1,
+          "right_nullity": 3,
+          "rows": 3
+        },
+        "three_destroy2:q=1": {
+          "columns": 4,
+          "left_nullity": 2,
+          "rank": 1,
+          "right_nullity": 3,
+          "rows": 3
+        }
+      },
+      "family_span": {
+        "drop_three_destroy2_natural_rank": 2,
+        "natural_rank": 4,
+        "persistent_rank": 4,
+        "union_rank": 4,
+        "zero_three_destroy0_q_minus_one_natural_rank": 3
+      },
+      "source": [
+        3,
+        3,
+        1
+      ],
+      "target": [
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "components": {
+        "three_destroy0:q=-1": {
+          "columns": 3,
+          "left_nullity": 3,
+          "rank": 1,
+          "right_nullity": 2,
+          "rows": 4
+        },
+        "three_destroy0:q=1": {
+          "columns": 3,
+          "left_nullity": 3,
+          "rank": 1,
+          "right_nullity": 2,
+          "rows": 4
+        },
+        "three_destroy2:q=-1": {
+          "columns": 3,
+          "left_nullity": 3,
+          "rank": 1,
+          "right_nullity": 2,
+          "rows": 4
+        },
+        "three_destroy2:q=1": {
+          "columns": 3,
+          "left_nullity": 3,
+          "rank": 1,
+          "right_nullity": 2,
+          "rows": 4
+        }
+      },
+      "family_span": {
+        "drop_three_destroy2_natural_rank": 2,
+        "natural_rank": 4,
+        "persistent_rank": 4,
+        "union_rank": 4,
+        "zero_three_destroy0_q_minus_one_natural_rank": 3
+      },
+      "source": [
+        4,
+        0,
+        0
+      ],
+      "target": [
+        3,
+        3,
+        1
+      ]
+    },
+    {
+      "components": {
+        "three_destroy0:q=-1": {
+          "columns": 1,
+          "left_nullity": 3,
+          "rank": 1,
+          "right_nullity": 0,
+          "rows": 4
+        },
+        "three_destroy0:q=1": {
+          "columns": 1,
+          "left_nullity": 3,
+          "rank": 1,
+          "right_nullity": 0,
+          "rows": 4
+        },
+        "three_destroy2:q=-1": {
+          "columns": 1,
+          "left_nullity": 3,
+          "rank": 1,
+          "right_nullity": 0,
+          "rows": 4
+        },
+        "three_destroy2:q=1": {
+          "columns": 1,
+          "left_nullity": 3,
+          "rank": 1,
+          "right_nullity": 0,
+          "rows": 4
+        }
+      },
+      "family_span": {
+        "drop_three_destroy2_natural_rank": 2,
+        "natural_rank": 2,
+        "persistent_rank": 2,
+        "union_rank": 2,
+        "zero_three_destroy0_q_minus_one_natural_rank": 2
+      },
+      "source": [
+        4,
+        2,
+        0
+      ],
+      "target": [
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "components": {
+        "three_destroy0:q=-1": {
+          "columns": 3,
+          "left_nullity": 2,
+          "rank": 2,
+          "right_nullity": 1,
+          "rows": 4
+        },
+        "three_destroy0:q=1": {
+          "columns": 3,
+          "left_nullity": 2,
+          "rank": 2,
+          "right_nullity": 1,
+          "rows": 4
+        },
+        "three_destroy2:q=-1": {
+          "columns": 3,
+          "left_nullity": 2,
+          "rank": 2,
+          "right_nullity": 1,
+          "rows": 4
+        },
+        "three_destroy2:q=1": {
+          "columns": 3,
+          "left_nullity": 2,
+          "rank": 2,
+          "right_nullity": 1,
+          "rows": 4
+        }
+      },
+      "family_span": {
+        "drop_three_destroy2_natural_rank": 2,
+        "natural_rank": 2,
+        "persistent_rank": 2,
+        "union_rank": 2,
+        "zero_three_destroy0_q_minus_one_natural_rank": 2
+      },
+      "source": [
+        4,
+        2,
+        2
+      ],
+      "target": [
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "components": {
+        "three_destroy0:q=-1": {
+          "columns": 1,
+          "left_nullity": 3,
+          "rank": 1,
+          "right_nullity": 0,
+          "rows": 4
+        },
+        "three_destroy0:q=1": {
+          "columns": 1,
+          "left_nullity": 3,
+          "rank": 1,
+          "right_nullity": 0,
+          "rows": 4
+        },
+        "three_destroy2:q=-1": {
+          "columns": 1,
+          "left_nullity": 3,
+          "rank": 1,
+          "right_nullity": 0,
+          "rows": 4
+        },
+        "three_destroy2:q=1": {
+          "columns": 1,
+          "left_nullity": 3,
+          "rank": 1,
+          "right_nullity": 0,
+          "rows": 4
+        }
+      },
+      "family_span": {
+        "drop_three_destroy2_natural_rank": 2,
+        "natural_rank": 2,
+        "persistent_rank": 2,
+        "union_rank": 2,
+        "zero_three_destroy0_q_minus_one_natural_rank": 2
+      },
+      "source": [
+        4,
+        3,
+        0
+      ],
+      "target": [
+        3,
+        0,
+        1
+      ]
+    },
+    {
+      "components": {
+        "three_destroy0:q=-1": {
+          "columns": 3,
+          "left_nullity": 2,
+          "rank": 2,
+          "right_nullity": 1,
+          "rows": 4
+        },
+        "three_destroy0:q=1": {
+          "columns": 3,
+          "left_nullity": 2,
+          "rank": 2,
+          "right_nullity": 1,
+          "rows": 4
+        },
+        "three_destroy2:q=-1": {
+          "columns": 3,
+          "left_nullity": 2,
+          "rank": 2,
+          "right_nullity": 1,
+          "rows": 4
+        },
+        "three_destroy2:q=1": {
+          "columns": 3,
+          "left_nullity": 2,
+          "rank": 2,
+          "right_nullity": 1,
+          "rows": 4
+        }
+      },
+      "family_span": {
+        "drop_three_destroy2_natural_rank": 2,
+        "natural_rank": 2,
+        "persistent_rank": 2,
+        "union_rank": 2,
+        "zero_three_destroy0_q_minus_one_natural_rank": 2
+      },
+      "source": [
+        4,
+        3,
+        2
+      ],
+      "target": [
+        3,
+        0,
+        1
+      ]
+    },
+    {
+      "components": {
+        "three_destroy0:q=-1": {
+          "columns": 2,
+          "left_nullity": 0,
+          "rank": 1,
+          "right_nullity": 1,
+          "rows": 1
+        },
+        "three_destroy0:q=1": {
+          "columns": 2,
+          "left_nullity": 0,
+          "rank": 1,
+          "right_nullity": 1,
+          "rows": 1
+        },
+        "three_destroy2:q=-1": {
+          "columns": 2,
+          "left_nullity": 1,
+          "rank": 0,
+          "right_nullity": 2,
+          "rows": 1
+        },
+        "three_destroy2:q=1": {
+          "columns": 2,
+          "left_nullity": 1,
+          "rank": 0,
+          "right_nullity": 2,
+          "rows": 1
+        }
+      },
+      "family_span": {
+        "drop_three_destroy2_natural_rank": 2,
+        "natural_rank": 2,
+        "persistent_rank": 2,
+        "union_rank": 2,
+        "zero_three_destroy0_q_minus_one_natural_rank": 1
+      },
+      "source": [
+        5,
+        2,
+        1
+      ],
+      "target": [
+        4,
+        1,
+        0
+      ]
+    },
+    {
+      "components": {
+        "three_destroy0:q=-1": {
+          "columns": 2,
+          "left_nullity": 3,
+          "rank": 0,
+          "right_nullity": 2,
+          "rows": 3
+        },
+        "three_destroy0:q=1": {
+          "columns": 2,
+          "left_nullity": 3,
+          "rank": 0,
+          "right_nullity": 2,
+          "rows": 3
+        },
+        "three_destroy2:q=-1": {
+          "columns": 2,
+          "left_nullity": 1,
+          "rank": 2,
+          "right_nullity": 0,
+          "rows": 3
+        },
+        "three_destroy2:q=1": {
+          "columns": 2,
+          "left_nullity": 1,
+          "rank": 2,
+          "right_nullity": 0,
+          "rows": 3
+        }
+      },
+      "family_span": {
+        "drop_three_destroy2_natural_rank": 0,
+        "natural_rank": 2,
+        "persistent_rank": 2,
+        "union_rank": 2,
+        "zero_three_destroy0_q_minus_one_natural_rank": 2
+      },
+      "source": [
+        5,
+        2,
+        1
+      ],
+      "target": [
+        4,
+        1,
+        2
+      ]
+    }
+  ],
+  "global_labels_by_active_slot": [
+    0,
+    1,
+    2
+  ],
+  "schema": "vibemaquis-su2-right-suffix-e0b-v1",
+  "sectors": [
+    {
+      "expected_overlap": [
+        [
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            0,
+            0,
+            0
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            0,
+            0,
+            0
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "sector": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            1,
+            0,
+            0
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            1,
+            0,
+            0
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            0,
+            0
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            0,
+            0
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "sector": [
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            0,
+            1,
+            0
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            0,
+            1,
+            0
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            0,
+            1,
+            0
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            0,
+            1,
+            0
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "sector": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            0,
+            0,
+            1
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            0,
+            0,
+            1
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            0,
+            0,
+            1
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            0,
+            0,
+            1
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "sector": [
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            0,
+            0,
+            2
+          ],
+          "two_j": 0,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            0,
+            2,
+            0
+          ],
+          "two_j": 0,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            2,
+            0,
+            0
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            0,
+            0,
+            2
+          ],
+          "two_j": 0,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            0,
+            2,
+            0
+          ],
+          "two_j": 0,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            2,
+            0,
+            0
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "sector": [
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            1,
+            0
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            1,
+            1,
+            0
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "sector": [
+        2,
+        1,
+        0
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            1,
+            0
+          ],
+          "two_j": 2,
+          "two_m": -2
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            1,
+            0
+          ],
+          "two_j": 2,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            1,
+            0
+          ],
+          "two_j": 2,
+          "two_m": 2
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            0
+          ],
+          "two_j": 2,
+          "two_m": -2
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            0
+          ],
+          "two_j": 2,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            0
+          ],
+          "two_j": 2,
+          "two_m": 2
+        }
+      ],
+      "sector": [
+        2,
+        1,
+        2
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            0,
+            1
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            0,
+            1
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "sector": [
+        2,
+        2,
+        0
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            0,
+            1
+          ],
+          "two_j": 2,
+          "two_m": -2
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            0,
+            1
+          ],
+          "two_j": 2,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            0,
+            1
+          ],
+          "two_j": 2,
+          "two_m": 2
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            0,
+            1
+          ],
+          "two_j": 2,
+          "two_m": -2
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            0,
+            1
+          ],
+          "two_j": 2,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            0,
+            1
+          ],
+          "two_j": 2,
+          "two_m": 2
+        }
+      ],
+      "sector": [
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            0,
+            1,
+            1
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            0,
+            1,
+            1
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "sector": [
+        2,
+        3,
+        0
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            0,
+            1,
+            1
+          ],
+          "two_j": 2,
+          "two_m": -2
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            0,
+            1,
+            1
+          ],
+          "two_j": 2,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            0,
+            1,
+            1
+          ],
+          "two_j": 2,
+          "two_m": 2
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            0,
+            1,
+            1
+          ],
+          "two_j": 2,
+          "two_m": -2
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            0,
+            1,
+            1
+          ],
+          "two_j": 2,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            0,
+            1,
+            1
+          ],
+          "two_j": 2,
+          "two_m": 2
+        }
+      ],
+      "sector": [
+        2,
+        3,
+        2
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "1",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "0",
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "0",
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            1,
+            0,
+            2
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            1,
+            0,
+            2
+          ],
+          "two_j": 1,
+          "two_m": 1
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            1,
+            2,
+            0
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            1,
+            2,
+            0
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            0,
+            2
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            0,
+            2
+          ],
+          "two_j": 1,
+          "two_m": 1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            2,
+            0
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            2,
+            0
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "sector": [
+        3,
+        0,
+        1
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "1",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "0",
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "0",
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            0,
+            1,
+            2
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            0,
+            1,
+            2
+          ],
+          "two_j": 1,
+          "two_m": 1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            2,
+            1,
+            0
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            2,
+            1,
+            0
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            0,
+            1,
+            2
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            0,
+            1,
+            2
+          ],
+          "two_j": 1,
+          "two_m": 1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            2,
+            1,
+            0
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            2,
+            1,
+            0
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "sector": [
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "1",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "0",
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "0",
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            0,
+            2,
+            1
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            0,
+            2,
+            1
+          ],
+          "two_j": 1,
+          "two_m": 1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            2,
+            0,
+            1
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            2,
+            0,
+            1
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            0,
+            2,
+            1
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            0,
+            2,
+            1
+          ],
+          "two_j": 1,
+          "two_m": 1
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            2,
+            0,
+            1
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            2,
+            0,
+            1
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "sector": [
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "-1/2",
+          "0",
+          "sqrt(3)/2",
+          "0"
+        ],
+        [
+          "0",
+          "-1/2",
+          "0",
+          "sqrt(3)/2"
+        ],
+        [
+          "sqrt(3)/2",
+          "0",
+          "1/2",
+          "0"
+        ],
+        [
+          "0",
+          "sqrt(3)/2",
+          "0",
+          "1/2"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            1,
+            1,
+            1
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            1,
+            1,
+            1
+          ],
+          "two_j": 1,
+          "two_m": 1
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            1
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            1
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            1,
+            1,
+            1
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            1,
+            1,
+            1
+          ],
+          "two_j": 1,
+          "two_m": 1
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            1
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            1
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "sector": [
+        3,
+        3,
+        1
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "1",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "0",
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "0",
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            1
+          ],
+          "two_j": 3,
+          "two_m": -3
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            1
+          ],
+          "two_j": 3,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            1
+          ],
+          "two_j": 3,
+          "two_m": 1
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            1
+          ],
+          "two_j": 3,
+          "two_m": 3
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            1
+          ],
+          "two_j": 3,
+          "two_m": -3
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            1
+          ],
+          "two_j": 3,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            1
+          ],
+          "two_j": 3,
+          "two_m": 1
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            1
+          ],
+          "two_j": 3,
+          "two_m": 3
+        }
+      ],
+      "sector": [
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            0,
+            2,
+            2
+          ],
+          "two_j": 0,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            2,
+            0,
+            2
+          ],
+          "two_j": 0,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            2,
+            2,
+            0
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            0,
+            2,
+            2
+          ],
+          "two_j": 0,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            2,
+            0,
+            2
+          ],
+          "two_j": 0,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            2,
+            2,
+            0
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "sector": [
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            1,
+            2
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            1,
+            1,
+            2
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "sector": [
+        4,
+        1,
+        0
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            1,
+            2
+          ],
+          "two_j": 2,
+          "two_m": -2
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            1,
+            2
+          ],
+          "two_j": 2,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            1,
+            2
+          ],
+          "two_j": 2,
+          "two_m": 2
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            2
+          ],
+          "two_j": 2,
+          "two_m": -2
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            2
+          ],
+          "two_j": 2,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            1,
+            1,
+            2
+          ],
+          "two_j": 2,
+          "two_m": 2
+        }
+      ],
+      "sector": [
+        4,
+        1,
+        2
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            2,
+            1
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            2,
+            1
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "sector": [
+        4,
+        2,
+        0
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            2,
+            1
+          ],
+          "two_j": 2,
+          "two_m": -2
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            2,
+            1
+          ],
+          "two_j": 2,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            2,
+            1
+          ],
+          "two_j": 2,
+          "two_m": 2
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            2,
+            1
+          ],
+          "two_j": 2,
+          "two_m": -2
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            2,
+            1
+          ],
+          "two_j": 2,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            2,
+            1
+          ],
+          "two_j": 2,
+          "two_m": 2
+        }
+      ],
+      "sector": [
+        4,
+        2,
+        2
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            2,
+            1,
+            1
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            2,
+            1,
+            1
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "sector": [
+        4,
+        3,
+        0
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0",
+          "0"
+        ],
+        [
+          "0",
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            2,
+            1,
+            1
+          ],
+          "two_j": 2,
+          "two_m": -2
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            2,
+            1,
+            1
+          ],
+          "two_j": 2,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 2,
+          "skeleton": [
+            2,
+            1,
+            1
+          ],
+          "two_j": 2,
+          "two_m": 2
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            2,
+            1,
+            1
+          ],
+          "two_j": 2,
+          "two_m": -2
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            2,
+            1,
+            1
+          ],
+          "two_j": 2,
+          "two_m": 0
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            2,
+            1,
+            1
+          ],
+          "two_j": 2,
+          "two_m": 2
+        }
+      ],
+      "sector": [
+        4,
+        3,
+        2
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            1,
+            2,
+            2
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            1,
+            2,
+            2
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            2,
+            2
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            1,
+            2,
+            2
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "sector": [
+        5,
+        0,
+        1
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            2,
+            1,
+            2
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            2,
+            1,
+            2
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            2,
+            1,
+            2
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            2,
+            1,
+            2
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "sector": [
+        5,
+        1,
+        1
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1",
+          "0"
+        ],
+        [
+          "0",
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            2,
+            2,
+            1
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 1,
+          "skeleton": [
+            2,
+            2,
+            1
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            2,
+            2,
+            1
+          ],
+          "two_j": 1,
+          "two_m": -1
+        },
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            2,
+            2,
+            1
+          ],
+          "two_j": 1,
+          "two_m": 1
+        }
+      ],
+      "sector": [
+        5,
+        2,
+        1
+      ]
+    },
+    {
+      "expected_overlap": [
+        [
+          "1"
+        ]
+      ],
+      "natural": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            2,
+            2,
+            2
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "persistent": [
+        {
+          "inner_two_j": 0,
+          "skeleton": [
+            2,
+            2,
+            2
+          ],
+          "two_j": 0,
+          "two_m": 0
+        }
+      ],
+      "sector": [
+        6,
+        0,
+        0
+      ]
+    }
+  ]
+}

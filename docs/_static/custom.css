@@ -1,0 +1,136 @@
+div.math { overflow-x: auto; overflow-y: hidden; }
+.sd-tab-content pre { max-height: 40em; overflow-y: auto; }
+
+body {
+    --font-stack: "Iosevka", "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    --font-stack--monospace: var(--font-stack);
+    --font-stack--headings: var(--font-stack);
+    --color-api-name: var(--color-brand-content);
+    --color-api-pre-name: var(--color-foreground-secondary);
+}
+.content .sd-card {
+    --sd-color-card-background: var(--color-background-primary);
+    --sd-color-card-header: var(--color-background-secondary);
+    --sd-color-card-border: var(--color-background-border);
+}
+.content h2 { color: var(--heading-section); }
+.content h3 { color: var(--heading-subsection); }
+.content h4, .content h5, .content h6 { color: var(--heading-detail); }
+
+/* Accent-tinted notes distinguish admonitions from neutral code panels. */
+.content .admonition {
+    --admonition-accent: var(--color-brand-content);
+    background: color-mix(in srgb, var(--admonition-accent) 10%, var(--color-background-primary));
+    border-left-color: var(--admonition-accent);
+    border-radius: 0;
+    box-shadow: none;
+}
+.content .admonition:is(.warning, .caution, .important) {
+    --admonition-accent: var(--heading-section);
+}
+.content .admonition:is(.danger, .error, .attention) {
+    --admonition-accent: var(--color-problematic);
+}
+.content .admonition:is(.tip, .hint) {
+    --admonition-accent: var(--heading-detail);
+}
+.content .admonition > .admonition-title {
+    background: transparent;
+    color: var(--admonition-accent);
+    font-weight: 600;
+}
+.content .admonition > .admonition-title::before {
+    background-color: var(--admonition-accent);
+}
+
+/* The cropped logo includes the wordmark; keep its sidebar layout compact. */
+.sidebar-brand { padding: 0.75rem 0.5rem; }
+.sidebar-logo-container { margin: 0; }
+.sidebar-logo { display: block; width: 100%; max-width: 100%; height: auto; }
+
+/* Keep the block and its language label distinct from the page background. */
+.content div[class*="highlight-"] {
+    background: var(--color-background-secondary);
+    border: 1px solid var(--color-background-border);
+    border-radius: 0.35rem;
+    overflow: hidden;
+}
+.content div[class*="highlight-"] > .highlight {
+    background: transparent;
+    border: 0;
+}
+
+/* Attach the extrapolation output caption to its code box. */
+.content .vm-output .code-block-caption {
+    display: block;
+    text-align: center;
+    background: var(--color-background-secondary);
+    border: 1px solid var(--color-background-border);
+    border-radius: 0.35rem 0.35rem 0 0;
+}
+.content .vm-output .highlight-text {
+    margin: 0;
+    border-top: 0;
+    border-radius: 0 0 0.35rem 0.35rem;
+}
+/* Long listings (such as `vibemaquis --params`) scroll inside their box. */
+.content .vm-scroll .highlight pre { max-height: 28rem; overflow: auto; }
+
+/* Label the language without repeating it in every code example. */
+.highlight-toml, .highlight-python { position: relative; }
+.highlight-toml::before, .highlight-python::before {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.75rem;
+    color: var(--color-foreground-secondary);
+    font-family: var(--font-stack);
+    font-size: 0.65rem;
+    font-weight: 600;
+    line-height: 1.2;
+    pointer-events: none;
+}
+.highlight-toml::before { content: "TOML"; }
+.highlight-python::before { content: "Python"; }
+
+/* Separate reference entries from their descriptions and nested class members. */
+.content dl.py + dl.py { margin-top: 1.5rem; }
+.content dl.py > dt.sig {
+    margin: 0;
+    padding: 0.65rem 0.8rem;
+    background: var(--color-background-secondary);
+    border: 1px solid var(--color-background-border);
+    text-indent: 0;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+}
+.content dl.py > dt.sig .sig-name { font-weight: 600; }
+.content dl.py dl.py + dl.py { margin-top: 0.75rem; }
+.content dl.py dl.py > dt.sig {
+    padding: 0.25rem 0;
+    background: transparent;
+    border: 0;
+}
+.sig .sig-parameter { color: var(--heading-section); }
+.sig .sig-type, .sig .sig-type a,
+.sig .sig-return-typehint, .sig .sig-return-typehint a { color: var(--heading-subsection); }
+.sig .sig-string, .sig .s { color: var(--heading-detail); }
+.sig .sig-number, .sig .m, .sig .sig-constant { color: var(--color-brand-visited); }
+.sig .sig-keyword, .sig .k { color: var(--color-problematic); }
+
+.sidebar-page-toc { padding: 0 var(--sidebar-item-spacing-horizontal); margin-top: 1rem; }
+.sidebar-page-toc .toc-tree { font-size: var(--sidebar-item-font-size); }
+.sidebar-page-toc .toc-tree > ul > li > a { display: none; }
+/* The page's sections are in the left sidebar; Furo's right-hand copy would duplicate them. */
+.toc-drawer, .toc-overlay-icon { display: none !important; }
+
+/* Figure captions: smaller and tighter than body text, muted, set off from the figure by a thin rule. */
+.content figure figcaption {
+    font-size: var(--font-size--small--2);
+    line-height: 1.35;
+    color: var(--color-foreground-secondary);
+    max-width: 42rem;
+    margin: 0.4rem auto 0;
+    padding-top: 0.35rem;
+    border-top: 1px solid var(--color-background-border);
+}
+.content figure figcaption p { margin: 0.2rem 0; }

@@ -1,0 +1,9 @@
+# CH2 CAS(6,6), the lowest triplet: the total spin is chosen directly (2S = 2).
+[input]
+fcidump = "../benchmarks/accuracy/data/ch2_cas66.fcidump"
+
+[system]
+spin_twice = 2
+
+[dmrg.bond_dims]
+max = [64]

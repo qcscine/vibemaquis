@@ -1,0 +1,4 @@
+# CCCL's thrust::reference dispatches through a null system pointer by design (reference.h:
+# "just use a null pointer for dispatch"); UBSan reports it as a null reference binding.
+[undefined]
+src:*/cccl-src/*

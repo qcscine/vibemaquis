@@ -1,0 +1,2007 @@
+{
+  "provenance": {
+    "captured_utc": "2026-10-27T11:03:53+00:00",
+    "python_version": "3.13.5 (main, Jun 12 2025, 12:22:43) [Clang 20.1.4 ]",
+    "compiled_module": "_core.cpython-313-darwin.so",
+    "compiled_module_sha256": "795d1120cdfc257501a359f2cb9d8dcefe17354d8c7d7dcd9cf71f73beec181c",
+    "generator": "docs/_static/figures/polyene-active-space.py",
+    "generator_sha256_at_capture": "b0850022d4d8cd6c2dfede0d213d80618bf1c6a199ea7493cce1347bf06f8296",
+    "geometry_source_sha256": "02a21242148598ef8321542ccd2ed8d9de1502856b256844a89de819f67df8c0",
+    "fcidump": "docs/_static/figures/polyene-active-space.fcidump",
+    "fcidump_sha256": "92e9e95465526a30d01c053c2cef9238a0cdd00f2ee514bd64dd211a6780de40",
+    "integral_generation": {
+      "molecule": "idealized planar all-trans decapentaene C10H12",
+      "geometry_angstrom": [
+        [
+          "C",
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        [
+          "C",
+          [
+            1.160474041071148,
+            0.6699999999999999,
+            0.0
+          ]
+        ],
+        [
+          "C",
+          [
+            2.4248711305964283,
+            -0.05999999999999994,
+            0.0
+          ]
+        ],
+        [
+          "C",
+          [
+            3.5853451716675764,
+            0.61,
+            0.0
+          ]
+        ],
+        [
+          "C",
+          [
+            4.849742261192857,
+            -0.11999999999999988,
+            0.0
+          ]
+        ],
+        [
+          "C",
+          [
+            6.010216302264005,
+            0.55,
+            0.0
+          ]
+        ],
+        [
+          "C",
+          [
+            7.274613391789285,
+            -0.17999999999999983,
+            0.0
+          ]
+        ],
+        [
+          "C",
+          [
+            8.435087432860433,
+            0.4900000000000001,
+            0.0
+          ]
+        ],
+        [
+          "C",
+          [
+            9.699484522385713,
+            -0.23999999999999977,
+            0.0
+          ]
+        ],
+        [
+          "C",
+          [
+            10.85995856345686,
+            0.43000000000000016,
+            0.0
+          ]
+        ],
+        [
+          "H",
+          [
+            -0.943967690125038,
+            0.5450000000000004,
+            0.0
+          ]
+        ],
+        [
+          "H",
+          [
+            6.674325055353075e-17,
+            -1.09,
+            0.0
+          ]
+        ],
+        [
+          "H",
+          [
+            1.1604740410711478,
+            1.76,
+            0.0
+          ]
+        ],
+        [
+          "H",
+          [
+            2.4248711305964283,
+            -1.15,
+            0.0
+          ]
+        ],
+        [
+          "H",
+          [
+            3.5853451716675764,
+            1.7000000000000002,
+            0.0
+          ]
+        ],
+        [
+          "H",
+          [
+            4.849742261192857,
+            -1.21,
+            0.0
+          ]
+        ],
+        [
+          "H",
+          [
+            6.010216302264005,
+            1.6400000000000001,
+            0.0
+          ]
+        ],
+        [
+          "H",
+          [
+            7.274613391789285,
+            -1.27,
+            0.0
+          ]
+        ],
+        [
+          "H",
+          [
+            8.435087432860433,
+            1.58,
+            0.0
+          ]
+        ],
+        [
+          "H",
+          [
+            9.699484522385713,
+            -1.3299999999999998,
+            0.0
+          ]
+        ],
+        [
+          "H",
+          [
+            11.8039262535819,
+            -0.11499999999999966,
+            0.0
+          ]
+        ],
+        [
+          "H",
+          [
+            10.85995856345686,
+            1.5200000000000002,
+            0.0
+          ]
+        ]
+      ],
+      "geometry_recipe": "C-C alternating 1.34/1.46 A; bond headings +30/-30 degrees; C-C-C 120 degrees; planar trigonal C-H 1.09 A",
+      "basis": "cc-pvdz",
+      "charge": 0,
+      "spin_twice": 0,
+      "pyscf_version": "2.14.0",
+      "symmetry": "Cs",
+      "scf": {
+        "method": "RHF",
+        "energy_hartree": -385.6123348054295,
+        "converged": true,
+        "conv_tol": 1e-11,
+        "conv_tol_grad": 1e-07,
+        "max_cycle": 200
+      },
+      "selection": "five occupied molecular-plane-odd RHF orbitals and five lowest-energy odd virtuals; additionally highest-energy occupied plane-even RHF MO and lowest-energy plane-even virtual; pi blocks split-PM localized, sigma singletons unchanged",
+      "active_rhf_mo_ids_zero_based": [
+        31,
+        32,
+        33,
+        34,
+        35,
+        30,
+        36,
+        37,
+        42,
+        46,
+        47,
+        38
+      ],
+      "frozen_doubly_occupied_count": 30,
+      "frozen_rhf_mo_ids_zero_based": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29
+      ],
+      "active_occupations": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "active_irreps": [
+        "A\"",
+        "A\"",
+        "A\"",
+        "A\"",
+        "A\"",
+        "A'",
+        "A\"",
+        "A\"",
+        "A\"",
+        "A\"",
+        "A\"",
+        "A'"
+      ],
+      "active_energies_hartree": [
+        -0.48072214275162883,
+        -0.4492492086577782,
+        -0.3990248303349748,
+        -0.3329408385849004,
+        -0.2620502554726092,
+        -0.48562812079604045,
+        0.07366858899906958,
+        0.1491354140672323,
+        0.2156802145779153,
+        0.24450879800944758,
+        0.2464183425191754,
+        0.1749386164945297
+      ],
+      "odd_occupied_count": 5,
+      "odd_virtual_count": 47,
+      "virtual_pi_selection_gap_hartree": 0.41686021614635516,
+      "canonical_fock_residual_max": 6.081119809098201e-09,
+      "xy_plane_odd_reflection_relative_residual": 0.0,
+      "carbon_pz_projection": "S-metric orthogonal projection onto all 20 carbon 2pz/3pz AOs (and separately the ten 2pz AOs)",
+      "pi_candidates": [
+        {
+          "rhf_mo_id": 31,
+          "energy_hartree": -0.48072214275162883,
+          "occupation": 2.0,
+          "carbon_pz_weight": 0.9988265741322953,
+          "carbon_2pz_weight": 0.8221120162134175
+        },
+        {
+          "rhf_mo_id": 32,
+          "energy_hartree": -0.4492492086577782,
+          "occupation": 2.0,
+          "carbon_pz_weight": 0.9983782367519091,
+          "carbon_2pz_weight": 0.8187249288536452
+        },
+        {
+          "rhf_mo_id": 33,
+          "energy_hartree": -0.3990248303349748,
+          "occupation": 2.0,
+          "carbon_pz_weight": 0.9976344574543821,
+          "carbon_2pz_weight": 0.8142044792817935
+        },
+        {
+          "rhf_mo_id": 34,
+          "energy_hartree": -0.3329408385849004,
+          "occupation": 2.0,
+          "carbon_pz_weight": 0.9965507300583318,
+          "carbon_2pz_weight": 0.8119917785607554
+        },
+        {
+          "rhf_mo_id": 35,
+          "energy_hartree": -0.2620502554726092,
+          "occupation": 2.0,
+          "carbon_pz_weight": 0.9950992653822773,
+          "carbon_2pz_weight": 0.8195917025918423
+        },
+        {
+          "rhf_mo_id": 36,
+          "energy_hartree": 0.07366858899906958,
+          "occupation": 0.0,
+          "carbon_pz_weight": 0.9959258078040437,
+          "carbon_2pz_weight": 0.7629419397903591
+        },
+        {
+          "rhf_mo_id": 37,
+          "energy_hartree": 0.1491354140672323,
+          "occupation": 0.0,
+          "carbon_pz_weight": 0.9964260061033076,
+          "carbon_2pz_weight": 0.7414623482832108
+        },
+        {
+          "rhf_mo_id": 42,
+          "energy_hartree": 0.2156802145779153,
+          "occupation": 0.0,
+          "carbon_pz_weight": 0.996810148626039,
+          "carbon_2pz_weight": 0.6948008861043741
+        },
+        {
+          "rhf_mo_id": 46,
+          "energy_hartree": 0.24450879800944758,
+          "occupation": 0.0,
+          "carbon_pz_weight": 0.99618951065151,
+          "carbon_2pz_weight": 0.49414834891844217
+        },
+        {
+          "rhf_mo_id": 47,
+          "energy_hartree": 0.2464183425191754,
+          "occupation": 0.0,
+          "carbon_pz_weight": 0.99627732484369,
+          "carbon_2pz_weight": 0.6006603982525324
+        },
+        {
+          "rhf_mo_id": 64,
+          "energy_hartree": 0.6632785586655305,
+          "occupation": 0.0,
+          "carbon_pz_weight": 0.9795847409867223,
+          "carbon_2pz_weight": 0.17169044801508737
+        },
+        {
+          "rhf_mo_id": 65,
+          "energy_hartree": 0.6773036877067173,
+          "occupation": 0.0,
+          "carbon_pz_weight": 0.9758350859966624,
+          "carbon_2pz_weight": 0.1754845712381409
+        },
+        {
+          "rhf_mo_id": 69,
+          "energy_hartree": 0.7029483030044368,
+          "occupation": 0.0,
+          "carbon_pz_weight": 0.9697745500435969,
+          "carbon_2pz_weight": 0.17527277064574767
+        },
+        {
+          "rhf_mo_id": 72,
+          "energy_hartree": 0.7415097993363235,
+          "occupation": 0.0,
+          "carbon_pz_weight": 0.9699430469905589,
+          "carbon_2pz_weight": 0.19177259720657228
+        },
+        {
+          "rhf_mo_id": 75,
+          "energy_hartree": 0.7581372095743821,
+          "occupation": 0.0,
+          "carbon_pz_weight": 0.97986664234003,
+          "carbon_2pz_weight": 0.4971799637105454
+        }
+      ],
+      "localization": {
+        "method": "split occupied/virtual Pipek-Mezey, meta-Lowdin atomic populations, exponent 2",
+        "reference": "https://pyscf.org/pyscf_api_docs/pyscf.lo.html",
+        "initial_guess": "PySCF atomic projection within each energy-ordered canonical block; PySCF deterministic cosine perturbation if gradient < 1e-5; no random seed",
+        "initial_order": "occupied pi kernel return, occupied sigma, virtual pi kernel return, virtual sigma; no spatial sorting or scrambling",
+        "blocks": [
+          {
+            "block": "occupied",
+            "input_rhf_mo_ids_zero_based": [
+              31,
+              32,
+              33,
+              34,
+              35
+            ],
+            "settings": {
+              "pop_method": "meta_lowdin",
+              "exponent": 2,
+              "algorithm": "ciah",
+              "init_guess": "atomic",
+              "conv_tol": 1e-10,
+              "conv_tol_grad": 1e-06,
+              "max_cycle": 200,
+              "max_iters": 20,
+              "max_stepsize": 0.05,
+              "ah_trust_region": 3,
+              "ah_start_tol": 1000000000.0,
+              "ah_start_cycle": 1,
+              "ah_level_shift": 0,
+              "ah_conv_tol": 1e-12,
+              "ah_lindep": 1e-14,
+              "ah_max_cycle": 40,
+              "kf_interval": 5,
+              "kf_trust_region": 5
+            },
+            "history": [
+              {
+                "cycle": 1,
+                "objective": 2.2722058853156444,
+                "objective_delta": 0.10866547859586229,
+                "gradient_norm": 0.7552904551780264,
+                "converged": false
+              },
+              {
+                "cycle": 2,
+                "objective": 2.2740628643845056,
+                "objective_delta": 0.0018569790688611754,
+                "gradient_norm": 0.1043989998026798,
+                "converged": false
+              },
+              {
+                "cycle": 3,
+                "objective": 2.274063087251281,
+                "objective_delta": 2.2286677525684695e-07,
+                "gradient_norm": 2.715263198513304e-07,
+                "converged": false
+              },
+              {
+                "cycle": 4,
+                "objective": 2.274063087251281,
+                "objective_delta": 0.0,
+                "gradient_norm": 2.6888746302574824e-07,
+                "converged": true
+              }
+            ],
+            "converged": true,
+            "final_gradient_norm": 2.688874631146114e-07,
+            "output_order": "unmodified PySCF kernel return, including its built-in maximum-overlap mapping to input columns"
+          },
+          {
+            "block": "virtual",
+            "input_rhf_mo_ids_zero_based": [
+              36,
+              37,
+              42,
+              46,
+              47
+            ],
+            "settings": {
+              "pop_method": "meta_lowdin",
+              "exponent": 2,
+              "algorithm": "ciah",
+              "init_guess": "atomic",
+              "conv_tol": 1e-10,
+              "conv_tol_grad": 1e-06,
+              "max_cycle": 200,
+              "max_iters": 20,
+              "max_stepsize": 0.05,
+              "ah_trust_region": 3,
+              "ah_start_tol": 1000000000.0,
+              "ah_start_cycle": 1,
+              "ah_level_shift": 0,
+              "ah_conv_tol": 1e-12,
+              "ah_lindep": 1e-14,
+              "ah_max_cycle": 40,
+              "kf_interval": 5,
+              "kf_trust_region": 5
+            },
+            "history": [
+              {
+                "cycle": 1,
+                "objective": 2.144469933071018,
+                "objective_delta": 0.10539951083901089,
+                "gradient_norm": 0.7179152944773431,
+                "converged": false
+              },
+              {
+                "cycle": 2,
+                "objective": 2.146427840532959,
+                "objective_delta": 0.001957907461940689,
+                "gradient_norm": 0.10346711143779828,
+                "converged": false
+              },
+              {
+                "cycle": 3,
+                "objective": 2.146427964041364,
+                "objective_delta": 1.2350840528085882e-07,
+                "gradient_norm": 2.127497990244346e-07,
+                "converged": false
+              },
+              {
+                "cycle": 4,
+                "objective": 2.146427964041364,
+                "objective_delta": 0.0,
+                "gradient_norm": 2.1256374633849382e-07,
+                "converged": true
+              }
+            ],
+            "converged": true,
+            "final_gradient_norm": 2.1256374632388404e-07,
+            "output_order": "unmodified PySCF kernel return, including its built-in maximum-overlap mapping to input columns"
+          }
+        ],
+        "canonical_to_localized_rotation": [
+          [
+            0.604379973617421,
+            0.5077756241763004,
+            0.24398020708230495,
+            0.24398021118535734,
+            0.5077756178516253,
+            0.0,
+            4.5678413697031045e-15,
+            3.1818946229132752e-15,
+            -3.236608839493783e-15,
+            -5.775116476292527e-17,
+            1.2729595776376618e-16,
+            0.0
+          ],
+          [
+            3.927798022105136e-08,
+            -0.5452747570525891,
+            0.450194939895656,
+            -0.4501949050997052,
+            0.5452747040124408,
+            0.0,
+            1.5990683485197614e-16,
+            1.3253403722660065e-16,
+            -6.184561442171912e-16,
+            1.2552388797904413e-15,
+            -5.856688298589507e-17,
+            0.0
+          ],
+          [
+            -0.5873360285250104,
+            0.07706323196801038,
+            0.5670797728061654,
+            0.5670797463305024,
+            0.07706322372543041,
+            0.0,
+            -8.839162880925071e-16,
+            2.728680995775851e-16,
+            -4.0917836025527236e-16,
+            -1.7306559891740595e-16,
+            5.785086205725777e-17,
+            0.0
+          ],
+          [
+            -9.57723285695423e-09,
+            0.4501949387275496,
+            0.545274707366655,
+            -0.5452747536983766,
+            -0.4501949062678083,
+            0.0,
+            -2.2985251037617386e-16,
+            2.8669843022857416e-16,
+            4.738895712368402e-16,
+            2.3666522914874915e-16,
+            7.499280578443533e-16,
+            0.0
+          ],
+          [
+            -0.5382947492653745,
+            0.4860299684549852,
+            -0.344810381840135,
+            -0.3448103946419297,
+            0.4860300659415086,
+            0.0,
+            6.852141555108105e-18,
+            -2.554769670714456e-16,
+            3.2382493466314846e-16,
+            2.8987655129783193e-17,
+            -8.054580292567546e-16,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0000000000000013,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            5.959560935464835e-15
+          ],
+          [
+            -5.362201137452768e-17,
+            5.654842383981598e-17,
+            4.980172152393915e-16,
+            5.919617252476361e-16,
+            -5.063946648774068e-16,
+            0.0,
+            -0.5253973943226613,
+            0.36773413714684383,
+            -0.36773412358752394,
+            -0.4761831351872584,
+            0.4761831774940967,
+            0.0
+          ],
+          [
+            7.870860952877233e-17,
+            -4.156382243176423e-16,
+            6.375307390809514e-16,
+            -1.888077065919645e-16,
+            3.372535295293019e-16,
+            0.0,
+            4.4185777617540786e-08,
+            -0.572776744791151,
+            -0.5727767342640275,
+            0.4146405570886513,
+            0.4146405934414761,
+            0.0
+          ],
+          [
+            -3.7797217700321945e-15,
+            -2.538673512462247e-15,
+            -1.4757398070350925e-15,
+            -1.5440737626587462e-15,
+            -3.503837012956352e-15,
+            0.0,
+            -0.5371207380161399,
+            -0.5773891186292012,
+            0.5773891008699134,
+            -0.1495743012729986,
+            0.14957430620570164,
+            0.0
+          ],
+          [
+            -1.4273112536180377e-15,
+            -1.0474101609642621e-15,
+            -1.081100406580291e-16,
+            -2.0325818580507188e-16,
+            -4.830566516873438e-16,
+            0.0,
+            -0.6598930904562875,
+            0.17718188274845628,
+            -0.17718191509610037,
+            0.5008763982933524,
+            -0.5008763242451375,
+            0.0
+          ],
+          [
+            -1.6805090714000776e-16,
+            5.899870607474485e-17,
+            -6.505476284232223e-16,
+            9.026499290887414e-16,
+            5.303992350830203e-16,
+            0.0,
+            -3.238506949238632e-08,
+            -0.4146405565277316,
+            -0.41464059400239456,
+            -0.5727767385393899,
+            -0.5727767405157904,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            5.880790143461027e-15,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0000000000000113
+          ]
+        ]
+      },
+      "validation": {
+        "ao_s_orthonormality_max": 1.1324274851176597e-14,
+        "active_projector_max": 8.049116928532385e-16,
+        "occupied_projector_max": 3.0531133177191805e-16,
+        "virtual_projector_max": 6.661338147750939e-16,
+        "block_occupation_rotation_max": 1.2178804843096371e-14,
+        "h1_rotated_vs_direct_max_hartree": 3.68594044175552e-14,
+        "h2_rotated_vs_direct_max_hartree": 7.549516567451064e-15,
+        "h1_core_formula_max_hartree": 0.0,
+        "core_energy_formula_difference_hartree": 0.0,
+        "core_energy_rotation_difference_hartree": 0.0,
+        "rhf_energy_reconstruction_difference_hartree": 1.7053025658242404e-13,
+        "fcidump_h1_roundtrip_max_hartree": 7.771561172376096e-16,
+        "fcidump_h2_roundtrip_max_hartree": 5.828670879282072e-16,
+        "fcidump_core_roundtrip_difference_hartree": 5.684341886080802e-14
+      },
+      "integral_core_energy_hartree": -368.94683953603976,
+      "orbital_symmetries_molpro": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        1
+      ],
+      "sigma_selection": {
+        "definition": "highest-energy occupied and lowest-energy virtual A-prime canonical RHF MOs; unchanged singletons",
+        "rhf_mo_ids_zero_based": [
+          30,
+          38
+        ],
+        "fcidump_orbital_ids": [
+          5,
+          11
+        ],
+        "energies_hartree": [
+          -0.48562812079604045,
+          0.1749386164945297
+        ],
+        "valence_projection": "S-metric projection onto 30 C 2s/2px/2py and 12 H 1s AOs",
+        "valence_weights": [
+          0.9766675863177168,
+          0.34168947320754745
+        ],
+        "carbon_pz_weights": [
+          0.0,
+          0.0
+        ],
+        "character": "occupied is valence-like; the virtual has minority projection onto the minimal in-plane valence AO span (recorded weights); no pure-valence sigma-star assignment",
+        "xy_plane_even_reflection_relative_residual": 0.0
+      },
+      "orbital_ids": {
+        "occupied_pi": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "occupied_sigma": [
+          5
+        ],
+        "virtual_pi": [
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "virtual_sigma": [
+          11
+        ]
+      },
+      "thread_environment": {
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+        "VECLIB_MAXIMUM_THREADS": "1",
+        "NUMEXPR_NUM_THREADS": "1"
+      },
+      "pyscf_config": "empty PYSCF_CONFIG_FILE; no user configuration overrides",
+      "integral_generation_wall_seconds": 29.996017625002423
+    },
+    "bond_dim_trials": [
+      {
+        "max_bond_dim": 128,
+        "status": "CONVERGED",
+        "energy_hartree": -385.70076636412915,
+        "warnings": [
+          {
+            "kind": "bond_dimension_limit",
+            "message": "Bond dim hit max at 2 bonds of the final sweep (with discarded fraction 2.7e-06 > cutoff 1.0e-10); energy may be unconverged, consider increasing it"
+          }
+        ],
+        "solver_wall_seconds": 13.232586208,
+        "final_maximum_discarded_weight": 2.7237335464491437e-06
+      },
+      {
+        "max_bond_dim": 256,
+        "status": "CONVERGED",
+        "energy_hartree": -385.7009347811044,
+        "warnings": [
+          {
+            "kind": "bond_dimension_limit",
+            "message": "Bond dim hit max at 1 bonds of the final sweep (with discarded fraction 6.7e-07 > cutoff 1.0e-10); energy may be unconverged, consider increasing it"
+          }
+        ],
+        "solver_wall_seconds": 16.627705958,
+        "final_maximum_discarded_weight": 6.68418283213527e-07
+      }
+    ],
+    "bond_dim_selection": "start at 128; retry at 256 only on solver warnings; bounded at 256"
+  },
+  "controls": {
+    "max_bond_dims": [
+      256
+    ],
+    "min_bond_dims": [
+      1
+    ],
+    "orbital_order": [],
+    "fiedler_bond_dim": null,
+    "max_sweeps": 1000,
+    "energy_tol": 1e-08,
+    "discarded_weight_cutoff": 1e-10,
+    "davidson_tol": 1e-05,
+    "davidson_max_iterations": 1000,
+    "noise": [],
+    "stability_check": false,
+    "cpu_threads": 1,
+    "backend": "CPU",
+    "gpu_devices": [],
+    "max_memory": 4000,
+    "nroots": 1,
+    "excited_method": "STATE_AVG",
+    "weights": [],
+    "warmup_roots": 1,
+    "warmup_sweeps": 4,
+    "warmup_bond_dim": 256,
+    "restart": null,
+    "chkp": null,
+    "extrapolate": null,
+    "spin_twice": null,
+    "irrep": 1
+  },
+  "result": {
+    "status": "CONVERGED",
+    "root_status": "CONVERGED",
+    "energy_hartree": -385.7009347811044,
+    "norm": 1.0,
+    "solver_wall_seconds": 16.627705958,
+    "measurement_wall_seconds": 0.027995417010970414,
+    "warnings": [
+      {
+        "kind": "bond_dimension_limit",
+        "message": "Bond dim hit max at 1 bonds of the final sweep (with discarded fraction 6.7e-07 > cutoff 1.0e-10); energy may be unconverged, consider increasing it"
+      }
+    ],
+    "actual_solver_order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "norb": 12,
+    "nelec": 12,
+    "ms2": 0,
+    "sweeps": [
+      {
+        "sweep_index": 0,
+        "requested_bond_dimension": 256,
+        "energy": -385.6943660136111,
+        "energy_delta": null,
+        "maximum_independent_residual_norm": 9.1537502338838e-06,
+        "maximum_discarded_weight": 5.3222072877089625e-09,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 1,
+        "requested_bond_dimension": 256,
+        "energy": -385.70072523686935,
+        "energy_delta": null,
+        "maximum_independent_residual_norm": 8.822420179723087e-06,
+        "maximum_discarded_weight": 1.2601931100285913e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 2,
+        "requested_bond_dimension": 256,
+        "energy": -385.7009072811221,
+        "energy_delta": 0.0065412675110110285,
+        "maximum_independent_residual_norm": 9.000848723842481e-06,
+        "maximum_discarded_weight": 5.937215565869407e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 3,
+        "requested_bond_dimension": 256,
+        "energy": -385.7009176862067,
+        "energy_delta": 0.00019244933736217718,
+        "maximum_independent_residual_norm": 7.946198112157879e-06,
+        "maximum_discarded_weight": 5.154734896483862e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 4,
+        "requested_bond_dimension": 256,
+        "energy": -385.7009288620184,
+        "energy_delta": 2.1580896259365545e-05,
+        "maximum_independent_residual_norm": 9.669648245036675e-06,
+        "maximum_discarded_weight": 6.497981979333166e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 5,
+        "requested_bond_dimension": 256,
+        "energy": -385.7009311007758,
+        "energy_delta": 1.3414569082215166e-05,
+        "maximum_independent_residual_norm": 9.744236113397346e-06,
+        "maximum_discarded_weight": 6.27904945056602e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 6,
+        "requested_bond_dimension": 256,
+        "energy": -385.7009321385423,
+        "energy_delta": 3.2765239552645653e-06,
+        "maximum_independent_residual_norm": 6.4449060094603345e-06,
+        "maximum_discarded_weight": 6.631312427392084e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 7,
+        "requested_bond_dimension": 256,
+        "energy": -385.70093277603587,
+        "energy_delta": 1.6752600799918582e-06,
+        "maximum_independent_residual_norm": 7.97944228590185e-06,
+        "maximum_discarded_weight": 6.544605033158681e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 8,
+        "requested_bond_dimension": 256,
+        "energy": -385.70093324752526,
+        "energy_delta": 1.1089829285992892e-06,
+        "maximum_independent_residual_norm": 8.569630029009119e-06,
+        "maximum_discarded_weight": 6.79293584480432e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 9,
+        "requested_bond_dimension": 256,
+        "energy": -385.7009336555405,
+        "energy_delta": 8.795046255727357e-07,
+        "maximum_independent_residual_norm": 6.515413452596411e-06,
+        "maximum_discarded_weight": 6.506978370042059e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 10,
+        "requested_bond_dimension": 256,
+        "energy": -385.70093390972835,
+        "energy_delta": 6.62203092360869e-07,
+        "maximum_independent_residual_norm": 9.160209261298584e-06,
+        "maximum_discarded_weight": 6.489299849241256e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 11,
+        "requested_bond_dimension": 256,
+        "energy": -385.7009341108054,
+        "energy_delta": 4.552649102151918e-07,
+        "maximum_independent_residual_norm": 6.6648704654464535e-06,
+        "maximum_discarded_weight": 6.487379173197775e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 12,
+        "requested_bond_dimension": 256,
+        "energy": -385.70093425784523,
+        "energy_delta": 3.481168846519722e-07,
+        "maximum_independent_residual_norm": 8.772907200932517e-06,
+        "maximum_discarded_weight": 6.472287768158001e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 13,
+        "requested_bond_dimension": 256,
+        "energy": -385.70093435133896,
+        "energy_delta": 2.405335521871166e-07,
+        "maximum_independent_residual_norm": 7.322037401826418e-06,
+        "maximum_discarded_weight": 6.471422188143647e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 14,
+        "requested_bond_dimension": 256,
+        "energy": -385.70093440987415,
+        "energy_delta": 1.520289174550271e-07,
+        "maximum_independent_residual_norm": 8.840136538430161e-06,
+        "maximum_discarded_weight": 6.462317404947866e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 15,
+        "requested_bond_dimension": 256,
+        "energy": -385.7009344497786,
+        "energy_delta": 9.843961379374377e-08,
+        "maximum_independent_residual_norm": 6.4708566052938105e-06,
+        "maximum_discarded_weight": 6.462043439342288e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 16,
+        "requested_bond_dimension": 256,
+        "energy": -385.70093450715973,
+        "energy_delta": 9.728557870403165e-08,
+        "maximum_independent_residual_norm": 8.893556578810146e-06,
+        "maximum_discarded_weight": 6.688562395092621e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 17,
+        "requested_bond_dimension": 256,
+        "energy": -385.70093453834136,
+        "energy_delta": 8.856278554958408e-08,
+        "maximum_independent_residual_norm": 6.942514013818183e-06,
+        "maximum_discarded_weight": 6.583329525942442e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 18,
+        "requested_bond_dimension": 256,
+        "energy": -385.7009345653305,
+        "energy_delta": 5.817076953462674e-08,
+        "maximum_independent_residual_norm": 8.66485803670619e-06,
+        "maximum_discarded_weight": 6.579437181673667e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 19,
+        "requested_bond_dimension": 256,
+        "energy": -385.70093458884355,
+        "energy_delta": 5.0502194426371716e-08,
+        "maximum_independent_residual_norm": 6.934985850939977e-06,
+        "maximum_discarded_weight": 6.591451096172847e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 20,
+        "requested_bond_dimension": 256,
+        "energy": -385.700934611459,
+        "energy_delta": 4.6128491248964565e-08,
+        "maximum_independent_residual_norm": 8.676009092328825e-06,
+        "maximum_discarded_weight": 6.588521866871834e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 21,
+        "requested_bond_dimension": 256,
+        "energy": -385.70093463247554,
+        "energy_delta": 4.363198513601674e-08,
+        "maximum_independent_residual_norm": 6.908584371219855e-06,
+        "maximum_discarded_weight": 6.578189070498692e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 22,
+        "requested_bond_dimension": 256,
+        "energy": -385.700934653551,
+        "energy_delta": 4.209198323223973e-08,
+        "maximum_independent_residual_norm": 8.668572892535927e-06,
+        "maximum_discarded_weight": 6.576038094683012e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 23,
+        "requested_bond_dimension": 256,
+        "energy": -385.700934673057,
+        "energy_delta": 4.0581483062851476e-08,
+        "maximum_independent_residual_norm": 6.903815897283736e-06,
+        "maximum_discarded_weight": 6.575831453017975e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 24,
+        "requested_bond_dimension": 256,
+        "energy": -385.70093469106104,
+        "energy_delta": 3.7510062611545436e-08,
+        "maximum_independent_residual_norm": 8.681865011294749e-06,
+        "maximum_discarded_weight": 6.575327190804285e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 25,
+        "requested_bond_dimension": 256,
+        "energy": -385.7009347056802,
+        "energy_delta": 3.262317704866291e-08,
+        "maximum_independent_residual_norm": 6.900261705057523e-06,
+        "maximum_discarded_weight": 6.575098178446084e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 26,
+        "requested_bond_dimension": 256,
+        "energy": -385.7009347175191,
+        "energy_delta": 2.6458053525857395e-08,
+        "maximum_independent_residual_norm": 8.686778850899705e-06,
+        "maximum_discarded_weight": 6.576138192377293e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 27,
+        "requested_bond_dimension": 256,
+        "energy": -385.7009347262194,
+        "energy_delta": 2.05391756935569e-08,
+        "maximum_independent_residual_norm": 6.8990234630772244e-06,
+        "maximum_discarded_weight": 6.575833084365311e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 28,
+        "requested_bond_dimension": 256,
+        "energy": -385.7009347549167,
+        "energy_delta": 3.739762632903876e-08,
+        "maximum_independent_residual_norm": 7.623903901679197e-06,
+        "maximum_discarded_weight": 6.802462154257104e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 29,
+        "requested_bond_dimension": 256,
+        "energy": -385.7009347629449,
+        "energy_delta": 3.6725509744428564e-08,
+        "maximum_independent_residual_norm": 7.33757692737404e-06,
+        "maximum_discarded_weight": 6.681813798182407e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 30,
+        "requested_bond_dimension": 256,
+        "energy": -385.70093476928264,
+        "energy_delta": 1.4365923561854288e-08,
+        "maximum_independent_residual_norm": 9.422706838020373e-06,
+        "maximum_discarded_weight": 6.681335122299576e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 31,
+        "requested_bond_dimension": 256,
+        "energy": -385.70093477372455,
+        "energy_delta": 1.077967226592591e-08,
+        "maximum_independent_residual_norm": 7.1469021021237044e-06,
+        "maximum_discarded_weight": 6.682734991393795e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 32,
+        "requested_bond_dimension": 256,
+        "energy": -385.7009347781326,
+        "energy_delta": 8.8499518824392e-09,
+        "maximum_independent_residual_norm": 9.195599806071457e-06,
+        "maximum_discarded_weight": 6.68201742605034e-07,
+        "objective_converged": false,
+        "residual_accepted": true,
+        "converged": false
+      },
+      {
+        "sweep_index": 33,
+        "requested_bond_dimension": 256,
+        "energy": -385.7009347811044,
+        "energy_delta": 7.379867383860983e-09,
+        "maximum_independent_residual_norm": 7.104101714674538e-06,
+        "maximum_discarded_weight": 6.68418283213527e-07,
+        "objective_converged": true,
+        "residual_accepted": true,
+        "converged": true
+      }
+    ]
+  },
+  "conventions": {
+    "density_matrix": "SU2_MULTIPLET_AVERAGE",
+    "symmetry": "SU2",
+    "total_spin_twice": 0,
+    "entropy_log": "natural (nats)",
+    "mutual_info": "I[i,j] = (s1[i] + s1[j] - s2[i,j]) / 2 for i != j; I[i,i] = 0",
+    "orbital_ids": "zero-based original FCIDUMP orbital IDs",
+    "panels": "left: threshold selection from all candidate-state s1 values; right: retained-submatrix Fiedler arrangement with unchanged retained s1 and mutual_info values and original FCIDUMP IDs",
+    "fiedler_order": "info.fiedler_order from this state, not an automatic solver prepass"
+  },
+  "s1": [
+    0.20783726171412958,
+    0.20392044311733498,
+    0.18118584767447665,
+    0.18117225749701962,
+    0.20393294637654305,
+    0.0010557514422421949,
+    0.2134422953824131,
+    0.18616759469546987,
+    0.1861537443431784,
+    0.2096583607396704,
+    0.20964561417644575,
+    0.0007145112210242519
+  ],
+  "s2": [
+    [
+      0.20783726171412958,
+      0.3789272297174662,
+      0.3847061821703144,
+      0.3846907276972834,
+      0.37894228768561866,
+      0.20874051691770817,
+      0.1684876969117522,
+      0.3904204380469357,
+      0.3904049672799127,
+      0.39815893594225393,
+      0.39814620094100445,
+      0.2084802592612959
+    ],
+    [
+      0.3789272297174662,
+      0.20392044311733498,
+      0.38443558133464273,
+      0.3474940400503774,
+      0.40395671651651976,
+      0.20486981743777188,
+      0.3979731308410937,
+      0.3895313578283399,
+      0.367087041385973,
+      0.41054887624072123,
+      0.15882767816024296,
+      0.20459893153304093
+    ],
+    [
+      0.3847061821703144,
+      0.38443558133464273,
+      0.18118584767447665,
+      0.3622201324060865,
+      0.3475062591263066,
+      0.18220603964511628,
+      0.3911636197909668,
+      0.09478642870667647,
+      0.3672330642556984,
+      0.36947297768369086,
+      0.3903050095993436,
+      0.18189844427328047
+    ],
+    [
+      0.3846907276972834,
+      0.3474940400503774,
+      0.3622201324060865,
+      0.18117225749701962,
+      0.3844345917607912,
+      0.1821924497431573,
+      0.39114820378685483,
+      0.3672333077627324,
+      0.09477028397048377,
+      0.39030418448517123,
+      0.3694602182443635,
+      0.18188485235492075
+    ],
+    [
+      0.37894228768561866,
+      0.40395671651651976,
+      0.3475062591263066,
+      0.3844345917607912,
+      0.20393294637654305,
+      0.20488232284850486,
+      0.3979849056600326,
+      0.3670994668622658,
+      0.38953019131215516,
+      0.15884551201296854,
+      0.4105487708479162,
+      0.20461143759123915
+    ],
+    [
+      0.20874051691770817,
+      0.20486981743777188,
+      0.18220603964511628,
+      0.1821924497431573,
+      0.20488232284850486,
+      0.0010557514422421949,
+      0.21432791167303006,
+      0.1871762626767112,
+      0.18716241289462698,
+      0.2105936758201868,
+      0.21058092487453883,
+      0.0009528149338435614
+    ],
+    [
+      0.1684876969117522,
+      0.3979731308410937,
+      0.3911636197909668,
+      0.39114820378685483,
+      0.3979849056600326,
+      0.21432791167303006,
+      0.2134422953824131,
+      0.39443698114011505,
+      0.39442078199368746,
+      0.3864147145356456,
+      0.3863996561307536,
+      0.21409468703147888
+    ],
+    [
+      0.3904204380469357,
+      0.3895313578283399,
+      0.09478642870667647,
+      0.3672333077627324,
+      0.3670994668622658,
+      0.1871762626767112,
+      0.39443698114011505,
+      0.18616759469546987,
+      0.3721382080977461,
+      0.3523006672822438,
+      0.39501217538968725,
+      0.18687999347143666
+    ],
+    [
+      0.3904049672799127,
+      0.367087041385973,
+      0.3672330642556984,
+      0.09477028397048377,
+      0.38953019131215516,
+      0.18716241289462698,
+      0.39442078199368746,
+      0.3721382080977461,
+      0.1861537443431784,
+      0.39501131313372784,
+      0.3522885463386909,
+      0.18686614161307485
+    ],
+    [
+      0.39815893594225393,
+      0.41054887624072123,
+      0.36947297768369086,
+      0.39030418448517123,
+      0.15884551201296854,
+      0.2105936758201868,
+      0.3864147145356456,
+      0.3523006672822438,
+      0.39501131313372784,
+      0.2096583607396704,
+      0.41485044199358434,
+      0.21034153919816823
+    ],
+    [
+      0.39814620094100445,
+      0.15882767816024296,
+      0.3903050095993436,
+      0.3694602182443635,
+      0.4105487708479162,
+      0.21058092487453883,
+      0.3863996561307536,
+      0.39501217538968725,
+      0.3522885463386909,
+      0.41485044199358434,
+      0.20964561417644575,
+      0.2103287905788295
+    ],
+    [
+      0.2084802592612959,
+      0.20459893153304093,
+      0.18189844427328047,
+      0.18188485235492075,
+      0.20461143759123915,
+      0.0009528149338435614,
+      0.21409468703147888,
+      0.18687999347143666,
+      0.18686614161307485,
+      0.21034153919816823,
+      0.2103287905788295,
+      0.0007145112210242519
+    ]
+  ],
+  "mutual_info": [
+    [
+      0.0,
+      0.016415237556999196,
+      0.0021584636091459275,
+      0.0021593957569329136,
+      0.016413960202527,
+      7.624811933179543e-05,
+      0.12639593009239525,
+      0.001792209181331883,
+      0.0017930193886976364,
+      0.009668343255773038,
+      0.009668337474785432,
+      3.575683692896847e-05
+    ],
+    [
+      0.016415237556999196,
+      0.0,
+      0.0003353547285844527,
+      0.01879933028198863,
+      0.0019483364886791477,
+      5.318856090263946e-05,
+      0.009694803829327192,
+      0.0002783399922324792,
+      0.011493573037270194,
+      0.001514963808142089,
+      0.12736918956676888,
+      1.8011402659154352e-05
+    ],
+    [
+      0.0021584636091459275,
+      0.0003353547285844527,
+      0.0,
+      6.89863827048609e-05,
+      0.01880626746235653,
+      1.7779735801276564e-05,
+      0.0017322616329614737,
+      0.136283506831635,
+      5.326388097834367e-05,
+      0.01068561536522808,
+      0.00026322612578941196,
+      9.573111102167964e-07
+    ],
+    [
+      0.0021593957569329136,
+      0.01879933028198863,
+      6.89863827048609e-05,
+      0.0,
+      0.00033530605638573685,
+      1.7779598052269918e-05,
+      0.0017331745462889347,
+      5.327221487855249e-05,
+      0.13627785893485714,
+      0.00026321687575939223,
+      0.010678826714550949,
+      9.581815615666844e-07
+    ],
+    [
+      0.016413960202527,
+      0.0019483364886791477,
+      0.01880626746235653,
+      0.00033530605638573685,
+      0.0,
+      5.3187485140201995e-05,
+      0.009695168049461772,
+      0.01150053710487356,
+      0.00027824970378315106,
+      0.12737289755162245,
+      0.0015148948525363082,
+      1.801000316407897e-05
+    ],
+    [
+      7.624811933179543e-05,
+      5.318856090263946e-05,
+      1.7779735801276564e-05,
+      1.7779598052269918e-05,
+      5.3187485140201995e-05,
+      0.0,
+      8.506757581261404e-05,
+      2.354173050043984e-05,
+      2.3541445396818572e-05,
+      6.0218180862908754e-05,
+      6.022037207456532e-05,
+      0.00040872386471144275
+    ],
+    [
+      0.12639593009239525,
+      0.009694803829327192,
+      0.0017322616329614737,
+      0.0017331745462889347,
+      0.009695168049461772,
+      8.506757581261404e-05,
+      0.0,
+      0.0025864544688839475,
+      0.0025876288659520408,
+      0.01834297079321895,
+      0.01834412671405264,
+      3.105978597923997e-05
+    ],
+    [
+      0.001792209181331883,
+      0.0002783399922324792,
+      0.136283506831635,
+      5.327221487855249e-05,
+      0.01150053710487356,
+      2.354173050043984e-05,
+      0.0025864544688839475,
+      0.0,
+      9.156547045108265e-05,
+      0.021762644076448234,
+      0.00040051674111418745,
+      1.0562225287308324e-06
+    ],
+    [
+      0.0017930193886976364,
+      0.011493573037270194,
+      5.326388097834367e-05,
+      0.13627785893485714,
+      0.00027824970378315106,
+      2.3541445396818572e-05,
+      0.0025876288659520408,
+      9.156547045108265e-05,
+      0.0,
+      0.0004003959745604857,
+      0.02175540609046664,
+      1.0569755639067147e-06
+    ],
+    [
+      0.009668343255773038,
+      0.001514963808142089,
+      0.01068561536522808,
+      0.00026321687575939223,
+      0.12737289755162245,
+      6.0218180862908754e-05,
+      0.01834297079321895,
+      0.021762644076448234,
+      0.0004003959745604857,
+      0.0,
+      0.0022267664612659055,
+      1.566638126321296e-05
+    ],
+    [
+      0.009668337474785432,
+      0.12736918956676888,
+      0.00026322612578941196,
+      0.010678826714550949,
+      0.0015148948525363082,
+      6.022037207456532e-05,
+      0.01834412671405264,
+      0.00040051674111418745,
+      0.02175540609046664,
+      0.0022267664612659055,
+      0.0,
+      1.5667409320255232e-05
+    ],
+    [
+      3.575683692896847e-05,
+      1.8011402659154352e-05,
+      9.573111102167964e-07,
+      9.581815615666844e-07,
+      1.801000316407897e-05,
+      0.00040872386471144275,
+      3.105978597923997e-05,
+      1.0562225287308324e-06,
+      1.0569755639067147e-06,
+      1.566638126321296e-05,
+      1.5667409320255232e-05,
+      0.0
+    ]
+  ],
+  "initial_order": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "fiedler_order": [
+    3,
+    2,
+    8,
+    7,
+    4,
+    1,
+    9,
+    10,
+    6,
+    0,
+    5,
+    11
+  ],
+  "display": {
+    "node_area_points2_per_nat": 1600,
+    "edge_lower_bounds_nats": [
+      0.001,
+      0.01,
+      0.03,
+      0.07
+    ],
+    "edge_widths_points": [
+      0.5,
+      0.7,
+      1.8,
+      3.0
+    ],
+    "edge_colors": [
+      "#bdae93",
+      "#a89984",
+      "#076678",
+      "#af3a03"
+    ],
+    "edge_omission": "I < 0.001 nats omitted from circular panel",
+    "circular_order": "clockwise from 12 oclock; derived retained_space_fiedler.order from the selected submatrix of the same candidate-state mutual_info"
+  },
+  "threshold_selection": {
+    "definition": "N(t) = sum_i [s1_i > t * max(s1)]; strict >; t from 0 to 1",
+    "threshold_percent": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97,
+      98,
+      99,
+      100
+    ],
+    "counts": [
+      12,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      8,
+      8,
+      8,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      4,
+      4,
+      3,
+      1,
+      0
+    ],
+    "grid_step_percentage_points": 1,
+    "minimum_width_percentage_points": 10,
+    "rule": "first nontrivial constant-count run spanning >=10 percentage points on the 1% grid; illustrative AutoCAS-style diagnostic, not full AutoCAS selection",
+    "qualifying_plateaus": [
+      {
+        "grid_start_percent": 1,
+        "grid_end_percent": 84,
+        "grid_width_percentage_points": 83,
+        "count": 10,
+        "selected_ids": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "excluded_ids": [
+          5,
+          11
+        ],
+        "exact_start_percent_inclusive": 0.49463085109287347,
+        "exact_end_percent_exclusive": 84.88114184324293
+      }
+    ],
+    "chosen_plateau": {
+      "grid_start_percent": 1,
+      "grid_end_percent": 84,
+      "grid_width_percentage_points": 83,
+      "count": 10,
+      "selected_ids": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "excluded_ids": [
+        5,
+        11
+      ],
+      "exact_start_percent_inclusive": 0.49463085109287347,
+      "exact_end_percent_exclusive": 84.88114184324293
+    },
+    "references": [
+      "https://scine.ethz.ch/static/download/documentation/autocas/v2.3.1/py/plots.html",
+      "https://scine.ethz.ch/static/download/documentation/autocas/v3.0.0/py/_modules/scine_autocas/cas_selection/autocas.html"
+    ]
+  },
+  "retained_space_fiedler": {
+    "source": "mutual_info submatrix indexed by threshold_selection.chosen_plateau.selected_ids; same measured CAS(12,12) candidate state, no new CAS(10,10) solve; original measured fiedler_order and public info.fiedler_order unchanged",
+    "selected_ids": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "method": "weighted Laplacian L = diag(W.sum(axis=1)) - W, W = retained mutual_info with zero diagonal; second-smallest eigenvector",
+    "sign_and_ties": "largest-absolute component positive (first selected index on magnitude tie); ascending component then original orbital ID",
+    "order": [
+      2,
+      7,
+      4,
+      9,
+      6,
+      0,
+      10,
+      1,
+      8,
+      3
+    ],
+    "eigenvalues": [
+      4.847112912295621e-17,
+      0.017173087261869214,
+      0.05313208935187565,
+      0.08545222339655661,
+      0.10437658495821493,
+      0.2992155546596615,
+      0.3032610971525477,
+      0.3125964029679006,
+      0.32365434437890117,
+      0.32912620426176725
+    ],
+    "fiedler_vector_in_selected_id_order": [
+      6.807604598063668e-06,
+      0.2658530738782197,
+      -0.42535487875187644,
+      0.42538139079428644,
+      -0.2658863055658611,
+      6.589603058926281e-06,
+      -0.4223017918931662,
+      0.42232774095813125,
+      -0.26463962130917634,
+      0.2646069946817835
+    ],
+    "eigenpair_residual_norm": 1.2826369088155116e-16,
+    "adjacent_eigenvalue_gap": 0.017173087261869165
+  }
+}

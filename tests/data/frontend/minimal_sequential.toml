@@ -1,0 +1,13 @@
+
+[input]
+fcidump = "tiny_c1.fcidump"
+
+[dmrg.execution]
+cpu_threads = 1
+
+[dmrg.roots]
+count = 3
+method = "sequential"
+
+[output]
+verbosity = "quiet"

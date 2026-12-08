@@ -1,0 +1,12 @@
+# LeakSanitizer suppressions for vibemaquis sanitizer builds.
+#
+# Intel OpenMP (used by MKL) intentionally leaves its thread pool
+# allocated at process exit; LSan reports ~192 B / allocation from
+# __kmp_allocate_align. These are not bugs in vibemaquis code and
+# are documented false positives of Intel's OMP runtime.
+#
+# Activated by setting:
+#   LSAN_OPTIONS=suppressions=<repo>/.lsan_suppressions.txt
+leak:__kmp_allocate_align
+leak:libiomp5
+leak:libomp

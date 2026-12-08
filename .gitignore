@@ -1,0 +1,25 @@
+build/
+/docs/.venv/
+build-*/
+dist/
+*.egg-info
+__pycache__
+.venv
+
+# Editor temporary files
+*.swp
+*.swo
+*~
+
+# Benchmark outputs and downloaded FCIDUMPs
+/benchmarks/*/*/*.result.yaml
+/benchmarks/perf/femoco-cas54/*.fcidump
+/benchmarks/perf/femoco-cas54/*.h5
+/benchmarks/perf/femoco-cas76/*.fcidump
+/benchmarks/perf/femoco-cas76/*.zip
+/benchmarks/perf/p450/*.fcidump
+/benchmarks/perf/p450/*.h5
+
+# Outputs of running the examples
+/examples/*.result.yaml
+/examples/*.chkp.h5

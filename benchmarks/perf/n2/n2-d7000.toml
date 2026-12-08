@@ -1,0 +1,20 @@
+[input]
+fcidump = "n2-cas1428-ccpvdz-r2.118.fcidump"
+
+[system]
+spin_twice = 0
+
+[dmrg.bond_dims]
+max = [7000]
+min = [7000]
+discarded_weight_cutoff = 0.0
+
+[dmrg.sweeps]
+max = 1
+
+[dmrg.execution]
+backend = "cuda"
+max_memory = 320000
+
+[output]
+verbosity = "timing"

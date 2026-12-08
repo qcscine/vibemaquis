@@ -1,0 +1,315 @@
+{
+  "provenance": {
+    "captured_utc": "2026-10-27T09:16:52+00:00",
+    "command_argv": [
+      "build/cpp-release-static/vibemaquis",
+      "examples/h14-extrapolation.toml",
+      "--results-file",
+      "/tmp/docs-h14-d512.result.yaml",
+      "--log-file",
+      "/tmp/docs-h14-d512.progress.jsonl"
+    ],
+    "source": "examples/h14-extrapolation.toml",
+    "source_sha256": "e47a0f9e1e391b5d99f4df3e602ecad3cdf17210ff0de463737b27424543cfb2",
+    "fcidump": "benchmarks/accuracy/data/h14_chain_r1.8.fcidump",
+    "fcidump_sha256": "64e9587866af6f3396f99f1ddaf10e88072373b7cde1b19412d012fd4443aec4",
+    "binary": "build/cpp-release-static/vibemaquis",
+    "binary_sha256": "90dd417550f4b328f80c30541e2cc34617713eb0c442668113a4c707d026fa11",
+    "result_yaml_sha256": "ddbe0652daba5794ef07fce74f8de86f3ef98bf9d12bc6ed1e397d380ae4be26",
+    "stdout": "/tmp/docs-h14-d512.stdout.txt",
+    "stdout_sha256": "08926ce0b4231032fd5622e75fa800fd86e88d6b41c663c225135a206fed12d6",
+    "cli_excerpt": "docs/outputs/h14-extrapolation.txt",
+    "cli_excerpt_sha256": "f9bffbf20d142581c61ef922895eb8b86900eae893f98df5e83baf5770490b0b",
+    "cli_excerpt_lines": [
+      41,
+      48
+    ],
+    "reference_source": "benchmarks/accuracy/data/references.json",
+    "reference_source_sha256": "46fcb55deae0d6777d45e3f9d5aa6bec853a12283c1f685d3c475c9e73876d30",
+    "reference_field": "systems.h14_chain_r1.8.spins.0.energy",
+    "reference_residual": 2.2145680505463116e-06,
+    "energy_unit": "hartree"
+  },
+  "status": "converged",
+  "wall_seconds": 63.1413215,
+  "dmrg": {
+    "max_bond_dims": [
+      32,
+      512
+    ],
+    "init": {
+      "method": "random",
+      "occ": null,
+      "warmup": {
+        "roots": 1,
+        "sweeps": 4,
+        "bond_dim": 32
+      }
+    },
+    "min_bond_dims": [
+      1
+    ],
+    "max_sweeps": 1000,
+    "energy_tol": 1e-06,
+    "discarded_weight_cutoff": 0,
+    "davidson_max_iterations": 1000,
+    "davidson_tol": 1e-05,
+    "noise": [],
+    "stability_check": false,
+    "cpu_threads": 14,
+    "backend": "cpu",
+    "gpu_devices": [],
+    "max_memory": 4000,
+    "nroots": 1,
+    "excited_method": "sequential",
+    "weights": [],
+    "extrapolate": "auto"
+  },
+  "full_ci_energy": -7.533194159305339,
+  "main_energy": -7.532867935808657,
+  "sweeps": [
+    {
+      "sweep_index": 0,
+      "requested_bond_dimension": 32,
+      "energy": -7.410637302589027,
+      "extrapolation": false
+    },
+    {
+      "sweep_index": 1,
+      "requested_bond_dimension": 512,
+      "energy": -7.475406817529315,
+      "extrapolation": false
+    },
+    {
+      "sweep_index": 2,
+      "requested_bond_dimension": 512,
+      "energy": -7.527115512806585,
+      "extrapolation": false
+    },
+    {
+      "sweep_index": 3,
+      "requested_bond_dimension": 512,
+      "energy": -7.532639227718779,
+      "extrapolation": false
+    },
+    {
+      "sweep_index": 4,
+      "requested_bond_dimension": 512,
+      "energy": -7.532841177132646,
+      "extrapolation": false
+    },
+    {
+      "sweep_index": 5,
+      "requested_bond_dimension": 512,
+      "energy": -7.532862246363987,
+      "extrapolation": false
+    },
+    {
+      "sweep_index": 6,
+      "requested_bond_dimension": 512,
+      "energy": -7.532864647887113,
+      "extrapolation": false
+    },
+    {
+      "sweep_index": 7,
+      "requested_bond_dimension": 512,
+      "energy": -7.532867443804989,
+      "extrapolation": false
+    },
+    {
+      "sweep_index": 8,
+      "requested_bond_dimension": 512,
+      "energy": -7.532866057423188,
+      "extrapolation": false
+    },
+    {
+      "sweep_index": 9,
+      "requested_bond_dimension": 512,
+      "energy": -7.532867935808657,
+      "extrapolation": false
+    },
+    {
+      "sweep_index": 10,
+      "requested_bond_dimension": 409,
+      "energy": -7.532667272235418,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 11,
+      "requested_bond_dimension": 409,
+      "energy": -7.532672118210712,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 12,
+      "requested_bond_dimension": 409,
+      "energy": -7.532669676015598,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 13,
+      "requested_bond_dimension": 409,
+      "energy": -7.532672343944732,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 14,
+      "requested_bond_dimension": 327,
+      "energy": -7.532376027303652,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 15,
+      "requested_bond_dimension": 327,
+      "energy": -7.532384020321526,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 16,
+      "requested_bond_dimension": 327,
+      "energy": -7.532380910523205,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 17,
+      "requested_bond_dimension": 327,
+      "energy": -7.532385431217026,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 18,
+      "requested_bond_dimension": 327,
+      "energy": -7.532381179459495,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 19,
+      "requested_bond_dimension": 327,
+      "energy": -7.532385498119037,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 20,
+      "requested_bond_dimension": 262,
+      "energy": -7.531949518402598,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 21,
+      "requested_bond_dimension": 262,
+      "energy": -7.531961671320136,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 22,
+      "requested_bond_dimension": 262,
+      "energy": -7.531957270221245,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 23,
+      "requested_bond_dimension": 262,
+      "energy": -7.531963718292932,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 24,
+      "requested_bond_dimension": 262,
+      "energy": -7.53195746257801,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 25,
+      "requested_bond_dimension": 262,
+      "energy": -7.531963758551946,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 26,
+      "requested_bond_dimension": 209,
+      "energy": -7.531328055289368,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 27,
+      "requested_bond_dimension": 209,
+      "energy": -7.531344699316545,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 28,
+      "requested_bond_dimension": 209,
+      "energy": -7.531338599072846,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 29,
+      "requested_bond_dimension": 209,
+      "energy": -7.5313492274394775,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 30,
+      "requested_bond_dimension": 209,
+      "energy": -7.531339071536436,
+      "extrapolation": true
+    },
+    {
+      "sweep_index": 31,
+      "requested_bond_dimension": 209,
+      "energy": -7.531349290217271,
+      "extrapolation": true
+    }
+  ],
+  "extrapolation": {
+    "source": "auto",
+    "skipped": false,
+    "complete": true,
+    "energy": -7.533184282872757,
+    "error": 6.326941281997733e-05,
+    "slope": 5.9255135076041885,
+    "r_squared": 0.9981247800364906,
+    "points": [
+      {
+        "bond_dim": 512,
+        "retained_bond_dim": 512,
+        "energy": -7.532867935808657,
+        "discarded_fraction": 5.657732453986441e-05,
+        "sweeps": 10,
+        "residual": -1.8902636685247387e-05
+      },
+      {
+        "bond_dim": 409,
+        "retained_bond_dim": 409,
+        "energy": -7.532672343944732,
+        "discarded_fraction": 8.780797896812974e-05,
+        "sweeps": 4,
+        "residual": -8.368437426575781e-06
+      },
+      {
+        "bond_dim": 327,
+        "retained_bond_dim": 327,
+        "energy": -7.532385498119037,
+        "discarded_fraction": 0.0001327509958522174,
+        "sweeps": 6,
+        "residual": 1.2166934649116001e-05
+      },
+      {
+        "bond_dim": 262,
+        "retained_bond_dim": 262,
+        "energy": -7.531963758551946,
+        "discarded_fraction": 0.00019927342862507882,
+        "sweeps": 6,
+        "residual": 3.9726927786531974e-05
+      },
+      {
+        "bond_dim": 209,
+        "retained_bond_dim": 209,
+        "energy": -7.531349290217271,
+        "discarded_fraction": 0.00031383194746323746,
+        "sweeps": 6,
+        "residual": -2.4622788325601164e-05
+      }
+    ]
+  }
+}

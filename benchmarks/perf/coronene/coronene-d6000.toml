@@ -1,0 +1,20 @@
+[input]
+fcidump = "../../../tests/data/coronene-cas24-24-pm-fiedler-8fold.fcidump"
+
+[system]
+spin_twice = 0
+
+[dmrg.bond_dims]
+max = [6000]
+min = [6000]
+discarded_weight_cutoff = 0.0
+
+[dmrg.sweeps]
+max = 1
+
+[dmrg.execution]
+backend = "cuda"
+max_memory = 320000
+
+[output]
+verbosity = "timing"

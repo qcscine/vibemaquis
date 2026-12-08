@@ -1,0 +1,5738 @@
+{
+ "systems": {
+  "benzene_pi": {
+   "description": "Benzene pi space (AVAS C 2pz), CAS(6,6)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/benzene_pi.fcidump",
+   "sha256": "af0331ba50a2772ea6be6157458d716e512bb68751b0aedfcfe5024475992517",
+   "norb": 6,
+   "nelec": 6,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -230.72129189816263,
+    "spin_twice": 0,
+    "basis": "cc-pvdz",
+    "ncore": 18,
+    "active_space": "avas C 2pz"
+   },
+   "expect_ground_spin": 0,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -230.79097783926352,
+     "s2": 6.052479929605978e-14,
+     "residual": 9.309139641033229e-07,
+     "converged": true,
+     "next_energy": -230.57964500766803,
+     "nroots": 4,
+     "ndet": 400,
+     "seconds": 0.7430625550914556,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.052479929605978e-14
+      },
+      "residual": {
+       "pass": true,
+       "value": 9.309139641033229e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -230.79097783926403
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -230.79097783926403
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -230.79097783926358
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -230.72129189816263
+      }
+     }
+    },
+    "2": {
+     "energy": -230.62739539286972,
+     "s2": 2.000000000000054,
+     "residual": 1.1968987460692128e-06,
+     "converged": true,
+     "next_energy": -230.57681601643844,
+     "nroots": 4,
+     "ndet": 225,
+     "seconds": 0.3239075189922005,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.000000000000054
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.1968987460692128e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -230.62739539287094
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -230.62739539287094
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -230.62739539286977
+      }
+     }
+    },
+    "4": {
+     "energy": -230.42259805987104,
+     "s2": 5.999999999999999,
+     "residual": 1.798023496963005e-08,
+     "converged": true,
+     "next_energy": -230.34474847166874,
+     "nroots": 4,
+     "ndet": 36,
+     "seconds": 0.07245352887548506,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 5.999999999999999
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.798023496963005e-08
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -230.42259805987104
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -230.42259805987104
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -230.42259805987104
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "c2_cas44": {
+   "description": "C2 CAS(4,4) (tracked fixture)",
+   "tier": "exact",
+   "fcidump": "tests/data/c2-ccpvdz-cas44.fcidump",
+   "sha256": "a563ed914f1a44e00a27ae8d70f7e174511a70df97055421d695782866a8644e",
+   "norb": 4,
+   "nelec": 4,
+   "ms2": 0,
+   "scf": null,
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -75.43610188472236,
+     "s2": 4.610957938382632e-15,
+     "residual": 1.647708285300013e-07,
+     "converged": true,
+     "next_energy": -75.42111253266127,
+     "nroots": 4,
+     "ndet": 36,
+     "seconds": 0.05284210620447993,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 4.610957938382632e-15
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.647708285300013e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.4361018847224
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.47068859366283
+      }
+     }
+    },
+    "2": {
+     "energy": -75.47068859366283,
+     "s2": 1.9999999999999987,
+     "residual": 3.3434641709253012e-15,
+     "converged": true,
+     "next_energy": -75.4556992416017,
+     "nroots": 4,
+     "ndet": 16,
+     "seconds": 0.016283198725432158,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.9999999999999987
+      },
+      "residual": {
+       "pass": true,
+       "value": 3.3434641709253012e-15
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.47068859366283
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.47068859366283
+      }
+     }
+    },
+    "4": {
+     "energy": -75.26598357164004,
+     "s2": 6.0,
+     "residual": 5.329070518200751e-15,
+     "converged": true,
+     "next_energy": null,
+     "nroots": 1,
+     "ndet": 1,
+     "seconds": 0.0013798931613564491,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.0
+      },
+      "residual": {
+       "pass": true,
+       "value": 5.329070518200751e-15
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.26598357164004
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.26598357164004
+      },
+      "closed_form": {
+       "pass": true,
+       "energy": -75.26598357164004
+      }
+     }
+    }
+   },
+   "generated": "2026-10-29"
+  },
+  "c2_cas66": {
+   "description": "C2 CAS(6,6) (tracked fixture)",
+   "tier": "exact",
+   "fcidump": "tests/data/c2-ccpvdz-cas66.fcidump",
+   "sha256": "4bf38227f2913b4163e271cbabe290fd593dd460d3d1e21a05ad88c1aa6dda64",
+   "norb": 6,
+   "nelec": 6,
+   "ms2": 0,
+   "scf": null,
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -75.53747862314829,
+     "s2": 9.434776592343679e-13,
+     "residual": 2.6735305982234424e-06,
+     "converged": true,
+     "next_energy": -75.47661224922098,
+     "nroots": 4,
+     "ndet": 400,
+     "seconds": 1.168811809271574,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 9.434776592343679e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.6735305982234424e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.53747862315606
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.53747862315606
+      }
+     }
+    },
+    "2": {
+     "energy": -75.52200090699797,
+     "s2": 2.000000000000198,
+     "residual": 1.3058861438687565e-06,
+     "converged": true,
+     "next_energy": -75.52200090699425,
+     "nroots": 4,
+     "ndet": 225,
+     "seconds": 0.5956551698036492,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.000000000000198
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.3058861438687565e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.52200090699915
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.52200090699915
+      }
+     }
+    },
+    "4": {
+     "energy": -75.32130962135385,
+     "s2": 6.000000000000001,
+     "residual": 1.0621088417313953e-07,
+     "converged": true,
+     "next_energy": -75.29388574516004,
+     "nroots": 4,
+     "ndet": 36,
+     "seconds": 0.1422925442457199,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000001
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.0621088417313953e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.32130962135388
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.32130962135388
+      }
+     }
+    }
+   },
+   "generated": "2026-10-29"
+  },
+  "c2_cas88": {
+   "description": "C2 CAS(8,8) (tracked fixture)",
+   "tier": "exact",
+   "fcidump": "tests/data/c2-ccpvdz-cas88.fcidump",
+   "sha256": "374ecd1e4b08a211426025729bace4bff4296bf949d90735e240a469b8837c96",
+   "norb": 8,
+   "nelec": 8,
+   "ms2": 0,
+   "scf": null,
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -75.55289529245992,
+     "s2": 8.617853056398505e-14,
+     "residual": 1.426629425636704e-06,
+     "converged": true,
+     "next_energy": -75.49006474310877,
+     "nroots": 4,
+     "ndet": 4900,
+     "seconds": 4.722253701183945,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 8.617853056398505e-14
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.426629425636704e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -75.55289529246124
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.55289529246124
+      }
+     }
+    },
+    "2": {
+     "energy": -75.53649090023558,
+     "s2": 2.000000000000096,
+     "residual": 1.2209541395532428e-06,
+     "converged": true,
+     "next_energy": -75.53649090023468,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 3.12653865898028,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.000000000000096
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.2209541395532428e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.53649090023623
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.53649090023623
+      }
+     }
+    },
+    "4": {
+     "energy": -75.3517513284406,
+     "s2": 6.000000000000368,
+     "residual": 2.6821618126637887e-06,
+     "converged": true,
+     "next_energy": -75.31691998865321,
+     "nroots": 4,
+     "ndet": 784,
+     "seconds": 5.403128976933658,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000368
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.6821618126637887e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.35175132844388
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.35175132844388
+      }
+     }
+    }
+   },
+   "generated": "2026-10-29"
+  },
+  "c_atom_cas4_8": {
+   "description": "C atom, ROHF triplet orbitals, CAS(4,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/c_atom_cas4_8.fcidump",
+   "sha256": "bae7671dbddea5b38a08e9159952291c275d27319e14bff5613d3512019ec245",
+   "norb": 8,
+   "nelec": 4,
+   "ms2": 0,
+   "scf": {
+    "method": "ROHF",
+    "energy": -37.682417881458754,
+    "spin_twice": 2,
+    "basis": "cc-pvdz",
+    "ncore": 1,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 2,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -37.66564260812906,
+     "s2": 5.995569022270959e-13,
+     "residual": 2.8112118519869757e-06,
+     "converged": true,
+     "next_energy": -37.66560145912574,
+     "nroots": 4,
+     "ndet": 784,
+     "seconds": 0.3355477729346603,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 5.995569022270959e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.8112118519869757e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -37.665642608137354
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -37.721563114285885
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -37.66564260812966
+      }
+     }
+    },
+    "2": {
+     "energy": -37.72156311428433,
+     "s2": 2.000000000000474,
+     "residual": 2.186680540735881e-06,
+     "converged": true,
+     "next_energy": -37.721563114284024,
+     "nroots": 4,
+     "ndet": 448,
+     "seconds": 0.32333725690841675,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.000000000000474
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.186680540735881e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -37.721563114285885
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -37.721563114285885
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -37.7215631142848
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -37.682417881458754
+      }
+     }
+    },
+    "4": {
+     "energy": -37.60416206339457,
+     "s2": 5.999999999999999,
+     "residual": 1.8297166630496377e-07,
+     "converged": true,
+     "next_energy": -36.93156379571153,
+     "nroots": 4,
+     "ndet": 70,
+     "seconds": 0.14809518912807107,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 5.999999999999999
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.8297166630496377e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -37.60416206339458
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -37.60416206339458
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -37.604162063394554
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "ch2_cas66": {
+   "description": "Triplet methylene, ROHF orbitals, CAS(6,6)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/ch2_cas66.fcidump",
+   "sha256": "7c1133f190363bfac02fd28b1693b6df96ea21e643851d16f1192978c948f55d",
+   "norb": 6,
+   "nelec": 6,
+   "ms2": 0,
+   "scf": {
+    "method": "ROHF",
+    "energy": -38.92139257377595,
+    "spin_twice": 2,
+    "basis": "cc-pvdz",
+    "ncore": 1,
+    "casci_energy": -38.92780248800234,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 2,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -38.87316108548151,
+     "s2": 8.865103678118027e-14,
+     "residual": 1.1707779237353897e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 400,
+     "seconds": 1.8380185801070184,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 8.865103678118027e-14
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.1707779237353897e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -38.87316108548208
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -38.927802488002435
+      }
+     }
+    },
+    "2": {
+     "energy": -38.927802488001895,
+     "s2": 2.0000000000000626,
+     "residual": 1.0112883825224732e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 225,
+     "seconds": 0.7021339929196984,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000000626
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.0112883825224732e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -38.927802488002435
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -38.927802488002435
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -38.92780248800234
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -38.92139257377595
+      }
+     }
+    },
+    "4": {
+     "energy": -38.47875339786677,
+     "s2": 6.000000000000001,
+     "residual": 2.535865474356857e-09,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 36,
+     "seconds": 0.5026721050962806,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000001
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.535865474356857e-09
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -38.478753397866754
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -38.478753397866754
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "cn_cas9_8": {
+   "description": "CN radical at 1.1718 A, ROHF doublet orbitals, valence CAS(9,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/cn_cas9_8.fcidump",
+   "sha256": "15be8848b6d19253217f1827602f74ada049e9c332e4bc16b4c506c4138c67ae",
+   "norb": 8,
+   "nelec": 9,
+   "ms2": 1,
+   "scf": {
+    "method": "ROHF",
+    "energy": -92.19607781752192,
+    "spin_twice": 1,
+    "basis": "cc-pvdz",
+    "ncore": 2,
+    "casci_energy": -92.28135653882899,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 1,
+   "warnings": [],
+   "spins": {
+    "1": {
+     "energy": -92.28135653882688,
+     "s2": 0.7500000000002455,
+     "residual": 2.2912290379464305e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 3920,
+     "seconds": 2.205634083133191,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 0.7500000000002455
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.2912290379464305e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -92.28135653882914
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -92.28135653882914
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -92.28135653882899
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -92.19607781752192
+      }
+     }
+    },
+    "3": {
+     "energy": -92.05025243969405,
+     "s2": 3.750000000000261,
+     "residual": 2.2172859393582994e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 1568,
+     "seconds": 1.5999164141248912,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 3.750000000000261
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.2172859393582994e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -92.05025243969791
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -92.05025243969791
+      }
+     }
+    },
+    "5": {
+     "energy": -91.80893528811451,
+     "s2": 8.749999999999988,
+     "residual": 5.280412642295976e-07,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 224,
+     "seconds": 1.3228189090732485,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 8.749999999999988
+      },
+      "residual": {
+       "pass": true,
+       "value": 5.280412642295976e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -91.80893528811467
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -91.80893528811467
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "co2plus_cas7_5": {
+   "description": "Co2+ ion, ROHF quartet orbitals, 3d shell CAS(7,5)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/co2plus_cas7_5.fcidump",
+   "sha256": "3ff52472374d8a9ceb8536a98844a9e32428bfce1fc4f29c6201d28b00eaf918",
+   "norb": 5,
+   "nelec": 7,
+   "ms2": 1,
+   "scf": {
+    "method": "ROHF",
+    "energy": -1380.5995421065995,
+    "spin_twice": 3,
+    "basis": "cc-pvdz",
+    "ncore": 9,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 3,
+   "warnings": [],
+   "spins": {
+    "1": {
+     "energy": -1380.5072707389577,
+     "s2": 0.7500000000000004,
+     "residual": 5.150588276806753e-13,
+     "converged": true,
+     "next_energy": -1380.5072707388906,
+     "nroots": 16,
+     "ndet": 50,
+     "seconds": 3.390881588915363,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 0.7500000000000004
+      },
+      "residual": {
+       "pass": true,
+       "value": 5.150588276806753e-13
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -1380.5072707389577
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -1380.5995421066011
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -1380.5072707389581
+      }
+     }
+    },
+    "3": {
+     "energy": -1380.5995421066011,
+     "s2": 3.7500000000000004,
+     "residual": 2.132259942851218e-14,
+     "converged": true,
+     "next_energy": -1380.5941112735507,
+     "nroots": 4,
+     "ndet": 10,
+     "seconds": 0.014096764847636223,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 3.7500000000000004
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.132259942851218e-14
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -1380.5995421066011
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -1380.5995421066011
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -1380.5995421066016
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -1380.5995421065995
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "cr2_cas12_12": {
+   "description": "Cr2 at 1.6788 A, RHF orbitals, CAS(12,12)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/cr2_cas12_12.fcidump",
+   "sha256": "6e64c58f9e6e660a19d9a29c62795da7b4a088df053a58cffc26d0976c56ac85",
+   "norb": 12,
+   "nelec": 12,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -2085.9183397353295,
+    "spin_twice": 0,
+    "basis": "cc-pvdz",
+    "ncore": 18,
+    "casci_energy": -2085.937202353456,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -2085.937202353455,
+     "s2": 3.610944668773105e-13,
+     "residual": 2.4958123526581e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 853776,
+     "seconds": 93.47906726785004,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 3.610944668773105e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.4958123526581e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -2085.9372023534556
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -2085.9372023534556
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -2085.937202353456
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -2085.9183397353295
+      }
+     }
+    },
+    "2": {
+     "energy": -2085.8796211352565,
+     "s2": 2.0000000000003837,
+     "residual": 2.6115470686064684e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 627264,
+     "seconds": 140.6048982408829,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000003837
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.6115470686064684e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -2085.8796211352596
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -2085.8796211352596
+      }
+     }
+    },
+    "4": {
+     "energy": -2085.740711877963,
+     "s2": 6.000000000000303,
+     "residual": 2.3781253603113022e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 245025,
+     "seconds": 38.71219328395091,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000303
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.3781253603113022e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -2085.740711877964
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -2085.740711877964
+      }
+     }
+    },
+    "12": {
+     "energy": -2082.422822091945,
+     "s2": 42.0,
+     "residual": 2.1671553440683056e-13,
+     "converged": true,
+     "nroots": 1,
+     "ndet": 1,
+     "seconds": 0.9995788051746786,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 42.0
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.1671553440683056e-13
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -2082.422822091945
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -2082.422822091945
+      },
+      "closed_form": {
+       "pass": true,
+       "energy": -2082.422822091945
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "f_atom_cas9_5": {
+   "description": "F atom, every electron in 1s2s2p: one hole, CAS(9,5)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/f_atom_cas9_5.fcidump",
+   "sha256": "9fc90a0d8ee34cfcecb5a140cee8d058c6bce7748cfc5e27a01f34d8439787c9",
+   "norb": 5,
+   "nelec": 9,
+   "ms2": 1,
+   "scf": {
+    "method": "ROHF",
+    "energy": -99.37186194012058,
+    "spin_twice": 1,
+    "basis": "cc-pvdz",
+    "ncore": 0,
+    "casci_energy": -99.37186194012051,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "1": {
+     "energy": -99.37186194012054,
+     "s2": 0.75,
+     "residual": 1.4122240808365136e-13,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 5,
+     "seconds": 0.016017964109778404,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 0.75
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.4122240808365136e-13
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -99.37186194012054
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -99.37186194012054
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -99.37186194012051
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -99.37186194012058
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "fe2plus_cas6_5": {
+   "description": "Fe2+ ion, ROHF quintet orbitals, 3d shell CAS(6,5)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/fe2plus_cas6_5.fcidump",
+   "sha256": "97d95a26feec85598f128ff17b6772b60bbee865ffb986036ebc79b47eaa03f9",
+   "norb": 5,
+   "nelec": 6,
+   "ms2": 0,
+   "scf": {
+    "method": "ROHF",
+    "energy": -1261.6565596867513,
+    "spin_twice": 4,
+    "basis": "cc-pvdz",
+    "ncore": 9,
+    "casci_energy": -1261.6565596867513,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 4,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -1261.4998640068306,
+     "s2": 5.2342893213677186e-27,
+     "residual": 1.621209617801226e-13,
+     "converged": true,
+     "nroots": 32,
+     "ndet": 100,
+     "seconds": 454.8331044460647,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 5.2342893213677186e-27
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.621209617801226e-13
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -1261.4998640068306
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -1261.6565596867524
+      }
+     }
+    },
+    "2": {
+     "energy": -1261.5500303378021,
+     "s2": 2.0000000000000004,
+     "residual": 4.267516653757468e-07,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 50,
+     "seconds": 11.31565336510539,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000000004
+      },
+      "residual": {
+       "pass": true,
+       "value": 4.267516653757468e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -1261.5500303378194
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -1261.6565596867524
+      }
+     }
+    },
+    "4": {
+     "energy": -1261.6565596867524,
+     "s2": 6.000000000000001,
+     "residual": 7.105427361565251e-14,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 5,
+     "seconds": 1.8962056660093367,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000001
+      },
+      "residual": {
+       "pass": true,
+       "value": 7.105427361565251e-14
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -1261.6565596867524
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -1261.6565596867524
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -1261.6565596867513
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -1261.6565596867513
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h10_ring_r2.0": {
+   "description": "H10 ring, 2.0 bohr, STO-3G full space",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/h10_ring_r2.0.fcidump",
+   "sha256": "50c379f84fcf9d59c2aa07843a35c47606cd5dedd5c022ac27ec16ce5d1ae934",
+   "norb": 10,
+   "nelec": 10,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -5.209371064628188,
+    "spin_twice": 0,
+    "basis": "sto-3g",
+    "ncore": 0,
+    "casci_energy": -5.36931272486507,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 0,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -5.369312724863292,
+     "s2": 3.168873094436738e-13,
+     "residual": 2.725230383371559e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 63504,
+     "seconds": 40.417281528003514,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 3.168873094436738e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.725230383371559e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -5.369312724864255
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -5.369312724864255
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -5.36931272486507
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -5.209371064628188
+      }
+     }
+    },
+    "2": {
+     "energy": -5.161479302191424,
+     "s2": 2.0000000000001226,
+     "residual": 2.2397109026163815e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 44100,
+     "seconds": 24.639791532885283,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000001226
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.2397109026163815e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -5.1614793021911325
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -5.1614793021911325
+      }
+     }
+    },
+    "10": {
+     "energy": -2.816114766438499,
+     "s2": 30.0,
+     "residual": 0.0,
+     "converged": true,
+     "nroots": 1,
+     "ndet": 1,
+     "seconds": 0.8818507289979607,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 30.0
+      },
+      "residual": {
+       "pass": true,
+       "value": 0.0
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -2.816114766438494
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -2.816114766438494
+      },
+      "closed_form": {
+       "pass": true,
+       "energy": -2.8161147664384725
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h12_chain_r2.5": {
+   "description": "Linear H12, 2.5 bohr, STO-3G full space",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/h12_chain_r2.5.fcidump",
+   "sha256": "304b4d32778d8aefd994c775e2fb20494cbbe86ce6bae3a09a91724e1df3afb9",
+   "norb": 12,
+   "nelec": 12,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -5.822183612681199,
+    "spin_twice": 0,
+    "basis": "sto-3g",
+    "ncore": 0,
+    "casci_energy": -6.174523585184362,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 0,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -6.174523585185009,
+     "s2": 1.7593042674107732e-15,
+     "residual": 2.553374085059547e-07,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 853776,
+     "seconds": 420.80000522895716,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.7593042674107732e-15
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.553374085059547e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -6.17452358518454
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -6.17452358518454
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -6.174523585184362
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -5.822183612681199
+      }
+     }
+    },
+    "2": {
+     "energy": -6.127504874555848,
+     "s2": 1.9999999999999991,
+     "residual": 5.613975829417949e-07,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 627264,
+     "seconds": 259.7459205358755,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.9999999999999991
+      },
+      "residual": {
+       "pass": true,
+       "value": 5.613975829417949e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -6.12750487455394
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -6.12750487455394
+      }
+     }
+    },
+    "4": {
+     "energy": -5.982405382766851,
+     "s2": 5.99999999999997,
+     "residual": 5.358986030224948e-07,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 245025,
+     "seconds": 258.18960524583235,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 5.99999999999997
+      },
+      "residual": {
+       "pass": true,
+       "value": 5.358986030224948e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -5.982405382766748
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -5.982405382766748
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h14_chain_r1.8": {
+   "description": "Linear H14, 1.8 bohr, STO-3G full space",
+   "tier": "truncated",
+   "fcidump": "benchmarks/accuracy/data/h14_chain_r1.8.fcidump",
+   "sha256": "64e9587866af6f3396f99f1ddaf10e88072373b7cde1b19412d012fd4443aec4",
+   "norb": 14,
+   "nelec": 14,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -7.319531933169138,
+    "spin_twice": 0,
+    "basis": "sto-3g",
+    "ncore": 0,
+    "casci_energy": -7.53319415930623,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 0,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -7.533194159305339,
+     "s2": 9.962292311301057e-14,
+     "residual": 2.2145680505463116e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 11778624,
+     "seconds": 1305.2585378808435,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 9.962292311301057e-14
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.2145680505463116e-06
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -7.53319415930623
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -7.319531933169138
+      }
+     }
+    },
+    "2": {
+     "energy": -7.436703437982189,
+     "s2": 2.0000000000000044,
+     "residual": 3.6297901631671024e-07,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 9018009,
+     "seconds": 1172.56150339311,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000000044
+      },
+      "residual": {
+       "pass": true,
+       "value": 3.6297901631671024e-07
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h2o_1.5re_cas88": {
+   "description": "H2O with both O-H bonds at 1.5 times equilibrium, CAS(8,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/h2o_1.5re_cas88.fcidump",
+   "sha256": "dd0b9315cc7951a1db4163f41835a4c4ff0607988348c4c1e4fd5c881ab63c49",
+   "norb": 8,
+   "nelec": 8,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -75.81957022242308,
+    "spin_twice": 0,
+    "basis": "cc-pvdz",
+    "ncore": 1,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -75.91563159312959,
+     "s2": 2.0856909195998183e-13,
+     "residual": 1.8804325648953087e-06,
+     "converged": true,
+     "next_energy": -75.78444280984462,
+     "nroots": 4,
+     "ndet": 4900,
+     "seconds": 0.40464561711996794,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0856909195998183e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.8804325648953087e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -75.91563159313156
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.91563159313156
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -75.9156315931298
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -75.81957022242308
+      }
+     }
+    },
+    "2": {
+     "energy": -75.80018225103296,
+     "s2": 2.0000000000001505,
+     "residual": 1.9228105938708357e-06,
+     "converged": true,
+     "next_energy": -75.76455627051098,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 0.27984963706694543,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000001505
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.9228105938708357e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.80018225103555
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.80018225103555
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -75.8001822510331
+      }
+     }
+    },
+    "4": {
+     "energy": -75.6122243900685,
+     "s2": 6.000000000000282,
+     "residual": 2.572686848397582e-06,
+     "converged": true,
+     "next_energy": -75.5965606670415,
+     "nroots": 4,
+     "ndet": 784,
+     "seconds": 0.19192709913477302,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000282
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.572686848397582e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.6122243900711
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.6122243900711
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -75.61222439006879
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h2o_2.5re_cas88": {
+   "description": "H2O with both O-H bonds at 2.5 times equilibrium, CAS(8,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/h2o_2.5re_cas88.fcidump",
+   "sha256": "e3294d6a19e6300ea51e0d2e6db48abecce854a9a6e6cae9aee2b83b5f65a3ef",
+   "norb": 8,
+   "nelec": 8,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -75.45393049942138,
+    "spin_twice": 0,
+    "basis": "cc-pvdz",
+    "ncore": 1,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -75.76559820800105,
+     "s2": 1.827531164033106e-14,
+     "residual": 7.138286390723368e-07,
+     "converged": true,
+     "next_energy": -75.75339465940314,
+     "nroots": 4,
+     "ndet": 4900,
+     "seconds": 0.7585460301488638,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.827531164033106e-14
+      },
+      "residual": {
+       "pass": true,
+       "value": 7.138286390723368e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -75.7655982080015
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.7655982080015
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -75.76559820800108
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -75.45393049942138
+      }
+     }
+    },
+    "2": {
+     "energy": -75.75957860931229,
+     "s2": 2.0000000000001195,
+     "residual": 1.556600170426338e-06,
+     "converged": true,
+     "next_energy": -75.75518809238207,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 0.7931126190815121,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000001195
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.556600170426338e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.75957860931426
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.75957860931426
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -75.75957860931243
+      }
+     }
+    },
+    "4": {
+     "energy": -75.74990213385065,
+     "s2": 6.000000000000076,
+     "residual": 1.675219512435144e-06,
+     "converged": true,
+     "next_energy": -75.74540238232981,
+     "nroots": 4,
+     "ndet": 784,
+     "seconds": 0.24762672604992986,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000076
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.675219512435144e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.7499021338518
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.7499021338518
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -75.74990213385075
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h2o_2re_cas88": {
+   "description": "H2O with both O-H bonds doubled, CAS(8,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/h2o_2re_cas88.fcidump",
+   "sha256": "6ace78f305bf7d828822df9bae7dc43721e9c7f849bec45d4985248a527afd05",
+   "norb": 8,
+   "nelec": 8,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -75.60337202462507,
+    "spin_twice": 0,
+    "basis": "cc-pvdz",
+    "ncore": 1,
+    "casci_energy": -75.79771015871503,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -75.797710158713,
+     "s2": 8.732288379584092e-14,
+     "residual": 1.400577533934286e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 4900,
+     "seconds": 2.7565254310611635,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 8.732288379584092e-14
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.400577533934286e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -75.79771015871465
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.79771015871465
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -75.79771015871503
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -75.60337202462507
+      }
+     }
+    },
+    "2": {
+     "energy": -75.76050678196285,
+     "s2": 2.000000000000205,
+     "residual": 2.201144017764856e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 2.561703517101705,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.000000000000205
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.201144017764856e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.76050678197066
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.76050678197066
+      }
+     }
+    },
+    "4": {
+     "energy": -75.71626549765008,
+     "s2": 6.00000000000041,
+     "residual": 2.746234533164113e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 784,
+     "seconds": 0.6801846260204911,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.00000000000041
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.746234533164113e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.7162654976525
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.7162654976525
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h2o_3.0re_cas88": {
+   "description": "H2O with both O-H bonds at 3.0 times equilibrium, CAS(8,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/h2o_3.0re_cas88.fcidump",
+   "sha256": "d44eea4d64bddd42efc5f68750b59c952e69a94e840f444e7cbcedbe840482c0",
+   "norb": 8,
+   "nelec": 8,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -75.35410399220181,
+    "spin_twice": 0,
+    "basis": "cc-pvdz",
+    "ncore": 1,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -75.76298229205626,
+     "s2": 3.4237493565315803e-15,
+     "residual": 2.912835439075655e-07,
+     "converged": true,
+     "next_energy": -75.75673032132427,
+     "nroots": 4,
+     "ndet": 4900,
+     "seconds": 1.212041610153392,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 3.4237493565315803e-15
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.912835439075655e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -75.76298229205614
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.76298229205614
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -75.76298229205626
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -75.35410399220181
+      }
+     }
+    },
+    "2": {
+     "energy": -75.76196197299859,
+     "s2": 2.000000000000009,
+     "residual": 1.160511502983618e-06,
+     "converged": true,
+     "next_energy": -75.76102133054229,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 3.1794981558341533,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.000000000000009
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.160511502983618e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.7619619729995
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.7619619729995
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -75.76196197299859
+      }
+     }
+    },
+    "4": {
+     "energy": -75.76003419588585,
+     "s2": 6.000000000000261,
+     "residual": 2.450017991550649e-06,
+     "converged": true,
+     "next_energy": -75.75529009023059,
+     "nroots": 4,
+     "ndet": 784,
+     "seconds": 0.28000935609452426,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000261
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.450017991550649e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.76003419588795
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.76003419588795
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -75.76003419588609
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h2o_eq_cas88": {
+   "description": "H2O at equilibrium, CAS(8,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/h2o_eq_cas88.fcidump",
+   "sha256": "a8d64b619b9cbcc01fdef4c9f7c88759ea068ba7b54ea3b2044244753272e153",
+   "norb": 8,
+   "nelec": 8,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -76.02679869746875,
+    "spin_twice": 0,
+    "basis": "cc-pvdz",
+    "ncore": 1,
+    "casci_energy": -76.0592192219882,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 0,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -76.05921922198775,
+     "s2": 1.1438682489423242e-13,
+     "residual": 1.6273296696990582e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 4900,
+     "seconds": 4.477493207901716,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.1438682489423242e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.6273296696990582e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -76.05921922198613
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -76.05921922198613
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -76.0592192219882
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -76.02679869746875
+      }
+     }
+    },
+    "2": {
+     "energy": -75.77107932498572,
+     "s2": 2.0000000000002895,
+     "residual": 2.2613182503648893e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 7.598290611989796,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000002895
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.2613182503648893e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.77107932498706
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.77107932498706
+      }
+     }
+    },
+    "4": {
+     "energy": -75.22244468800139,
+     "s2": 6.000000000000032,
+     "residual": 1.0867360790903539e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 784,
+     "seconds": 1.9023564369417727,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000032
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.0867360790903539e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -75.22244468800167
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -75.22244468800167
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h2plus_cas1_10": {
+   "description": "H2+ at 1.06 A, one electron in every orbital: CAS(1,10)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/h2plus_cas1_10.fcidump",
+   "sha256": "ea1a348b253d99a858a2bfaf00add5390fd16b02107448c3dc645998cf000ae4",
+   "norb": 10,
+   "nelec": 1,
+   "ms2": 1,
+   "scf": {
+    "method": "HF1e",
+    "energy": -0.6002572844066534,
+    "spin_twice": 1,
+    "basis": "cc-pvdz",
+    "ncore": 0,
+    "casci_energy": -0.6002572844066543,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "1": {
+     "energy": -0.6002572844066545,
+     "s2": 0.75,
+     "residual": 6.81742622420857e-16,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 10,
+     "seconds": 0.05933184688910842,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 0.75
+      },
+      "residual": {
+       "pass": true,
+       "value": 6.81742622420857e-16
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -0.6002572844066545
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -0.6002572844066545
+      },
+      "closed_form": {
+       "pass": true,
+       "energy": -0.6002572844066545
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -0.6002572844066543
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -0.6002572844066534
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h4_square_r2.0": {
+   "description": "Square H4, 2.0 bohr, STO-3G full space",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/h4_square_r2.0.fcidump",
+   "sha256": "8892ec49447682defe51e22d31752531874fb3dc19f929b1cbfa45383f2a4e33",
+   "norb": 4,
+   "nelec": 4,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -1.7767703522342275,
+    "spin_twice": 0,
+    "basis": "sto-3g",
+    "ncore": 0,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -1.9394316128485185,
+     "s2": 1.9756245596287687e-16,
+     "residual": 3.958228908437663e-08,
+     "converged": true,
+     "next_energy": -1.7877354741805211,
+     "nroots": 4,
+     "ndet": 36,
+     "seconds": 0.03898464911617339,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.9756245596287687e-16
+      },
+      "residual": {
+       "pass": true,
+       "value": 3.958228908437663e-08
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -1.9394316128485176
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -1.9394316128485176
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -1.9394316128485185
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -1.7767703522342275
+      }
+     }
+    },
+    "2": {
+     "energy": -1.921201699003551,
+     "s2": 1.9999999999999998,
+     "residual": 1.6086493351558215e-15,
+     "converged": true,
+     "next_energy": -1.5705307616544397,
+     "nroots": 4,
+     "ndet": 16,
+     "seconds": 0.011188253993168473,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.9999999999999998
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.6086493351558215e-15
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -1.9212016990035528
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -1.9212016990035528
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -1.921201699003551
+      }
+     }
+    },
+    "4": {
+     "energy": -1.2562806543629415,
+     "s2": 6.0,
+     "residual": 0.0,
+     "converged": true,
+     "next_energy": null,
+     "nroots": 1,
+     "ndet": 1,
+     "seconds": 0.0009840948041528463,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.0
+      },
+      "residual": {
+       "pass": true,
+       "value": 0.0
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -1.2562806543629415
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -1.2562806543629415
+      },
+      "closed_form": {
+       "pass": true,
+       "energy": -1.256280654362942
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -1.256280654362942
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h6_ring_r2.0": {
+   "description": "H6 ring, 2.0 bohr, STO-3G full space",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/h6_ring_r2.0.fcidump",
+   "sha256": "98ef7932498168a8adb1b9f6b0cafcfd974305853172fc1bf93cd87e0a475084",
+   "norb": 6,
+   "nelec": 6,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -3.1407167391566295,
+    "spin_twice": 0,
+    "basis": "sto-3g",
+    "ncore": 0,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 0,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -3.228989979976018,
+     "s2": 4.8743807806408206e-14,
+     "residual": 1.0698452315171458e-06,
+     "converged": true,
+     "next_energy": -2.815749279692162,
+     "nroots": 4,
+     "ndet": 400,
+     "seconds": 0.17193576600402594,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 4.8743807806408206e-14
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.0698452315171458e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -3.2289899799764
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.2289899799764
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -3.228989979976066
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -3.1407167391566295
+      }
+     }
+    },
+    "2": {
+     "energy": -2.8989586707226858,
+     "s2": 2.0000000000002824,
+     "residual": 2.179389696327321e-06,
+     "converged": true,
+     "next_energy": -2.825391050997143,
+     "nroots": 4,
+     "ndet": 225,
+     "seconds": 0.1032877410762012,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000002824
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.179389696327321e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -2.8989586707241104
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -2.8989586707241104
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -2.8989586707229664
+      }
+     }
+    },
+    "4": {
+     "energy": -2.519110796004946,
+     "s2": 6.000000000000001,
+     "residual": 1.0244355838769282e-08,
+     "converged": true,
+     "next_energy": -2.3268220433104316,
+     "nroots": 4,
+     "ndet": 36,
+     "seconds": 0.03179793804883957,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000001
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.0244355838769282e-08
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -2.519110796004937
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -2.519110796004937
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -2.519110796004944
+      }
+     }
+    },
+    "6": {
+     "energy": -1.7709679119296453,
+     "s2": 12.0,
+     "residual": 0.0,
+     "converged": true,
+     "next_energy": null,
+     "nroots": 1,
+     "ndet": 1,
+     "seconds": 0.0013384618796408176,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 12.0
+      },
+      "residual": {
+       "pass": true,
+       "value": 0.0
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -1.7709679119296435
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -1.7709679119296435
+      },
+      "closed_form": {
+       "pass": true,
+       "energy": -1.7709679119296453
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -1.7709679119296435
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h8_chain_r1.8": {
+   "description": "Linear H8, 1.8 bohr, STO-3G full space",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/h8_chain_r1.8.fcidump",
+   "sha256": "5ce974148c50cdd3d50b53a7c8a002d538264b2fabfdc45a0d29ed8108e340b0",
+   "norb": 8,
+   "nelec": 8,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -4.193121632815352,
+    "spin_twice": 0,
+    "basis": "sto-3g",
+    "ncore": 0,
+    "casci_energy": -4.315602083297371,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 0,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -4.315602083296562,
+     "s2": 1.5647537549433847e-13,
+     "residual": 2.0830093785110642e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 4900,
+     "seconds": 1.1433374879416078,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.5647537549433847e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.0830093785110642e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -4.315602083297249
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -4.315602083297249
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -4.315602083297371
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -4.193121632815352
+      }
+     }
+    },
+    "2": {
+     "energy": -4.161564553450595,
+     "s2": 2.0000000000000293,
+     "residual": 9.82707898083142e-07,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 0.9147838328499347,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000000293
+      },
+      "residual": {
+       "pass": true,
+       "value": 9.82707898083142e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -4.161564553450877
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -4.161564553450877
+      }
+     }
+    },
+    "4": {
+     "energy": -3.679654101238902,
+     "s2": 6.000000000000084,
+     "residual": 1.8371959968052794e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 784,
+     "seconds": 0.4767774569336325,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000084
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.8371959968052794e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -3.679654101240579
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.679654101240579
+      }
+     }
+    },
+    "6": {
+     "energy": -2.882862822219354,
+     "s2": 12.000000000000005,
+     "residual": 1.7196815574775992e-07,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 64,
+     "seconds": 0.1399419428780675,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 12.000000000000005
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.7196815574775992e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -2.882862822219372
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -2.882862822219372
+      }
+     }
+    },
+    "8": {
+     "energy": -1.8585510749328806,
+     "s2": 20.0,
+     "residual": 0.0,
+     "converged": true,
+     "nroots": 1,
+     "ndet": 1,
+     "seconds": 0.003244976047426462,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 20.0
+      },
+      "residual": {
+       "pass": true,
+       "value": 0.0
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -1.8585510749328789
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -1.8585510749328789
+      },
+      "closed_form": {
+       "pass": true,
+       "energy": -1.8585510749328824
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h8_chain_r2.4": {
+   "description": "Linear H8, 2.4 bohr, STO-3G full space",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/h8_chain_r2.4.fcidump",
+   "sha256": "2b2ab58b7350c3ccc57f50a3bd17816dc20f1afac3c7b58d41a65164b7b198b1",
+   "norb": 8,
+   "nelec": 8,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -3.9360472377944795,
+    "spin_twice": 0,
+    "basis": "sto-3g",
+    "ncore": 0,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -4.15272486969638,
+     "s2": 1.4036297780379262e-14,
+     "residual": 8.006468746018732e-07,
+     "converged": true,
+     "next_energy": -3.9736161638597203,
+     "nroots": 4,
+     "ndet": 4900,
+     "seconds": 1.1409771700855345,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.4036297780379262e-14
+      },
+      "residual": {
+       "pass": true,
+       "value": 8.006468746018732e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -4.152724869696598
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -4.152724869696598
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -4.152724869696385
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -3.9360472377944795
+      }
+     }
+    },
+    "2": {
+     "energy": -4.077754496042189,
+     "s2": 2.0000000000000018,
+     "residual": 4.492517156124278e-07,
+     "converged": true,
+     "next_energy": -3.9932879853991032,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 0.9952924971003085,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000000018
+      },
+      "residual": {
+       "pass": true,
+       "value": 4.492517156124278e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -4.07775449604231
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -4.07775449604231
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -4.0777544960421945
+      }
+     }
+    },
+    "4": {
+     "energy": -3.848937171308595,
+     "s2": 6.0,
+     "residual": 5.260640112506345e-07,
+     "converged": true,
+     "next_energy": -3.7799215493937677,
+     "nroots": 4,
+     "ndet": 784,
+     "seconds": 0.301444309996441,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.0
+      },
+      "residual": {
+       "pass": true,
+       "value": 5.260640112506345e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -3.848937171308826
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.848937171308826
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -3.8489371713086094
+      }
+     }
+    },
+    "8": {
+     "energy": -3.065957849341258,
+     "s2": 20.0,
+     "residual": 0.0,
+     "converged": true,
+     "next_energy": null,
+     "nroots": 1,
+     "ndet": 1,
+     "seconds": 0.0035391950514167547,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 20.0
+      },
+      "residual": {
+       "pass": true,
+       "value": 0.0
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -3.0659578493412525
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.0659578493412525
+      },
+      "closed_form": {
+       "pass": true,
+       "energy": -3.0659578493412667
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -3.065957849341258
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h8_chain_r3.0": {
+   "description": "Linear H8, 3.0 bohr, STO-3G full space",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/h8_chain_r3.0.fcidump",
+   "sha256": "508bdc58f32a16ab6629beb5dfdb38ded00fd03cb98e40240cc082cfd558fc96",
+   "norb": 8,
+   "nelec": 8,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -3.5723473207931162,
+    "spin_twice": 0,
+    "basis": "sto-3g",
+    "ncore": 0,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -3.94474801460344,
+     "s2": 1.3895901432520339e-15,
+     "residual": 1.2840627635973917e-07,
+     "converged": true,
+     "next_energy": -3.861429281800535,
+     "nroots": 4,
+     "ndet": 4900,
+     "seconds": 1.3800681168213487,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.3895901432520339e-15
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.2840627635973917e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -3.944748014603161
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.944748014603161
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -3.9447480146034453
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -3.5723473207931162
+      }
+     }
+    },
+    "2": {
+     "energy": -3.9117213391652053,
+     "s2": 1.9999999999999916,
+     "residual": 2.837576422198093e-07,
+     "converged": true,
+     "next_energy": -3.872907015947212,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 1.6477363740559667,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.9999999999999916
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.837576422198093e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -3.9117213391653403
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.9117213391653403
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -3.911721339165209
+      }
+     }
+    },
+    "4": {
+     "energy": -3.8128119944315015,
+     "s2": 5.999999999999993,
+     "residual": 1.3592410659592382e-07,
+     "converged": true,
+     "next_energy": -3.782221026340772,
+     "nroots": 4,
+     "ndet": 784,
+     "seconds": 0.9177163399290293,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 5.999999999999993
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.3592410659592382e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -3.81281199443153
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.81281199443153
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -3.8128119944314998
+      }
+     }
+    },
+    "8": {
+     "energy": -3.492630352513525,
+     "s2": 20.0,
+     "residual": 0.0,
+     "converged": true,
+     "next_energy": null,
+     "nroots": 1,
+     "ndet": 1,
+     "seconds": 0.004774266155436635,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 20.0
+      },
+      "residual": {
+       "pass": true,
+       "value": 0.0
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -3.492630352513525
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.492630352513525
+      },
+      "closed_form": {
+       "pass": true,
+       "energy": -3.492630352513527
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -3.4926303525135234
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h8_chain_r3.6": {
+   "description": "Linear H8, 3.6 bohr (strongly correlated), STO-3G full space",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/h8_chain_r3.6.fcidump",
+   "sha256": "c7e00578f1a3269844583b99291819c6fbc18fb3c1269ae9581af84d17c6ac97",
+   "norb": 8,
+   "nelec": 8,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -3.2456092151388374,
+    "spin_twice": 0,
+    "basis": "sto-3g",
+    "ncore": 0,
+    "casci_energy": -3.8188520763371754,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 0,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -3.818852078383054,
+     "s2": 3.03004579360187e-15,
+     "residual": 2.5850905484428e-07,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 4900,
+     "seconds": 13.50413922406733,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 3.03004579360187e-15
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.5850905484428e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -3.818852078382941
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.818852078382941
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -3.8188520763371754
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -3.2456092151388374
+      }
+     }
+    },
+    "2": {
+     "energy": -3.8060075102723743,
+     "s2": 1.9999999999999911,
+     "residual": 9.074977487732752e-08,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 22.627829157048836,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.9999999999999911
+      },
+      "residual": {
+       "pass": true,
+       "value": 9.074977487732752e-08
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -3.8060075102724267
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.8060075102724267
+      }
+     }
+    },
+    "4": {
+     "energy": -3.7680114837409104,
+     "s2": 5.999999999999994,
+     "residual": 7.119238086326044e-08,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 784,
+     "seconds": 22.756230536149815,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 5.999999999999994
+      },
+      "residual": {
+       "pass": true,
+       "value": 7.119238086326044e-08
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -3.76801148374092
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.76801148374092
+      }
+     }
+    },
+    "8": {
+     "energy": -3.6480773575530674,
+     "s2": 20.0,
+     "residual": 0.0,
+     "converged": true,
+     "nroots": 1,
+     "ndet": 1,
+     "seconds": 0.003656781977042556,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 20.0
+      },
+      "residual": {
+       "pass": true,
+       "value": 0.0
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -3.6480773575530674
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.6480773575530674
+      },
+      "closed_form": {
+       "pass": true,
+       "energy": -3.6480773575530594
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h8_chain_r4.5": {
+   "description": "Linear H8, 4.5 bohr, STO-3G full space",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/h8_chain_r4.5.fcidump",
+   "sha256": "da246ebafdde0018aed4031d38f9c6f77dfdfa816c6a9ee8bd9ce4f754af687c",
+   "norb": 8,
+   "nelec": 8,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -2.8890647574136272,
+    "spin_twice": 0,
+    "basis": "sto-3g",
+    "ncore": 0,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -3.750734135642339,
+     "s2": 3.046539200539242e-16,
+     "residual": 8.0778042716143e-08,
+     "converged": true,
+     "next_energy": -3.743783216720306,
+     "nroots": 4,
+     "ndet": 4900,
+     "seconds": 12.855876201065257,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 3.046539200539242e-16
+      },
+      "residual": {
+       "pass": true,
+       "value": 8.0778042716143e-08
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -3.75073413563729
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.75073413563729
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -3.7507341356423396
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -2.8890647574136272
+      }
+     }
+    },
+    "2": {
+     "energy": -3.7481004002405354,
+     "s2": 2.000000000000001,
+     "residual": 8.374741942237072e-08,
+     "converged": true,
+     "next_energy": -3.7449019232304193,
+     "nroots": 16,
+     "ndet": 3136,
+     "seconds": 42.67705641197972,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.000000000000001
+      },
+      "residual": {
+       "pass": true,
+       "value": 8.374741942237072e-08
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -3.7481004002405958
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.7481004002405958
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -3.748100400240536
+      }
+     }
+    },
+    "4": {
+     "energy": -3.7403674426223676,
+     "s2": 6.000000000000001,
+     "residual": 1.0038171815760586e-06,
+     "converged": true,
+     "next_energy": -3.7379165094227624,
+     "nroots": 4,
+     "ndet": 784,
+     "seconds": 1.5846354130189866,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000001
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.0038171815760586e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -3.74036744271231
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.74036744271231
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -3.7403674426223716
+      }
+     }
+    },
+    "8": {
+     "energy": -3.716234606029061,
+     "s2": 20.0,
+     "residual": 0.0,
+     "converged": true,
+     "next_energy": null,
+     "nroots": 1,
+     "ndet": 1,
+     "seconds": 0.0017039950471371412,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 20.0
+      },
+      "residual": {
+       "pass": true,
+       "value": 0.0
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -3.7162346060290594
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.7162346060290594
+      },
+      "closed_form": {
+       "pass": true,
+       "energy": -3.716234606029054
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -3.716234606029059
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "h8_ring_r2.0": {
+   "description": "H8 ring, 2.0 bohr, STO-3G full space",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/h8_ring_r2.0.fcidump",
+   "sha256": "0ba3d567607d3f57c8aa7759cfae0f8c2f6912dcb641b06aef50289489b946e2",
+   "norb": 8,
+   "nelec": 8,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -3.994356912525584,
+    "spin_twice": 0,
+    "basis": "sto-3g",
+    "ncore": 0,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -4.184238991189236,
+     "s2": 1.2591452254574543e-13,
+     "residual": 1.636468486649768e-06,
+     "converged": true,
+     "next_energy": -4.099081759649259,
+     "nroots": 4,
+     "ndet": 4900,
+     "seconds": 0.48668089718557894,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.2591452254574543e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.636468486649768e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -4.184238991189336
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -4.184238991189336
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -4.184238991189371
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -3.994356912525584
+      }
+     }
+    },
+    "2": {
+     "energy": -4.152195818224882,
+     "s2": 2.0000000000001723,
+     "residual": 2.4311129208720375e-06,
+     "converged": true,
+     "next_energy": -3.9029358886620713,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 0.49376432807184756,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000001723
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.4311129208720375e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -4.152195818227215
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -4.152195818227215
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -4.1521958182250565
+      }
+     }
+    },
+    "4": {
+     "energy": -3.634862372627625,
+     "s2": 6.000000000000097,
+     "residual": 1.5788884541393774e-06,
+     "converged": true,
+     "next_energy": -3.5604661611592725,
+     "nroots": 4,
+     "ndet": 784,
+     "seconds": 0.4277734919451177,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000097
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.5788884541393774e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -3.6348623726292466
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -3.6348623726292466
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -3.634862372627728
+      }
+     }
+    },
+    "8": {
+     "energy": -2.290902959439734,
+     "s2": 20.0,
+     "residual": 0.0,
+     "converged": true,
+     "next_energy": null,
+     "nroots": 1,
+     "ndet": 1,
+     "seconds": 0.0035656180698424578,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 20.0
+      },
+      "residual": {
+       "pass": true,
+       "value": 0.0
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -2.2909029594397374
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -2.2909029594397374
+      },
+      "closed_form": {
+       "pass": true,
+       "energy": -2.290902959439734
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -2.290902959439734
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "lih_cas4_12": {
+   "description": "LiH at 1.5949 A, every electron in 12 orbitals: CAS(4,12)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/lih_cas4_12.fcidump",
+   "sha256": "591c1223637aac84475912648708c2bfcc47aceacc4bcffc725381132b5defd8",
+   "norb": 12,
+   "nelec": 4,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -7.9836152747908455,
+    "spin_twice": 0,
+    "basis": "cc-pvdz",
+    "ncore": 0,
+    "casci_energy": -7.992857380639124,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 0,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -7.992857380638912,
+     "s2": 6.900287469051798e-14,
+     "residual": 1.1126240562184616e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 4356,
+     "seconds": 3.386665305122733,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.900287469051798e-14
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.1126240562184616e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -7.99285738063922
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -7.99285738063922
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -7.992857380639124
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -7.9836152747908455
+      }
+     }
+    },
+    "2": {
+     "energy": -7.879521116247688,
+     "s2": 2.0000000000000018,
+     "residual": 3.134157013396265e-07,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 2640,
+     "seconds": 9.737811999861151,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000000018
+      },
+      "residual": {
+       "pass": true,
+       "value": 3.134157013396265e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -7.879521116247715
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -7.879521116247715
+      }
+     }
+    },
+    "4": {
+     "energy": -5.70680278812031,
+     "s2": 6.0,
+     "residual": 2.3928740954533743e-07,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 495,
+     "seconds": 1.1346589159220457,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.0
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.3928740954533743e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -5.7068027881203385
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -5.7068027881203385
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "mn2plus_cas5_5": {
+   "description": "Mn2+ ion, ROHF sextet orbitals, 3d shell CAS(5,5)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/mn2plus_cas5_5.fcidump",
+   "sha256": "757d100de5b4bfa11cfee8de2e5826eb622619bae19583dfef9f477c92a56d99",
+   "norb": 5,
+   "nelec": 5,
+   "ms2": 1,
+   "scf": {
+    "method": "ROHF",
+    "energy": -1149.1062320705983,
+    "spin_twice": 5,
+    "basis": "cc-pvdz",
+    "ncore": 9,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 5,
+   "warnings": [],
+   "spins": {
+    "1": {
+     "energy": -1148.8959294827046,
+     "s2": 0.7500000000000033,
+     "residual": 9.308217179104393e-07,
+     "converged": true,
+     "next_energy": -1148.8959294826611,
+     "nroots": 4,
+     "ndet": 100,
+     "seconds": 2.093741973862052,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 0.7500000000000033
+      },
+      "residual": {
+       "pass": true,
+       "value": 9.308217179104393e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -1148.8959294827919
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -1149.106232070598
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -1148.8959294827048
+      }
+     }
+    },
+    "3": {
+     "energy": -1148.958603467651,
+     "s2": 3.7500000000000027,
+     "residual": 1.0597406746445054e-13,
+     "converged": true,
+     "next_energy": -1148.958603467545,
+     "nroots": 4,
+     "ndet": 25,
+     "seconds": 0.02556931716389954,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 3.7500000000000027
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.0597406746445054e-13
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -1148.958603467651
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -1149.1062320705983
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -1148.9586034676513
+      }
+     }
+    },
+    "5": {
+     "energy": -1149.1062320705983,
+     "s2": 8.75,
+     "residual": 1.1013412404281553e-13,
+     "converged": true,
+     "next_energy": null,
+     "nroots": 1,
+     "ndet": 1,
+     "seconds": 0.0015785880386829376,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 8.75
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.1013412404281553e-13
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -1149.1062320705983
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -1149.1062320705983
+      },
+      "closed_form": {
+       "pass": true,
+       "energy": -1149.1062320705983
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -1149.1062320705985
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -1149.1062320705983
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "n2_1.4_cas10_8": {
+   "description": "N2 at 1.4 A, valence CAS(10,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/n2_1.4_cas10_8.fcidump",
+   "sha256": "6250112679f150694d67c67cb205d2c4878dd68e53f15951cf8b36e284f2bf1e",
+   "norb": 8,
+   "nelec": 10,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -108.7617180000685,
+    "spin_twice": 0,
+    "basis": "cc-pvdz",
+    "ncore": 2,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -108.94100062339933,
+     "s2": 1.441623364124657e-13,
+     "residual": 1.6450018977425683e-06,
+     "converged": true,
+     "next_energy": -108.71475651197039,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 0.530402610078454,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.441623364124657e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.6450018977425683e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.9410006234002
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.9410006234002
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -108.94100062339947
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -108.7617180000685
+      }
+     }
+    },
+    "2": {
+     "energy": -108.816047532785,
+     "s2": 2.0000000000005214,
+     "residual": 2.547495702869394e-06,
+     "converged": true,
+     "next_energy": -108.76249424128304,
+     "nroots": 4,
+     "ndet": 1960,
+     "seconds": 0.38429014501161873,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000005214
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.547495702869394e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.81604753278967
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.81604753278967
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -108.81604753278553
+      }
+     }
+    },
+    "4": {
+     "energy": -108.68707245421763,
+     "s2": 6.000000000000011,
+     "residual": 7.492188900302957e-07,
+     "converged": true,
+     "next_energy": -108.63592594012344,
+     "nroots": 4,
+     "ndet": 448,
+     "seconds": 0.2750394039321691,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000011
+      },
+      "residual": {
+       "pass": true,
+       "value": 7.492188900302957e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.68707245421794
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.68707245421794
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -108.68707245421766
+      }
+     }
+    },
+    "6": {
+     "energy": -108.29084128975455,
+     "s2": 11.999999999999993,
+     "residual": 2.5987391943518403e-08,
+     "converged": true,
+     "next_energy": -108.0866955809075,
+     "nroots": 4,
+     "ndet": 28,
+     "seconds": 0.03845802415162325,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 11.999999999999993
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.5987391943518403e-08
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.29084128975454
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.29084128975454
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -108.29084128975455
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "n2_1.8_cas10_8": {
+   "description": "N2 at 1.8 A, valence CAS(10,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/n2_1.8_cas10_8.fcidump",
+   "sha256": "81c7a5da97225ae56b1ebcffae1f29a1f00a554923fc009e609ee22117ae250b",
+   "norb": 8,
+   "nelec": 10,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -108.45104324034266,
+    "spin_twice": 0,
+    "basis": "cc-pvdz",
+    "ncore": 2,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -108.78918602588658,
+     "s2": 2.7936243844445157e-13,
+     "residual": 1.5073184580887932e-06,
+     "converged": true,
+     "next_energy": -108.6412209557953,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 4.414575878996402,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.7936243844445157e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.5073184580887932e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.78918602588816
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.78918602588816
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -108.78918602588686
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -108.45104324034266
+      }
+     }
+    },
+    "2": {
+     "energy": -108.76271189211771,
+     "s2": 2.000000000000213,
+     "residual": 1.6182273487926402e-06,
+     "converged": true,
+     "next_energy": -108.69532283720787,
+     "nroots": 4,
+     "ndet": 1960,
+     "seconds": 0.5844570610206574,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.000000000000213
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.6182273487926402e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.76271189211995
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.76271189211995
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -108.76271189211792
+      }
+     }
+    },
+    "4": {
+     "energy": -108.7252991637938,
+     "s2": 6.000000000000016,
+     "residual": 9.86422491295104e-07,
+     "converged": true,
+     "next_energy": -108.6462147148144,
+     "nroots": 4,
+     "ndet": 448,
+     "seconds": 0.6483245799317956,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000016
+      },
+      "residual": {
+       "pass": true,
+       "value": 9.86422491295104e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.72529916379457
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.72529916379457
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -108.72529916379384
+      }
+     }
+    },
+    "6": {
+     "energy": -108.62364420264505,
+     "s2": 12.0,
+     "residual": 3.834749690099582e-08,
+     "converged": true,
+     "next_energy": -108.29466759376187,
+     "nroots": 4,
+     "ndet": 28,
+     "seconds": 0.030792743898928165,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 12.0
+      },
+      "residual": {
+       "pass": true,
+       "value": 3.834749690099582e-08
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.62364420264505
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.62364420264505
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -108.62364420264505
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "n2_2.0_cas10_8": {
+   "description": "N2 stretched to 2.0 A, valence CAS(10,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/n2_2.0_cas10_8.fcidump",
+   "sha256": "d54bd5ab7670be6b55fdaa278ea7b47e86de33964ba5215fb41a0f9615009987",
+   "norb": 8,
+   "nelec": 10,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -108.33058275365997,
+    "spin_twice": 0,
+    "basis": "cc-pvdz",
+    "ncore": 2,
+    "casci_energy": -108.75697657249319,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -108.75697657249108,
+     "s2": 1.7274520710920953e-13,
+     "residual": 1.5972512255125629e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 20.8731095448602,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.7274520710920953e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.5972512255125629e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.75697657249407
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.75697657249407
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -108.75697657249319
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -108.33058275365997
+      }
+     }
+    },
+    "2": {
+     "energy": -108.74638678651671,
+     "s2": 2.0000000000000426,
+     "residual": 1.1282263409101002e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 1960,
+     "seconds": 11.931670079939067,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000000426
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.1282263409101002e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.74638678651772
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.74638678651772
+      }
+     }
+    },
+    "4": {
+     "energy": -108.72688152794319,
+     "s2": 6.0000000000001,
+     "residual": 1.6817945267140399e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 448,
+     "seconds": 1.1534218720626086,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.0000000000001
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.6817945267140399e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.72688152794531
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.72688152794531
+      }
+     }
+    },
+    "6": {
+     "energy": -108.68131915753777,
+     "s2": 12.0,
+     "residual": 1.0528623563548986e-08,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 28,
+     "seconds": 0.03496339311823249,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 12.0
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.0528623563548986e-08
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.68131915753777
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.68131915753777
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "n2_2.4_cas10_8": {
+   "description": "N2 at 2.4 A, valence CAS(10,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/n2_2.4_cas10_8.fcidump",
+   "sha256": "7ce20b3187f3c41eb143434f046d9b136ea157174a50e1764bc625e12d898ad4",
+   "norb": 8,
+   "nelec": 10,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -108.15351020213916,
+    "spin_twice": 0,
+    "basis": "cc-pvdz",
+    "ncore": 2,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -108.74148580598549,
+     "s2": 7.93780887047592e-14,
+     "residual": 1.551935576336453e-06,
+     "converged": true,
+     "next_energy": -108.56659474365615,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 2.8888363398145884,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 7.93780887047592e-14
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.551935576336453e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.74148580598957
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.74148580598957
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -108.74148580598558
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -108.15351020213916
+      }
+     }
+    },
+    "2": {
+     "energy": -108.73918821138116,
+     "s2": 2.0000000000000346,
+     "residual": 1.5194562828519108e-06,
+     "converged": true,
+     "next_energy": -108.64555889855039,
+     "nroots": 4,
+     "ndet": 1960,
+     "seconds": 3.788997664116323,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000000346
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.5194562828519108e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.73918821138463
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.73918821138463
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -108.73918821138119
+      }
+     }
+    },
+    "4": {
+     "energy": -108.73428995559485,
+     "s2": 6.000000000000017,
+     "residual": 8.245070572749596e-07,
+     "converged": true,
+     "next_energy": -108.64643366372695,
+     "nroots": 4,
+     "ndet": 448,
+     "seconds": 0.2721672118641436,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000017
+      },
+      "residual": {
+       "pass": true,
+       "value": 8.245070572749596e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.73428995559586
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.73428995559586
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -108.73428995559487
+      }
+     }
+    },
+    "6": {
+     "energy": -108.72563742683,
+     "s2": 11.999999999999995,
+     "residual": 7.920545163808659e-09,
+     "converged": true,
+     "next_energy": -108.33082903309506,
+     "nroots": 4,
+     "ndet": 28,
+     "seconds": 0.019034267868846655,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 11.999999999999995
+      },
+      "residual": {
+       "pass": true,
+       "value": 7.920545163808659e-09
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.72563742683002
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.72563742683002
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -108.72563742683
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "n2_3.0_cas10_8": {
+   "description": "N2 at 3.0 A, valence CAS(10,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/n2_3.0_cas10_8.fcidump",
+   "sha256": "48594d33bc0b1a64b2e4c5d7557806c6227446c91c8a9f15fc04e6d17788d31b",
+   "norb": 8,
+   "nelec": 10,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -107.99407877464637,
+    "spin_twice": 0,
+    "basis": "cc-pvdz",
+    "ncore": 2,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": null,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -108.73808880846249,
+     "s2": 1.6304254241904755e-13,
+     "residual": 1.5000699153905695e-06,
+     "converged": true,
+     "next_energy": -108.54400312180849,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 5.583537762053311,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.6304254241904755e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.5000699153905695e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.7380888084665
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.7380888084665
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -108.73808880846266
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -107.99407877464637
+      }
+     }
+    },
+    "2": {
+     "energy": -108.7378952487078,
+     "s2": 2.000000000000049,
+     "residual": 1.2897194369913448e-06,
+     "converged": true,
+     "next_energy": -108.63979197754969,
+     "nroots": 4,
+     "ndet": 1960,
+     "seconds": 4.04058308689855,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.000000000000049
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.2897194369913448e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.73789524871115
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.73789524871115
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -108.73789524870784
+      }
+     }
+    },
+    "4": {
+     "energy": -108.73750237309392,
+     "s2": 6.000000000000018,
+     "residual": 8.210922285733785e-07,
+     "converged": true,
+     "next_energy": -108.64129411973501,
+     "nroots": 4,
+     "ndet": 448,
+     "seconds": 0.2037869319319725,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000018
+      },
+      "residual": {
+       "pass": true,
+       "value": 8.210922285733785e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.73750237309454
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.73750237309454
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -108.73750237309395
+      }
+     }
+    },
+    "6": {
+     "energy": -108.73689791192122,
+     "s2": 12.000000000000002,
+     "residual": 9.718052844384732e-09,
+     "converged": true,
+     "next_energy": -108.32605196851372,
+     "nroots": 4,
+     "ndet": 28,
+     "seconds": 0.027209119172766805,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 12.000000000000002
+      },
+      "residual": {
+       "pass": true,
+       "value": 9.718052844384732e-09
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.73689791192122
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.73689791192122
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -108.73689791192122
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "n2_cas14_10": {
+   "description": "N2 at 1.0977 A, every electron in 10 orbitals: CAS(14,10)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/n2_cas14_10.fcidump",
+   "sha256": "752edde8f907ba52ad04ec71a3cb8d214dbff9a4b2f5be28961928cd5354c079",
+   "norb": 10,
+   "nelec": 14,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -108.95412801374526,
+    "spin_twice": 0,
+    "basis": "cc-pvdz",
+    "ncore": 0,
+    "casci_energy": -109.03447169622702,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 0,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -109.03447169622528,
+     "s2": 1.8393586819682494e-13,
+     "residual": 2.3537950802074923e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 14400,
+     "seconds": 29.5088367999997,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.8393586819682494e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.3537950802074923e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -109.03447169622693
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -109.03447169622693
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -109.03447169622702
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -108.95412801374526
+      }
+     }
+    },
+    "2": {
+     "energy": -108.73373931698485,
+     "s2": 2.0000000000001514,
+     "residual": 1.5459845177455581e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 9450,
+     "seconds": 1.9397352309897542,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000001514
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.5459845177455581e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -108.73373931698505
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.73373931698505
+      }
+     }
+    },
+    "4": {
+     "energy": -108.43234317180084,
+     "s2": 6.000000000000391,
+     "residual": 2.1609795705127234e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 2520,
+     "seconds": 1.5872770249843597,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000391
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.1609795705127234e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.43234317180189
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.43234317180189
+      }
+     }
+    },
+    "6": {
+     "energy": -107.66329487026532,
+     "s2": 12.000000000000009,
+     "residual": 4.552208099843808e-08,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 210,
+     "seconds": 0.22982540796510875,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 12.000000000000009
+      },
+      "residual": {
+       "pass": true,
+       "value": 4.552208099843808e-08
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -107.6632948702654
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -107.6632948702654
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "n2_eq_cas10_8": {
+   "description": "N2 at 1.0977 A, valence CAS(10,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/n2_eq_cas10_8.fcidump",
+   "sha256": "f6e6ebc43c08c82d5bf59b9313cc956a88478524b3edc86310b4493cc079dbbf",
+   "norb": 8,
+   "nelec": 10,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -108.95412801374526,
+    "spin_twice": 0,
+    "basis": "cc-pvdz",
+    "ncore": 2,
+    "casci_energy": -109.03438034978954,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 0,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -109.0343803497885,
+     "s2": 1.7700216833348507e-13,
+     "residual": 1.8234735945092588e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 1.2767618938814849,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.7700216833348507e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.8234735945092588e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -109.03438034978959
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -109.03438034978959
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -109.03438034978954
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -108.95412801374526
+      }
+     }
+    },
+    "2": {
+     "energy": -108.73366763225238,
+     "s2": 2.0000000000001044,
+     "residual": 1.3338323982954005e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 1960,
+     "seconds": 0.9893834851682186,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000001044
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.3338323982954005e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.73366763225296
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.73366763225296
+      }
+     }
+    },
+    "4": {
+     "energy": -108.43229601453405,
+     "s2": 6.0000000000001545,
+     "residual": 1.7432438435053185e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 448,
+     "seconds": 1.6488209390081465,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.0000000000001545
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.7432438435053185e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -108.43229601453515
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -108.43229601453515
+      }
+     }
+    },
+    "6": {
+     "energy": -107.66323235610146,
+     "s2": 12.000000000000007,
+     "residual": 2.606475650696002e-08,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 28,
+     "seconds": 0.04332296387292445,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 12.000000000000007
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.606475650696002e-08
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -107.66323235610145
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -107.66323235610145
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "n_atom_cas5_8": {
+   "description": "N atom, ROHF quartet orbitals, CAS(5,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/n_atom_cas5_8.fcidump",
+   "sha256": "7bbaf632b66ce42828e5ccd6306b9655af2ff80bc7a422f8a76028ace12a50ee",
+   "norb": 8,
+   "nelec": 5,
+   "ms2": 1,
+   "scf": {
+    "method": "ROHF",
+    "energy": -54.38841423701032,
+    "spin_twice": 3,
+    "basis": "cc-pvdz",
+    "ncore": 1,
+    "casci_energy": -54.42512497796035,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 3,
+   "warnings": [],
+   "spins": {
+    "1": {
+     "energy": -54.32156500307223,
+     "s2": 0.7500000000001414,
+     "residual": 1.6058154713122977e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 1568,
+     "seconds": 1.9717957121320069,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 0.7500000000001414
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.6058154713122977e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -54.32156500307291
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -54.425124977960365
+      }
+     }
+    },
+    "3": {
+     "energy": -54.42512497795936,
+     "s2": 3.7500000000002993,
+     "residual": 2.176515823185052e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 560,
+     "seconds": 5.663379209116101,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 3.7500000000002993
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.176515823185052e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -54.42512497796036
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -54.42512497796036
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -54.42512497796035
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -54.38841423701032
+      }
+     }
+    },
+    "5": {
+     "energy": -53.33460080380882,
+     "s2": 8.750000000000002,
+     "residual": 2.1368402869589205e-08,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 56,
+     "seconds": 1.3146352779585868,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 8.750000000000002
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.1368402869589205e-08
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -53.33460080380882
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -53.33460080380882
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "naphthalene_pi": {
+   "description": "Naphthalene pi space (AVAS C 2pz), CAS(10,10)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/naphthalene_pi.fcidump",
+   "sha256": "40a5f1e995e3c6419b481060fe5787c33d7c93bc82225470f4f63b43f1549921",
+   "norb": 10,
+   "nelec": 10,
+   "ms2": 0,
+   "scf": {
+    "method": "RHF",
+    "energy": -383.3771107840089,
+    "spin_twice": 0,
+    "basis": "cc-pvdz",
+    "ncore": 29,
+    "casci_energy": -383.49463644014014,
+    "active_space": "avas C 2pz"
+   },
+   "expect_ground_spin": 0,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -383.49463644014014,
+     "s2": 1.4435025311758438e-13,
+     "residual": 1.306307630336318e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 63504,
+     "seconds": 94.27314773993567,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.4435025311758438e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.306307630336318e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -383.49463644013923
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -383.49463644013923
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -383.49463644014014
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -383.3771107840089
+      }
+     }
+    },
+    "2": {
+     "energy": -383.3706945165092,
+     "s2": 2.000000000000118,
+     "residual": 2.024650049341448e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 44100,
+     "seconds": 61.827812826959416,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.000000000000118
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.024650049341448e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -383.37069451651115
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -383.37069451651115
+      }
+     }
+    },
+    "4": {
+     "energy": -383.1799974172066,
+     "s2": 6.000000000000008,
+     "residual": 1.1189838709871154e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 14400,
+     "seconds": 101.82076261099428,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000008
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.1189838709871154e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "davidson_8_roots",
+       "energy": -383.1799974172078
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -383.1799974172078
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "no_cas11_8": {
+   "description": "NO radical at 1.1508 A, ROHF doublet orbitals, valence CAS(11,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/no_cas11_8.fcidump",
+   "sha256": "6aff2d613d8f50b6eff96dd2e4138ab5c05bdd872907317a5a259b201b9777be",
+   "norb": 8,
+   "nelec": 11,
+   "ms2": 1,
+   "scf": {
+    "method": "ROHF",
+    "energy": -129.25364119233151,
+    "spin_twice": 1,
+    "basis": "cc-pvdz",
+    "ncore": 2,
+    "casci_energy": -129.32139698424703,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 1,
+   "warnings": [],
+   "spins": {
+    "1": {
+     "energy": -129.32139698424507,
+     "s2": 0.7500000000000878,
+     "residual": 2.3515383153797685e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 1568,
+     "seconds": 3.205420207930729,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 0.7500000000000878
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.3515383153797685e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -129.3213969842473
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -129.3213969842473
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -129.32139698424703
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -129.25364119233151
+      }
+     }
+    },
+    "3": {
+     "energy": -129.07206046754516,
+     "s2": 3.7500000000001736,
+     "residual": 1.6689212064308267e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 560,
+     "seconds": 0.7788784299045801,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 3.7500000000001736
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.6689212064308267e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -129.07206046754604
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -129.07206046754604
+      }
+     }
+    },
+    "5": {
+     "energy": -128.41629174904472,
+     "s2": 8.75,
+     "residual": 1.5450484716091666e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 56,
+     "seconds": 0.11260850308462977,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 8.75
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.5450484716091666e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -128.41629174904625
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -128.41629174904625
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "o2_cas12_8": {
+   "description": "O2 at 1.2075 A, ROHF triplet orbitals, valence CAS(12,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/o2_cas12_8.fcidump",
+   "sha256": "2dd5b79c0e315bfb36787f2c38315103b3bfa0e61c2e27cf46b91f1f245faa62",
+   "norb": 8,
+   "nelec": 12,
+   "ms2": 0,
+   "scf": {
+    "method": "ROHF",
+    "energy": -149.6080844661636,
+    "spin_twice": 2,
+    "basis": "cc-pvdz",
+    "ncore": 2,
+    "casci_energy": -149.68777965998655,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 2,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -149.65283319577577,
+     "s2": 2.2589364127821575e-13,
+     "residual": 1.7163824357484e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 784,
+     "seconds": 1.174284955020994,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.2589364127821575e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.7163824357484e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -149.6528331957768
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -149.68777965998675
+      }
+     }
+    },
+    "2": {
+     "energy": -149.6877796599857,
+     "s2": 2.0000000000002505,
+     "residual": 1.7811761684987295e-06,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 448,
+     "seconds": 1.1751296031288803,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.0000000000002505
+      },
+      "residual": {
+       "pass": true,
+       "value": 1.7811761684987295e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -149.68777965998675
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -149.68777965998675
+      },
+      "casci_round_trip": {
+       "pass": true,
+       "energy": -149.68777965998655
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -149.6080844661636
+      }
+     }
+    },
+    "4": {
+     "energy": -149.13007717177624,
+     "s2": 6.000000000000002,
+     "residual": 4.175601466684081e-08,
+     "converged": true,
+     "nroots": 4,
+     "ndet": 70,
+     "seconds": 0.09821332385763526,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000002
+      },
+      "residual": {
+       "pass": true,
+       "value": 4.175601466684081e-08
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -149.13007717177624
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -149.13007717177624
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  },
+  "o_atom_cas6_8": {
+   "description": "O atom, ROHF triplet orbitals, CAS(6,8)",
+   "tier": "exact",
+   "fcidump": "benchmarks/accuracy/data/o_atom_cas6_8.fcidump",
+   "sha256": "259b5b42da10a82c68ce9258e0a3521ab901bf47f6de24c650b849f4cc342879",
+   "norb": 8,
+   "nelec": 6,
+   "ms2": 0,
+   "scf": {
+    "method": "ROHF",
+    "energy": -74.7875130746238,
+    "spin_twice": 2,
+    "basis": "cc-pvdz",
+    "ncore": 1,
+    "active_space": "canonical"
+   },
+   "expect_ground_spin": 2,
+   "warnings": [],
+   "spins": {
+    "0": {
+     "energy": -74.76594737956316,
+     "s2": 1.261550995350703e-13,
+     "residual": 2.294950971698328e-06,
+     "converged": true,
+     "next_energy": -74.7659473794572,
+     "nroots": 4,
+     "ndet": 3136,
+     "seconds": 0.6051499471068382,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 1.261550995350703e-13
+      },
+      "residual": {
+       "pass": true,
+       "value": 2.294950971698328e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -74.76594737956427
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -74.8476917421346
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -74.76594737956327
+      }
+     }
+    },
+    "2": {
+     "energy": -74.84769174213334,
+     "s2": 2.000000000000329,
+     "residual": 3.0167007096627806e-06,
+     "converged": true,
+     "next_energy": -74.84762609856298,
+     "nroots": 4,
+     "ndet": 1960,
+     "seconds": 0.12221321184188128,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 2.000000000000329
+      },
+      "residual": {
+       "pass": true,
+       "value": 3.0167007096627806e-06
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -74.8476917421346
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -74.8476917421346
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -74.84769174213366
+      },
+      "below_scf": {
+       "pass": true,
+       "scf_energy": -74.7875130746238
+      }
+     }
+    },
+    "4": {
+     "energy": -73.84168121700628,
+     "s2": 6.000000000000017,
+     "residual": 8.739309422907618e-07,
+     "converged": true,
+     "next_energy": -73.84168121700613,
+     "nroots": 4,
+     "ndet": 448,
+     "seconds": 0.10199797409586608,
+     "checks": {
+      "converged": {
+       "pass": true
+      },
+      "spin": {
+       "pass": true,
+       "s2": 6.000000000000017
+      },
+      "residual": {
+       "pass": true,
+       "value": 8.739309422907618e-07
+      },
+      "independent": {
+       "pass": true,
+       "method": "dense",
+       "energy": -73.84168121700647
+      },
+      "sector_bound": {
+       "pass": true,
+       "sector_lowest": -73.84168121700647
+      },
+      "fcidump_round_trip": {
+       "pass": true,
+       "energy": -73.84168121700631
+      }
+     }
+    }
+   },
+   "generated": "2026-10-01"
+  }
+ },
+ "pyscf_version": "2.13.1"
+}

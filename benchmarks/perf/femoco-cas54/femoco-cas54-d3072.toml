@@ -1,0 +1,20 @@
+[input]
+fcidump = "femoco-reiher-cas54-54.fcidump"
+
+[system]
+spin_twice = 0
+
+[dmrg.bond_dims]
+max = [3072]
+min = [3072]
+discarded_weight_cutoff = 0.0
+
+[dmrg.sweeps]
+max = 1
+
+[dmrg.execution]
+backend = "cuda"
+max_memory = 320000
+
+[output]
+verbosity = "timing"

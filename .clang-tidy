@@ -1,0 +1,44 @@
+---
+# No readability-redundant-member-init: a member's {} lets designated initializers omit it
+# without GCC's -Wmissing-field-initializers.
+Checks: >
+  -*,
+  bugprone-dangling-handle,
+  bugprone-implicit-widening-of-multiplication-result,
+  bugprone-infinite-loop,
+  bugprone-integer-division,
+  bugprone-macro-repeated-side-effects,
+  bugprone-narrowing-conversions,
+  bugprone-sizeof-expression,
+  bugprone-stringview-nullptr,
+  bugprone-suspicious-memory-comparison,
+  bugprone-swapped-arguments,
+  bugprone-unused-raii,
+  bugprone-unused-return-value,
+  bugprone-use-after-move,
+  performance-*,
+  -performance-enum-size,
+  concurrency-*,
+  portability-*,
+  -portability-avoid-pragma-once,
+  modernize-use-override,
+  modernize-use-nullptr,
+  modernize-make-unique,
+  modernize-make-shared,
+  modernize-use-emplace,
+  modernize-use-using,
+  modernize-loop-convert,
+  modernize-avoid-bind,
+  readability-container-size-empty,
+  readability-duplicate-include,
+  readability-misleading-indentation,
+  readability-redundant-access-specifiers,
+  readability-redundant-control-flow,
+  readability-redundant-declaration,
+  readability-redundant-function-ptr-dereference,
+  readability-simplify-boolean-expr
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*/(include/vibemaquis|src/(app|base|dmrg|execution|frontend|io|linalg|solver)|tests/(support|unit))/.*'
+SystemHeaders: false
+FormatStyle: file
+...
