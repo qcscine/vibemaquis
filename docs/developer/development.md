@@ -6,7 +6,7 @@ changing VibeMaquis. Users start with the [quickstart](../index.md).
 ## Requirements
 
 Linux or macOS with CMake 3.25+, Make or Ninja, a C++20 compiler (GCC 11+, or Clang 16+ with libstdc++ 11+
-or libc++ 20+; on macOS Xcode 16.3+ or Homebrew LLVM), Git, a CBLAS/LAPACKE implementation (OpenBLAS,
+or libc++ 19+; on macOS Xcode 16.3+ or Homebrew LLVM), Git, a CBLAS/LAPACKE implementation (OpenBLAS,
 MKL, or Accelerate on macOS 15+) and HDF5 development files. Python installs need Python 3.11+.
 NVIDIA GPU builds additionally need CUDA 13+ (with cuBLAS and cuSOLVER), NCCL 2.23+ development
 files and GPUs of compute capability 8.0 or newer.

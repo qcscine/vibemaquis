@@ -17,7 +17,7 @@ Build from the repository root with these *dependencies*:
 - Toolchain:
   - **C++20 compiler**:
     - GCC 11+
-    - Clang 16+ with libstdc++ 11+ or libc++ 20+
+    - Clang 16+ with libstdc++ 11+ or libc++ 19+
     - On macOS: Xcode 16.3+ or Homebrew LLVM
   - **CMake 3.25+**
   - **Git**

@@ -44,12 +44,15 @@ jobs:
             llvm: "16"
             cxxflags: --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/11
           - { name: clang-latest, os: ubuntu-24.04, llvm: latest }
+          # The newest libc++ (newer releases drop transitive includes).
+          - { name: clang-latest libc++, os: ubuntu-24.04, llvm: latest, libcxx: true, cxxflags: -stdlib=libc++ }
           - name: apple-clang accelerate
             os: macos-15
             cc: clang
             cxx: clang++
             cmake: -DVM_BLAS=accelerate -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0
-          - { name: homebrew-llvm, os: macos-15, brew-llvm: true }
+          # The oldest supported libc++.
+          - { name: homebrew-llvm-19, os: macos-15, brew-llvm: llvm@19 }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -59,7 +62,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libopenblas-dev liblapacke-dev libhdf5-dev
       - if: runner.os == 'macOS'
         run: |
-          brew install hdf5 openblas ${{ matrix.brew-llvm && 'llvm' || '' }}
+          brew install hdf5 openblas ${{ matrix.brew-llvm }}
           echo "CMAKE_PREFIX_PATH=$(brew --prefix openblas):$(brew --prefix hdf5)" >> "$GITHUB_ENV"
       - if: matrix.cc
         run: |
@@ -74,9 +77,13 @@ jobs:
           echo "CC=clang-$v" >> "$GITHUB_ENV"
           echo "CXX=clang++-$v" >> "$GITHUB_ENV"
           echo "CXXFLAGS=${{ matrix.cxxflags }}" >> "$GITHUB_ENV"
+          if [ "${{ matrix.libcxx }}" = true ]; then
+            sudo apt-get install -y libc++-$v-dev libc++abi-$v-dev
+            echo "LDFLAGS=-stdlib=libc++" >> "$GITHUB_ENV"
+          fi
       - if: matrix.brew-llvm
         run: |
-          llvm=$(brew --prefix llvm)
+          llvm=$(brew --prefix ${{ matrix.brew-llvm }})
           echo "CC=$llvm/bin/clang" >> "$GITHUB_ENV"
           echo "CXX=$llvm/bin/clang++" >> "$GITHUB_ENV"
           echo "LDFLAGS=-L$llvm/lib/c++ -L$llvm/lib/unwind -lunwind -Wl,-rpath,$llvm/lib/c++" >> "$GITHUB_ENV"

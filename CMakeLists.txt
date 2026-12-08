@@ -17,7 +17,7 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# The C++20 this code uses: GCC 11+, or Clang 16+ with libstdc++ 11+ or libc++ 20+ (on macOS
+# The C++20 this code uses: GCC 11+, or Clang 16+ with libstdc++ 11+ or libc++ 19+ (on macOS
 # Xcode 16.3+ or Homebrew LLVM).
 include(CheckCXXSourceCompiles)
 check_cxx_source_compiles("#include <barrier>
@@ -34,7 +34,7 @@ int main() {
 if(NOT VM_HAVE_CXX20)
     message(FATAL_ERROR "VibeMaquis needs C++20 with std::barrier, std::bit_cast, "
         "floating-point std::to_chars and lambda captures of structured bindings: GCC 11 or newer, "
-        "or Clang 16 or newer with libstdc++ 11+ or libc++ 20+ (on macOS, Xcode 16.3 or newer, or "
+        "or Clang 16 or newer with libstdc++ 11+ or libc++ 19+ (on macOS, Xcode 16.3 or newer, or "
         "Homebrew LLVM). CMakeFiles/CMakeConfigureLog.yaml shows the compiler's error.")
 endif()
 set(CMAKE_CXX_EXTENSIONS OFF)
