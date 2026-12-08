@@ -177,9 +177,7 @@ int main(int argc, char** argv) try {
     for (const auto irrep : irreps)
         physical.push_back(LocalAlgebra(irrep).physical_index());
     // shortcut: every bond keeps the initial sector dimensions, but a real sweep concentrates D
-    // in fewer, larger sectors (coronene D6000: 38 sectors up to 832 where this has 91 up to 435),
-    // so GPU needs come out low (its tightest bond 38 GB where the run's ledger gives 47 GB);
-    // replay a ledger once the case has run.
+    // in fewer, larger sectors, so GPU needs come out low; replay a ledger once the case has run.
     if (ledger.empty()) {
         const auto cuts = make_charge_legal_bonds(physical, target, bond_dim);
         for (std::size_t first = 0U; first + 1U < physical.size(); ++first)

@@ -12,7 +12,6 @@ ALLOWED = {
     pathlib.PurePosixPath("src/linalg/detail/host_blas.hpp"),
     pathlib.PurePosixPath("src/linalg/host_backend.cpp"),
 }
-TEST_FIXTURES = pathlib.PurePosixPath("tests/contract/fixtures/linalg_boundary")
 SUFFIXES = {".cxx", ".cc", ".cpp", ".h", ".hpp"}
 INCLUDE_PATTERN = re.compile(
     r"^\s*#\s*include\s*[<\"](?:mkl|cblas|lapacke)(?:\.h)?[>\"]", re.MULTILINE
@@ -120,7 +119,7 @@ def main() -> int:
             if not path.is_file() or path.suffix not in SUFFIXES:
                 continue
             relative = pathlib.PurePosixPath(path.relative_to(root).as_posix())
-            if relative in ALLOWED or relative.is_relative_to(TEST_FIXTURES):
+            if relative in ALLOWED:
                 continue
             text = path.read_text(encoding="utf-8")
             include_view = mask_cpp(text, preserve_include_headers=True)

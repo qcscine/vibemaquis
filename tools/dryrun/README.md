@@ -36,9 +36,7 @@ maximum stream-ordered allocation sum; `PEAK_AT` identifies its operation and ph
 exits 1 if the replay exceeds capacity, and 2 on an invalid request,
 an unsplittable group, or an unsupported QR shape.
 
-Bytes are counted as the stream-ordered pool counts them in use: each request exactly. The
-pre-pass coronene calibration matched the measured `measurement_timing[].bytes.peak` within 1 kB
-(D256 rdm12: 521,806,975 vs 521,807,593 B; D64 rdm3_fock: 6,530,888,073 vs 6,530,888,711 B).
+Bytes are counted as the stream-ordered pool counts them in use: each request exactly.
 
 Gauge QRs the GPU takes (rank at least 256) are counted as the GPU allocates them: matrix,
 tau, status and cuSOLVER's workspace, which the CUDA build queries from cuSOLVER (a test checks
