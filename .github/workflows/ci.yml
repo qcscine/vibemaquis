@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -26,16 +27,62 @@ jobs:
       - run: pip install pre-commit PyYAML
       - run: make lint CLANG_TIDY=clang-tidy-18 STRICT="-DVM_WARNINGS_AS_ERRORS=ON -DPython3_EXECUTABLE=$(which python)"
 
+  # The oldest and newest supported compilers on Linux, and both macOS toolchains.
   cpu-tests:
-    runs-on: ubuntu-24.04
+    name: cpu-tests (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: gcc-13, os: ubuntu-24.04, cc: gcc, cxx: g++ }
+          - { name: gcc-11, os: ubuntu-22.04, cc: gcc-11, cxx: g++-11 }
+          - { name: gcc-14, os: ubuntu-24.04, cc: gcc-14, cxx: g++-14 }
+          # The 22.04 image also has GCC 12; point Clang at GCC 11's libstdc++.
+          - name: clang-16 libstdc++-11
+            os: ubuntu-22.04
+            llvm: "16"
+            cxxflags: --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/11
+          - { name: clang-latest, os: ubuntu-24.04, llvm: latest }
+          - name: apple-clang accelerate
+            os: macos-15
+            cc: clang
+            cxx: clang++
+            cmake: -DVM_BLAS=accelerate -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0
+          - { name: homebrew-llvm, os: macos-15, brew-llvm: true }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: sudo apt-get update && sudo apt-get install -y libopenblas-dev liblapacke-dev libhdf5-dev
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libopenblas-dev liblapacke-dev libhdf5-dev
+      - if: runner.os == 'macOS'
+        run: |
+          brew install hdf5 openblas ${{ matrix.brew-llvm && 'llvm' || '' }}
+          echo "CMAKE_PREFIX_PATH=$(brew --prefix openblas):$(brew --prefix hdf5)" >> "$GITHUB_ENV"
+      - if: matrix.cc
+        run: |
+          echo "CC=${{ matrix.cc }}" >> "$GITHUB_ENV"
+          echo "CXX=${{ matrix.cxx }}" >> "$GITHUB_ENV"
+      - if: matrix.llvm
+        run: |
+          wget -q https://apt.llvm.org/llvm.sh
+          sudo bash llvm.sh ${{ matrix.llvm != 'latest' && matrix.llvm || '' }}
+          v=$(ls /usr/bin/clang-[0-9]* | grep -o '[0-9]*$' | sort -n | tail -1)
+          [ "${{ matrix.llvm }}" = latest ] || v=${{ matrix.llvm }}
+          echo "CC=clang-$v" >> "$GITHUB_ENV"
+          echo "CXX=clang++-$v" >> "$GITHUB_ENV"
+          echo "CXXFLAGS=${{ matrix.cxxflags }}" >> "$GITHUB_ENV"
+      - if: matrix.brew-llvm
+        run: |
+          llvm=$(brew --prefix llvm)
+          echo "CC=$llvm/bin/clang" >> "$GITHUB_ENV"
+          echo "CXX=$llvm/bin/clang++" >> "$GITHUB_ENV"
+          echo "LDFLAGS=-L$llvm/lib/c++ -L$llvm/lib/unwind -lunwind -Wl,-rpath,$llvm/lib/c++" >> "$GITHUB_ENV"
+      - run: $CXX --version || c++ --version
       - run: pip install PyYAML
-      - run: make check STRICT="-DVM_WARNINGS_AS_ERRORS=ON -DPython3_EXECUTABLE=$(which python)"
+      - run: make check STRICT="-DVM_WARNINGS_AS_ERRORS=ON -DPython3_EXECUTABLE=$(which python) ${{ matrix.cmake }}"
 
   # Hosted runners have no GPU: compile the CUDA build and its tests without running them.
   cuda-build:
