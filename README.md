@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/_static/vibemaquis-logo-dark.png">
-    <img alt="VibeMaquis" src="docs/_static/vibemaquis-logo-light.png" width="480">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/qcscine/vibemaquis/main/docs/_static/vibemaquis-logo-dark.png">
+    <img alt="VibeMaquis" src="https://raw.githubusercontent.com/qcscine/vibemaquis/main/docs/_static/vibemaquis-logo-light.png" width="480">
   </picture>
 </h1>
 
@@ -115,7 +115,7 @@ info = vm.orb_q_info(mc.ci.wf)  # contains orbital entropies, mutual information
 ## Learn more
 
 - **[Documentation](https://scine.ethz.ch/vibemaquis/docs/latest)**: installation, every input setting, the Python and PySCF interfaces, and the theory behind them
-- **[Examples](examples/README.md)**: small, ready-to-run calculations
+- **[Examples](https://github.com/qcscine/vibemaquis/blob/main/examples/README.md)**: small, ready-to-run calculations
 
 ## How to cite
 
@@ -133,5 +133,5 @@ For questions, bug reports, and support, feel free to open an issue on GitHub or
 © 2026 ETH Zurich, Department of Chemistry and Applied Biosciences, Reiher Group.
 Created by: Kalman Szenes.
 
-VibeMaquis is released under the [BSD 3-Clause License](LICENSE).
-Bundled third-party components keep their own licenses (see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).
+VibeMaquis is released under the [BSD 3-Clause License](https://github.com/qcscine/vibemaquis/blob/main/LICENSE).
+Bundled third-party components keep their own licenses (see [`THIRD_PARTY_NOTICES.md`](https://github.com/qcscine/vibemaquis/blob/main/THIRD_PARTY_NOTICES.md)).

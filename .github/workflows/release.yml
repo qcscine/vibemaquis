@@ -1,0 +1,32 @@
+name: Release
+
+# Publishing a GitHub release uploads its source distribution to PyPI with trusted publishing
+# (PyPI publisher: owner qcscine, repository vibemaquis, workflow release.yml, environment pypi).
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  pypi:
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/vibemaquis/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install build twine
+      - run: python -m build --sdist
+      - name: Check the version against the release tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: test -f "dist/vibemaquis-${TAG#v}.tar.gz" || { ls dist; echo "::error::dist/ does not match the release tag $TAG"; exit 1; }
+      - run: twine check --strict dist/*
+      - uses: pypa/gh-action-pypi-publish@release/v1
