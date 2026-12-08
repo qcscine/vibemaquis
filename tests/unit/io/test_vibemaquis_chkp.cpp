@@ -1815,7 +1815,7 @@ TEST_CASE("checkpoint metadata validates orbital order as a permutation",
     const auto path = temporary("orbital-order.h5");
     create_chkp(tiny(), path);
     REQUIRE(dmrg_detail::CheckpointReader(path.string()).metadata().identity.orbital_order ==
-            std::vector<std::size_t>{0U, 1U});
+            std::vector<std::uint64_t>{0U, 1U});
 
     // A repeated orbital and one past the last site are not permutations.
     mutate_value<std::uint64_t>(path, "/identity/orbital_order", 1U, 0U);

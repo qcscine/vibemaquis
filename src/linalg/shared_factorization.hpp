@@ -1,5 +1,6 @@
 #pragma once
 
+#include "execution/joining_thread.hpp"
 #include "execution/lane_schedule.hpp"
 #include "execution/task_executor.hpp"
 #include "linalg/blas_threads.hpp"
@@ -10,7 +11,6 @@
 #include <cstddef>
 #include <exception>
 #include <span>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -76,7 +76,7 @@ factorize_shared(const SharedFactorizationSchedule& schedule,
     std::vector<double> finished(providers.size(), 0.0);
     // Joined on every exit: a failed start of a later worker unwinds the earlier ones, which
     // outlive nothing they reference (declared after `failures` and `finished`).
-    std::vector<std::jthread> threads;
+    std::vector<vm::execution::JoiningThread> threads;
     for (std::size_t p = 0U; p < providers.size(); ++p) {
         if (!schedule.device[p].empty()) {
             threads.emplace_back([&, p] {
