@@ -209,7 +209,7 @@ that supply their meanings and units.
 | `system.point_group_encoding` | `c1` if every source orbital irrep is 1; otherwise `xor_irreps_1_to_8` (combine irrep labels by XOR after subtracting 1, then add 1). |
 | `system.orbital_order` | Explicit/identity permutation, or the request string `"fiedler"`; the actual order is `input.orbital_order`. |
 | `system.orbital_order_source` | `explicit`, `inferred` (identity), or `fiedler`. |
-| `system.fiedler_bond_dim` | Resolved pre-run cap for Fiedler ordering; `null` without that request. |
+| `system.fiedler_bond_dim` | Requested Fiedler or CI-DEAS pre-run setting, or `null` when unset. The actual cap cannot exceed the largest `dmrg.bond_dims.max` entry. |
 
 Fields inside `configuration.dmrg` map to the [DMRG input controls](input.md#dmrg)
 below. Initialization is nested under `init`, including `init.warmup`; other controls remain flat.
@@ -288,7 +288,7 @@ initial bonds, including symmetry-required structure.
 | `root_index`, `sweep_index` | Root and directional sweep IDs. |
 | `requested_bond_dimension` | Sweep cap in multiplets. |
 | `energy`, `objective`, `objective_kind` | End-of-sweep physical energy, optimization value and kind. |
-| `energy_delta`, `objective_delta` | Signed change from the sweep two passes earlier (same direction); `null` until that comparison exists. |
+| `energy_delta`, `objective_delta` | Absolute change from the sweep two passes earlier (same direction). `null` until that comparison exists. |
 | `maximum_independent_residual_norm` | Largest independent local residual norm in this sweep. |
 | `absolute_normalized_overlaps`, `maximum_absolute_normalized_overlap` | Overlaps with earlier roots and their maximum (zero for an empty list). |
 | `maximum_discarded_weight` | Largest absolute solved-state weight removed in an update, or `null` when unreported; this is not the discarded fraction. |

@@ -64,15 +64,16 @@ max = [128, 256]   # bond dimension per sweep, the last one repeats
 max = 10           # sweep limit; the run stops earlier once the energy converges
 
 [dmrg.execution]
-backend = "cuda"   # run on the GPUs (the default is the CPU)
+# backend = "cuda"   # with a CUDA build: run on the GPUs
 ```
 
-and run it:
+With the command-line-only build above, run:
 
 ```sh
-vibemaquis n2.toml
+build/vibemaquis n2.toml
 ```
 
+The Python installation puts `vibemaquis` on PATH, so run `vibemaquis n2.toml` instead.
 The results are written to a YAML file next to the input.
 
 **From Python:**
@@ -85,7 +86,7 @@ result = vm.run(
   vm.DMRGOpts(
     max_sweeps=10,
     max_bond_dims=(128, 256),
-    execution=vm.Execution(backend="cuda"),  # run on the GPUs
+    # execution=vm.Execution(backend="cuda"),  # with a CUDA build: run on the GPUs
   ),
 )
 print(result.roots[0].energy)
@@ -105,7 +106,7 @@ mc = mcscf.CASSCF(mf, 6, 6).set(
         mol,
         max_sweeps=10,
         max_bond_dims=(128,),
-        execution=vm.Execution(backend="cuda"),  # run on the GPUs
+        # execution=vm.Execution(backend="cuda"),  # with a CUDA build: run on the GPUs
     )
 ).run()
 dm1, dm2 = vm.rdm12(mc.ci.wf)

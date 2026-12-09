@@ -8,6 +8,7 @@ author = "VibeMaquis developers"
 copyright = "VibeMaquis developers"
 extensions = ["myst_parser", "sphinx_design", "autoapi.extension"]
 exclude_patterns = ["_build", ".venv"]
+linkcheck_ignore = [r"^http://127\.0\.0\.1:8000/?$"]
 
 myst_enable_extensions = ["dollarmath", "amsmath", "colon_fence"]
 myst_heading_anchors = 5

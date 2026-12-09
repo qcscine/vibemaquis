@@ -412,7 +412,7 @@ the excess to disk. Without it, such a run stops with an error. Sizes are MB or 
 [dmrg.execution]
 max_memory = "400GB"
 scratch_dir = "/scratch/me/vibemaquis"  # optional: boundaries beyond max_memory go here
-cpu_threads = 0  # all physical cores
+cpu_threads = 0  # available physical cores (Linux: respects affinity)
 ```
 ```python
 vm.Execution(max_memory="400GB", scratch_dir="/scratch/me/vibemaquis")
@@ -436,7 +436,8 @@ vibemaquis --version
 
 See the [result reference](output.md).
 
-**Python:** `vm.run` returns the same content as a `DMRGResult`.
+**Python:** `vm.run` returns scientific results and operation timing in a `DMRGResult`.
+The YAML also contains the resolved configuration and detailed solver and measurement telemetry.
 
 - Any status other than converged raises `RunError`; `raise_on_failure=False` returns the
   result instead.
@@ -479,8 +480,8 @@ mc = DMRGSCF(mf, 8, 10, spin=2)   # triplet
 mc = DMRGSCF(mf, 8, (6, 4))       # the same triplet, from the electron pair
 ```
 
-**Excited states:** state-average as usual. All roots have the run's total spin, singlets by
-default. PySCF's default FCI solver can also return roots of other spins.
+**Excited states:** state-average as usual. All roots share the selected or inferred total spin.
+PySCF's default FCI solver can also return roots of other spins.
 
 ```python
 mc = DMRGSCF(mf, 8, 10, maxM=1000).state_average_([0.5, 0.5])
@@ -491,6 +492,8 @@ mc = DMRGSCF(mf, 8, 10, maxM=1000).state_average_([0.5, 0.5])
 
 ```python
 from pyscf import mcscf
+from vibemaquis.pyscf import DMRGCI
+
 mc = mcscf.CASCI(mf, 8, 10).set(
     fcisolver=DMRGCI(mol, max_bond_dims=(1000,))
 )

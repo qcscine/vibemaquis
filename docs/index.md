@@ -124,6 +124,9 @@ See [PySCF](user/features.md#pyscf) for spin, excited states and two-step CASSCF
 
 ## Running
 
+The CMake builds above produce `build/vibemaquis`. The Python installation puts `vibemaquis`
+on PATH, so use `vibemaquis n2.toml` instead.
+
 The same input runs on CPUs or on the GPUs of one process on one node; select them in
 `[dmrg.execution]`.
 
@@ -138,7 +141,7 @@ backend = "cuda"
 gpu_devices = []     # every visible GPU; one host thread each, NCCL between them
 ```
 ```sh
-vibemaquis n2.toml
+build/vibemaquis n2.toml
 ```
 A GPU failure ends the run; there is no CPU fallback.
 
@@ -153,10 +156,10 @@ The CPU backend is intended for development and correctness checks and is not fu
 ```toml
 [dmrg.execution]
 backend = "cpu"
-cpu_threads = 0      # one worker per physical core; each calls single-threaded BLAS
+cpu_threads = 0      # available physical cores (Linux: affinity), single-threaded BLAS
 ```
 ```sh
-vibemaquis n2.toml
+build/vibemaquis n2.toml
 ```
 :::
 ::::

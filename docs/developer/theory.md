@@ -355,11 +355,11 @@ $$
 |c| \le 64\,\varepsilon \sum_i |c_i| , \tag{2.7}
 $$
 
-Source: derived in §4.4 (rounding-level zero test)\
+Source: derived in §4.6 (rounding-level zero test)\
 Code: `src/dmrg/hamiltonian/model.cpp` `cancelled`, `aggregate_terms`
 
 Each $c_i$ is one table value times one row value, and each is rounded once. A sum of exactly
-cancelling terms therefore stays far below the bound, by the argument of §4.4.
+cancelling terms therefore stays far below the bound, by the argument of §4.6.
 
 ### 2.5 Core energy
 
@@ -1398,9 +1398,9 @@ Code: `src/dmrg/run/su2_sweep_driver.cpp` `SweepDriver::run`, `Su2SingleRootStra
 
 After an instability, the probe vector replaces the solution and the bond is solved again under the original constraints. For a single root, the probe vector is the new start. For a state average, it replaces the highest root. The sweeps then continue.
 
-Let $s_{\rm noise}$ count the sweeps up to the last positive noise entry. $E_s$ and $E_{s-2}$ are one round trip apart, so both sweeps truncate in the same direction. The sweep energies are converged when
+Let $s$ be the zero-based sweep index, $c=s+1$ the completed-sweep count and $s_{\rm noise}$ the number of sweeps up to the last positive noise entry (zero without noise). A finite comparison between $E_s$ and $E_{s-2}$ exists from $s=2$. These sweeps are one round trip apart and truncate in the same direction. The sweep energies are converged when
 
-$$|E_s-E_{s-2}|\le\tau_E,\qquad s\ \text{a right-to-left sweep},\quad s\ge\max(1,\ s_{\rm noise}+3). \tag{7.9}$$
+$$|E_s-E_{s-2}|\le\tau_E,\qquad s\ \text{a right-to-left sweep},\quad s\ge2,\quad c\ge\max(1,\ s_{\rm noise}+3). \tag{7.9}$$
 
 Source: derived in §7.6.\
 Code: `src/dmrg/run/scalar_solver.hpp` `sweep_converged`, `round_trip_delta`; `src/dmrg/run/su2_dmrg.hpp` `converging_sweeps`
@@ -1513,14 +1513,14 @@ Source: derived in §9.3. Convention: a tie-break that makes the order independe
 Code: `src/dmrg/measurement/orb_q_info.cpp` `measurement_detail::fiedler_order`
 
 The pre-run has the same target as the main run, in input order, and the following settings:
-- bond dimension `system.fiedler_bond_dim`;
+- bond dimension `min(system.fiedler_bond_dim, max(dmrg.bond_dims.max))`.
 - at most the first two `dmrg.sweeps.noise` entries;
 - no stability check, no warm-up and no extrapolation;
-- unbounded `energy_tol` and at most 8 sweeps, so it stops at its first round-trip check: sweep 6 with noise, sweep 4 without (7.9);
+- unbounded `energy_tol` and at most 8 directional sweeps, stopping at its first legal round-trip check (7.9), after four or six sweeps depending on the last positive retained noise entry.
 - sequential multi-root runs become an equal-weight state average.
 
 A restart takes the order stored in its checkpoint instead.
-Code: `src/frontend/run.cpp` `choose_fiedler_order`
+Code: `src/dmrg/api/dmrg.cpp` `resolve_opts`, `DMRGFrontendAccess::fiedler_order`
 
 ## 10. Measurements
 
@@ -1737,7 +1737,7 @@ are dropped.
 
 ### 10.3 CASPT2 densities
 
-`output.measure` selects each rank explicitly: `rdm1`/`rdm2` (or `rdm12`) provide
+`measure.rdm*` and `measure.trdm*` select particle ranks explicitly. `output.measure` names the HDF5 destination: `rdm1`/`rdm2` (or `rdm12`) provide
 $G_1=\Gamma^{(1)}$, $G_2=\Gamma^{(2)}$ (dense, (10.1)); `rdm3` and `rdm3_fock` provide the packed
 
 $$G_3[t,u,v,x,y,z] = \Gamma^{(3)}[t,u,v,x,y,z] = \sum_{\sigma\tau\upsilon}

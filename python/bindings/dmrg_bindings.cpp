@@ -205,12 +205,13 @@ void register_dmrg_bindings(nb::module_& module) {
              "Bond-dimension cap requested for this sweep.");
     readonly(sweep, "energy", &RootSweepTrace::energy,
              "Physical root energy at the end of the sweep.");
-    readonly(sweep, "energy_delta", &RootSweepTrace::energy_delta,
-             "Change in physical energy from the preceding sweep, when available.");
+    readonly(
+        sweep, "energy_delta", &RootSweepTrace::energy_delta,
+        "Absolute physical energy change from two directional sweeps earlier, when available.");
     readonly(sweep, "objective_kind", &RootSweepTrace::objective_kind,
              "Meaning of objective: physical, constrained, or state averaged.");
     readonly(sweep, "objective_delta", &RootSweepTrace::objective_delta,
-             "Change in objective from the preceding sweep, when available.");
+             "Absolute objective change from two directional sweeps earlier, when available.");
     readonly(sweep, "objective", &RootSweepTrace::objective,
              "Objective value at the end of the sweep.");
     readonly(sweep, "maximum_independent_residual_norm",

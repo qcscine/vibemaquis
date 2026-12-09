@@ -13,8 +13,9 @@ result = vm.run("benchmarks/accuracy/data/n2_eq_cas10_8.fcidump", opts)
 print(result.roots[0].energy)
 ```
 
-`DMRGOpts` accepts the [input controls](input.md) as keyword arguments. A few names differ
-between the three interfaces:
+`DMRGOpts` accepts solver controls as keyword arguments, with the names below. Use
+`DMRGOpts.from_toml` for a complete [TOML request](input.md), including measurements and output paths.
+A few names differ between the three interfaces:
 
 | TOML | `DMRGOpts` | `DMRGCI` | `DMRGSCF` |
 |---|---|---|---|
