@@ -63,7 +63,7 @@ max = [128, 256]   # bond dimension per sweep, the last one repeats
 [dmrg.sweeps]
 max = 10           # sweep limit; the run stops earlier once the energy converges
 
-[dmrg.execution]
+# [dmrg.execution]
 # backend = "cuda"   # with a CUDA build: run on the GPUs
 ```
 
