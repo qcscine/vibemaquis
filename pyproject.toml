@@ -26,10 +26,6 @@ pyscf = [
   # it declares psutil only for Windows, so without it macOS reports 0 MB.
   "psutil; sys_platform == 'darwin'",
 ]
-# mpi4py builds against a system MPI, so it stays out of `test`.
-mpi = [
-  "mpi4py>=4.0",
-]
 test = [
   "pytest>=8.0",
   "PyYAML>=6.0",

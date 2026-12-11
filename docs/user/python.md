@@ -198,9 +198,15 @@ Give each solver its own explicit `chkp` path; sharing one is unsupported.
 ## Several nodes
 
 A direct run or a PySCF calculation with `DMRGCI` spreads over nodes once you pass an
-[mpi4py](https://mpi4py.readthedocs.io) communicator. Build with MPI
-(`CMAKE_ARGS="-DVM_ENABLE_CUDA=ON -DVM_ENABLE_MPI=ON" pip install ".[mpi]"`, which also
-installs mpi4py; both must use the same MPI) and configure your MPI launcher to place one
+[mpi4py](https://mpi4py.readthedocs.io) communicator. Build both against the cluster's MPI,
+mpi4py first:
+
+```sh
+MPICC=$(which mpicc) pip install --no-binary mpi4py mpi4py
+CMAKE_ARGS="-DVM_ENABLE_CUDA=ON -DVM_ENABLE_MPI=ON" pip install .
+```
+
+Configure your MPI launcher to place one
 process per GPU on one node and across nodes, with one visible GPU per process. Every rank runs the whole script and gets the same results:
 
 ```python
