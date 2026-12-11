@@ -3,6 +3,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "catch2/catch_message.hpp"
+#include "execution/joining_thread.hpp"
 #include "execution/task_executor.hpp"
 #include "frontend/configuration.hpp"
 #include "frontend/frontend_schema.hpp"
@@ -908,7 +909,7 @@ TEST_CASE("frontend parses and resolves minimal TOML from a FIFO",
     const std::string input = (data / "tiny_c1.fcidump").string();
     const std::string contents = "[input]\nfcidump=\"" + input + "\"\n";
     std::exception_ptr writer_error;
-    std::jthread writer([&] {
+    vm::execution::JoiningThread writer([&] {
         try {
             const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
             int descriptor = -1;

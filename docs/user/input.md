@@ -85,11 +85,12 @@ FCIDUMP's orbital 1). Irreps keep FCIDUMP's labels 1–8.
 | Key | Type and default | Meaning |
 |---|---|---|
 | `system.orbital_order` | `"fiedler"` or integer array; identity `[0,...,NORB-1]` | 0-based permutation of all spatial orbitals, or `"fiedler"` below. |
-| `system.fiedler_bond_dim` | integer; `512` | Pre-run bond dimension; positive `size_t`, with Fiedler ordering or CI-DEAS. |
+| `system.fiedler_bond_dim` | integer; `512` | Requested pre-run bond dimension, positive `size_t`, with Fiedler ordering or CI-DEAS. Capped at the largest `dmrg.bond_dims.max` entry. |
 
 `"fiedler"` keeps the checkpoint's order on resume or checkpoint initialization. Otherwise, a pre-run uses input
-order, the same target, `system.fiedler_bond_dim`, the first two `dmrg.sweeps.noise`
-weights, no stability check, and 6 sweeps (4 without noise). The Fiedler vector
+order, the same target, the capped pre-run bond dimension and the first two `dmrg.sweeps.noise`
+weights, with no stability check. It stops at its first legal round-trip check, in four or six
+directional sweeps depending on the last positive retained noise entry. The Fiedler vector
 of the roots' weighted-average mutual information orders the chain; the resolved
 order is reported.
 

@@ -66,6 +66,7 @@ set(_vm_vibemaquis_test_sources
     dmrg/runtime/test_vibemaquis_telemetry.cpp
     dmrg/support/test_vibemaquis_weights.cpp
     dmrg/runtime/test_vibemaquis_progress_event.cpp
+    base/test_gaussian.cpp
     base/test_host_memory.cpp
     base/test_invariant.cpp
     execution/test_task_executor.cpp

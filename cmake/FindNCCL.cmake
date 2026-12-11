@@ -32,9 +32,14 @@ if(NCCL_INCLUDE_DIR AND EXISTS "${NCCL_INCLUDE_DIR}/nccl.h")
 endif()
 
 include(FindPackageHandleStandardArgs)
+string(CONCAT _nccl_hint
+    "Install NCCL with its headers (NVIDIA's CUDA apt or dnf repository: libnccl-dev or "
+    "libnccl-devel, or pip install nvidia-nccl-cu13) and, if CMake still misses it, pass "
+    "-DNCCL_ROOT=<prefix> (for the pip wheel: <site-packages>/nvidia/nccl).")
 find_package_handle_standard_args(NCCL
     REQUIRED_VARS NCCL_LIBRARY NCCL_INCLUDE_DIR
-    VERSION_VAR NCCL_VERSION)
+    VERSION_VAR NCCL_VERSION
+    REASON_FAILURE_MESSAGE "${_nccl_hint}")
 
 if(NCCL_FOUND AND NOT TARGET NCCL::nccl)
     add_library(NCCL::nccl UNKNOWN IMPORTED)

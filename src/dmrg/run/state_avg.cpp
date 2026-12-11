@@ -1,3 +1,4 @@
+#include "base/gaussian.hpp"
 #include "base/text.hpp"
 #include "dmrg/api/operation_timing.hpp"
 #include "dmrg/backend/engine.hpp"
@@ -37,11 +38,10 @@ namespace {
 TwoSiteTensor seeded_normal_like(const TwoSiteTensor& shape, std::uint64_t seed, std::size_t sweep,
                                  std::size_t bond) {
     auto engine = dmrg_detail::bond_engine(seed, sweep, bond);
-    std::normal_distribution<double> normal;
     auto result = shape.zero_like();
     for (auto& block : result.data().blocks())
         for (std::size_t index = 0U; index < block.values.size(); ++index)
-            block.values.data()[index] = normal(engine);
+            block.values.data()[index] = vm::base::standard_normal(engine);
     return result;
 }
 

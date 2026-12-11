@@ -3,6 +3,7 @@
 
 #include "../../../reference/su2_pinned_reference.hpp"
 #include "dmrg/tensor/reduced_tensor.hpp"
+#include "execution/joining_thread.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -17,7 +18,6 @@
 #include <limits>
 #include <map>
 #include <stdexcept>
-#include <thread>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -340,7 +340,7 @@ TEST_CASE("recoupling memo gives every thread the same values", "[su2][boundary-
     constexpr std::size_t threads = 4U;
     std::vector<std::vector<std::uint64_t>> results(threads);
     {
-        std::vector<std::jthread> workers;
+        std::vector<vm::execution::JoiningThread> workers;
         for (std::size_t thread = 0U; thread < threads; ++thread)
             workers.emplace_back([&, thread] {
                 // Different visiting orders fill each thread's memo differently.

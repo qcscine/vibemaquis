@@ -17,16 +17,14 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# The C++20 this code uses: GCC 11+, or Clang 16+ with libstdc++ 11+ or libc++ 20+ (on macOS
+# The C++20 this code uses: GCC 11+, or Clang 16+ with libstdc++ 11+ or libc++ 19+ (on macOS
 # Xcode 16.3+ or Homebrew LLVM).
 include(CheckCXXSourceCompiles)
 check_cxx_source_compiles("#include <barrier>
 #include <bit>
 #include <charconv>
-#include <thread>
 #include <utility>
 int main() {
-    std::jthread worker([] {});
     std::barrier sync(1);
     char text[32];
     (void)std::to_chars(text, text + 32, 1.0, std::chars_format::general, 6);
@@ -34,9 +32,9 @@ int main() {
     return [&] { return a + b; }() + static_cast<int>(std::bit_cast<unsigned long long>(0.0));
 }" VM_HAVE_CXX20)
 if(NOT VM_HAVE_CXX20)
-    message(FATAL_ERROR "VibeMaquis needs C++20 with std::jthread, std::barrier, std::bit_cast, "
+    message(FATAL_ERROR "VibeMaquis needs C++20 with std::barrier, std::bit_cast, "
         "floating-point std::to_chars and lambda captures of structured bindings: GCC 11 or newer, "
-        "or Clang 16 or newer with libstdc++ 11+ or libc++ 20+ (on macOS, Xcode 16.3 or newer, or "
+        "or Clang 16 or newer with libstdc++ 11+ or libc++ 19+ (on macOS, Xcode 16.3 or newer, or "
         "Homebrew LLVM). CMakeFiles/CMakeConfigureLog.yaml shows the compiler's error.")
 endif()
 set(CMAKE_CXX_EXTENSIONS OFF)

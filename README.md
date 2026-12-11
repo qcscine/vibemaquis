@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/_static/vibemaquis-logo-dark.png">
-    <img alt="VibeMaquis" src="docs/_static/vibemaquis-logo-light.png" width="480">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/qcscine/vibemaquis/main/docs/_static/vibemaquis-logo-dark.png">
+    <img alt="VibeMaquis" src="https://raw.githubusercontent.com/qcscine/vibemaquis/main/docs/_static/vibemaquis-logo-light.png" width="480">
   </picture>
 </h1>
 
@@ -23,7 +23,7 @@ VibeMaquis is a GPU-accelerated spin-adapted SU(2) DMRG solver for quantum-chemi
   and mutual information
 - **Convenience features:** orbital ordering (Fiedler) and energy extrapolation to
   zero discarded weight
-- **NVIDIA GPUs:** one or several nodes, with one process per GPU; AMD GPU support is in progress
+- **NVIDIA GPUs:** one or several GPUs in one process on one node, with support for AMD GPUs in progress
 - **Three ways to run it:** a command-line program, a Python package, and a CASCI/CASSCF solver for [PySCF](https://pyscf.org)
 
 ## Installation
@@ -63,19 +63,18 @@ max = [128, 256]   # bond dimension per sweep, the last one repeats
 [dmrg.sweeps]
 max = 10           # sweep limit; the run stops earlier once the energy converges
 
-[dmrg.execution]
-backend = "cuda"   # run on the GPUs (the default is the CPU)
+# [dmrg.execution]
+# backend = "cuda"   # with a CUDA build: run on the GPUs
 ```
 
-and run it:
+With the command-line-only build above, run:
 
 ```sh
-vibemaquis n2.toml
+build/vibemaquis n2.toml
 ```
 
-The results are written to a YAML file next to the input. For several GPUs, build with
-`cmake --preset cuda-mpi` and launch one process per GPU on one node or across nodes;
-see the [GPU launch and memory rules](docs/user/input.md#distributed-split-factorizations).
+The Python installation puts `vibemaquis` on PATH, so run `vibemaquis n2.toml` instead.
+The results are written to a YAML file next to the input.
 
 **From Python:**
 
@@ -87,7 +86,7 @@ result = vm.run(
   vm.DMRGOpts(
     max_sweeps=10,
     max_bond_dims=(128, 256),
-    execution=vm.Execution(backend="cuda"),  # run on the GPUs
+    # execution=vm.Execution(backend="cuda"),  # with a CUDA build: run on the GPUs
   ),
 )
 print(result.roots[0].energy)
@@ -107,7 +106,7 @@ mc = mcscf.CASSCF(mf, 6, 6).set(
         mol,
         max_sweeps=10,
         max_bond_dims=(128,),
-        execution=vm.Execution(backend="cuda"),  # run on the GPUs
+        # execution=vm.Execution(backend="cuda"),  # with a CUDA build: run on the GPUs
     )
 ).run()
 dm1, dm2 = vm.rdm12(mc.ci.wf)
@@ -117,7 +116,7 @@ info = vm.orb_q_info(mc.ci.wf)  # contains orbital entropies, mutual information
 ## Learn more
 
 - **[Documentation](https://scine.ethz.ch/vibemaquis/docs/latest)**: installation, every input setting, the Python and PySCF interfaces, and the theory behind them
-- **[Examples](examples/README.md)**: small, ready-to-run calculations
+- **[Examples](https://github.com/qcscine/vibemaquis/blob/main/examples/README.md)**: small, ready-to-run calculations
 
 ## How to cite
 
@@ -135,5 +134,5 @@ For questions, bug reports, and support, feel free to open an issue on GitHub or
 © 2026 ETH Zurich, Department of Chemistry and Applied Biosciences, Reiher Group.
 Created by: Kalman Szenes.
 
-VibeMaquis is released under the [BSD 3-Clause License](LICENSE).
-Bundled third-party components keep their own licenses (see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).
+VibeMaquis is released under the [BSD 3-Clause License](https://github.com/qcscine/vibemaquis/blob/main/LICENSE).
+Bundled third-party components keep their own licenses (see [`THIRD_PARTY_NOTICES.md`](https://github.com/qcscine/vibemaquis/blob/main/THIRD_PARTY_NOTICES.md)).

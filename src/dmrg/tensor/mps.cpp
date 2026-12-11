@@ -3,6 +3,7 @@
 
 #include "base/checked_arithmetic.hpp"
 #include "base/fnv.hpp"
+#include "base/gaussian.hpp"
 #include "base/invariant.hpp"
 #include "dmrg/tensor/index_identity.hpp"
 #include "dmrg/tensor/reduced_tensor.hpp"
@@ -265,10 +266,9 @@ MpsTensor MpsTensor::zero_like() const {
 
 void MpsTensor::fill_random(std::uint64_t seed) {
     std::mt19937_64 engine(seed);
-    std::normal_distribution<double> distribution(0.0, 1.0);
     for (auto& block : data_.blocks())
         for (std::size_t p = 0; p < block.values.size(); ++p)
-            block.values.data()[p] = distribution(engine);
+            block.values.data()[p] = vm::base::standard_normal(engine);
     canonical_ = CanonicalForm::unnormalized;
 }
 

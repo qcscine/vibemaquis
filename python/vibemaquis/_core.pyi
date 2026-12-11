@@ -488,7 +488,7 @@ class RootSweepTrace:
         ...
     @property
     def energy_delta(self) -> float | None:
-        """Change in physical energy from the preceding sweep, when available."""
+        """Absolute physical energy change from two directional sweeps earlier, when available."""
         ...
     @property
     def objective(self) -> float:
@@ -496,7 +496,7 @@ class RootSweepTrace:
         ...
     @property
     def objective_delta(self) -> float | None:
-        """Change in objective from the preceding sweep, when available."""
+        """Absolute objective change from two directional sweeps earlier, when available."""
         ...
     @property
     def objective_kind(self) -> RootObjective:

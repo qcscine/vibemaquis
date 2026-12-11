@@ -156,7 +156,8 @@ inline constexpr std::array<Descriptor, nfields> descriptors{
                "resume or checkpoint initialization keeps its "
                "checkpoint's order; otherwise a short pre-run of the same target at "
                "`system.fiedler_bond_dim` in input order (the first two `dmrg.sweeps.noise` "
-               "amplitudes, no stability check, 6 sweeps, or 4 without noise) measures each "
+               "weights, no stability check, until its first legal round-trip check, at most 8 "
+               "sweeps) measures each "
                "root's mutual information, and the Fiedler vector of their weighted average "
                "orders the chain. The resolved order is reported."},
     Descriptor{FieldId::system_fiedler_bond_dim, "system.fiedler_bond_dim", "system",

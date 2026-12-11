@@ -38,7 +38,7 @@ if(BUILD_TESTING)
     FetchContent_Declare(
         Catch2
         GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-        GIT_TAG        v3.5.4
+        GIT_TAG        v3.14.0
         GIT_SHALLOW    TRUE
         # Its headers are someone else's code: our warning policy does not apply to them.
         SYSTEM

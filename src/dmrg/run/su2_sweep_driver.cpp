@@ -9,6 +9,7 @@
 #include <numeric>
 
 #include "base/checked_arithmetic.hpp"
+#include "base/gaussian.hpp"
 #include "dmrg/run/transition.hpp"
 #include "dmrg/runtime/progress_event.hpp"
 #include "dmrg/runtime/timeline.hpp"
@@ -50,10 +51,9 @@ double apply_stream_seconds(const DeviceTable& stream_seconds) {
 std::vector<double> normal_vector(std::size_t size, std::uint64_t seed, std::size_t sweep,
                                   std::size_t first) {
     auto engine = bond_engine(seed, sweep, first);
-    std::normal_distribution<double> normal;
     std::vector<double> result(size);
     for (auto& value : result)
-        value = normal(engine);
+        value = vm::base::standard_normal(engine);
     return result;
 }
 } // namespace
