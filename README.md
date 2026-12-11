@@ -122,8 +122,9 @@ info = vm.orb_q_info(mc.ci.wf)  # contains orbital entropies, mutual information
 
 If you have found VibeMaquis helpful in your research, please cite:
 
-> Placeholder: the VibeMaquis paper (authors, title, journal, year, DOI) will be added here
-> once it is published.
+> K. Szenes and M. Reiher, *When the Code Writes Itself: AI Agents Are Reshaping the
+> Development of Complex Software in Quantum Chemistry*, arXiv:2612.15591 (2026).
+> [doi:10.48550/arXiv.2612.15591](https://doi.org/10.48550/arXiv.2612.15591)
 
 ## Support and contact
 
