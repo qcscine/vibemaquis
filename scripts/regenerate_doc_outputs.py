@@ -6,11 +6,10 @@ H14 uses examples/h14-extrapolation.toml; retain only its extrapolation table.
 params.txt is vibemaquis --params. All runs use --backend cpu -j 14 and a fresh
 scratch directory, with single-threaded BLAS and the default Davidson controls.
 
-Absolute scratch paths become /path/to/vibemaquis. Replace elapsed times, rates,
-percentages and host memory with named placeholders; retain work/apply counts.
-Summary detail rows without work are omitted: their presence/order depends on
-wall time (human_progress.cpp suppresses rows below 0.05 s). Keep top-level
-phases, the main-thread total and H·v work. All other text and digits are exact.
+The files keep the measured times; absolute scratch paths become /path/to/vibemaquis.
+--check masks elapsed times, rates, percentages and host memory on both sides and
+drops nested summary rows without work: human_progress.cpp prints them only from
+0.05 s. All other text and digits must match.
 """
 
 import argparse
@@ -25,8 +24,7 @@ REPO = Path(__file__).resolve().parents[1]
 OUTPUTS = REPO / "docs/outputs"
 
 
-def normalize(output, scratch):
-    output = output.replace(str(scratch), "/path/to/vibemaquis")
+def mask(output):
     output = re.sub(r"\(current use \d+ MB\)", "(current use <memory> MB)", output)
     lines = []
     summary = False
@@ -99,7 +97,7 @@ def generate(executable, h14):
             checkpoint = scratch / "n2.h5"
             checkpoint.unlink(missing_ok=True)
             output = run(executable, ["n2.toml", "--backend", "cpu", "-j", "14", *flags], scratch)
-            outputs[f"n2-{verbosity}.txt"] = normalize(output, scratch)
+            outputs[f"n2-{verbosity}.txt"] = output.replace(str(scratch), "/path/to/vibemaquis")
         if h14:
             (scratch / "examples").mkdir()
             (scratch / "examples/h14-extrapolation.toml").write_text(
@@ -124,7 +122,7 @@ STEP_DELTA = re.compile(r"^(\s+(?:\d+–\d+|\d+)\s+\d+/\d+\s+-\d+\.\d+\s+)\d\.\d
 
 
 def comparable(text):
-    return STEP_DELTA.sub(r"\1<delta>", text)
+    return mask(STEP_DELTA.sub(r"\1<delta>", text))
 
 
 def main():

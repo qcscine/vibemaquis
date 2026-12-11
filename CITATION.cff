@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the following paper."
+title: "VibeMaquis"
+license: BSD-3-Clause
+repository-code: "https://github.com/qcscine/vibemaquis"
+authors:
+  - family-names: "Szenes"
+    given-names: "Kalman"
+  - family-names: "Reiher"
+    given-names: "Markus"
+preferred-citation:
+  type: article
+  authors:
+    - family-names: "Szenes"
+      given-names: "Kalman"
+    - family-names: "Reiher"
+      given-names: "Markus"
+  title: "When the Code Writes Itself: AI Agents Are Reshaping the Development of Complex Software in Quantum Chemistry"
+  journal: "arXiv"
+  year: 2026
+  doi: "10.48550/arXiv.2612.15591"
+  url: "https://arxiv.org/abs/2612.15591"
