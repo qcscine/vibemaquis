@@ -25,7 +25,7 @@ Build from the repository root with these *dependencies*:
   - **BLAS/LAPACK** (OpenBLAS, MKL, or Accelerate on macOS 15+)
   - **HDF5**
 - NVIDIA GPU builds:
-  - **CUDA 13+** (cuBLAS, cuSOLVER)
+  - **CUDA 13+** (cuBLAS, cuSOLVER, NVTX)
   - **NCCL 2.23+** with headers
   - GPU **compute capability 8.0+**
 - Fetched automatically by CMake:
