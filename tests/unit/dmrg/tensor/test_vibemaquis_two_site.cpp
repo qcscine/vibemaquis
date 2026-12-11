@@ -7,6 +7,7 @@
 #include "dmrg/tensor/split_factorization.hpp"
 #include "dmrg/tensor/su2_two_site_tiles.hpp"
 #include "environment_factor_oracle.hpp"
+#include "execution/joining_thread.hpp"
 #include "generic_contraction_oracle.hpp"
 #include "linalg/dense_factorization.hpp"
 #include "linalg/dense_matrix.hpp"
@@ -690,7 +691,7 @@ void check_retained_factor_exchange(std::span<const DenseFactorizationProvider* 
     std::array<std::vector<std::vector<std::size_t>>, processes> cuts;
     std::array<std::array<unsigned, blocks>, processes> materialized{};
     std::array<std::exception_ptr, processes> failures;
-    std::vector<std::jthread> threads;
+    std::vector<vm::execution::JoiningThread> threads;
     for (std::size_t rank = 0U; rank < processes; ++rank) {
         ranks[rank] = std::make_unique<SplitRanks>(rank, sync, slots);
         factors[rank].resize(blocks);
@@ -812,7 +813,7 @@ TEST_CASE("distributed state-averaged split preserves a cut through a degenerate
         std::vector<std::vector<std::byte>> slots(3U);
         std::array<std::optional<StateAvgSplitResult>, 3U> results;
         std::array<std::exception_ptr, 3U> failures;
-        std::vector<std::jthread> threads;
+        std::vector<vm::execution::JoiningThread> threads;
         for (std::size_t rank = 0U; rank < 3U; ++rank)
             threads.emplace_back([&, rank] {
                 SplitRanks ranks(rank, sync, slots);
