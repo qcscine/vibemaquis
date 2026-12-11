@@ -11,34 +11,40 @@ Run summary · CAS(10,8) · D 128 · 4 sweeps · CPU, 14 threads
 =====================================================================================
   phase                                 time (s)   % wall            work        rate
 -------------------------------------------------------------------------------------
-  total                                 <time>  <share>
-  input                                 <time>  <share>
-  preparation                           <time>  <share>
-  restart_identity                      <time>  <share>
-  checkpoint_load_validate              <time>  <share>
-  checkpoint_copy                       <time>  <share>
-  warmup                                <time>  <share>
-  solve_setup                           <time>  <share>
-  solve_sweeps                          <time>  <share>
-  solve_finalize                        <time>  <share>
-  publication                           <time>  <share>
-  final_validation                      <time>  <share>
-  checkpoint_write                      <time>  <share>
-  compression                           <time>  <share>
-  measurements                          <time>  <share>
-  measurement_write                     <time>  <share>
-  result_output                         <time>  <share>
-  progress_output                       <time>  <share>
-  cleanup                               <time>  <share>
-  mpi_initialize                        <time>  <share>
-  synchronization                       <time>  <share>
-  mpi_finalize                          <time>  <share>
-  unaccounted                           <time>  <share>
+  total                                      0.4    100.0
+  input                                      0.0      0.2
+  preparation                                0.0      0.8
+  restart_identity                           0.0      0.0
+  checkpoint_load_validate                   0.0      0.0
+  checkpoint_copy                            0.0      0.0
+  warmup                                     0.0      0.0
+  solve_setup                                0.1     13.4
+  solve_sweeps                               0.2     55.6
+  solve_finalize                             0.0      2.0
+  publication                                0.0      0.0
+  final_validation                           0.0      0.0
+  checkpoint_write                           0.0      1.1
+  compression                                0.0      0.0
+  measurements                               0.0      0.0
+  measurement_write                          0.0      0.0
+  result_output                              0.1     25.0
+  progress_output                            0.0      0.0
+  cleanup                                    0.0      1.9
+  mpi_initialize                             0.0      0.0
+  synchronization                            0.0      0.0
+  mpi_finalize                               0.0      0.0
+  unaccounted                                0.0      0.0
 
   Nested solver detail (overlapping parents and device clocks)
-        H·v                             <time>  <share>  247.11  MFLOP  <rate>
+    setup                                    0.1     12.5
+    sweep                                    0.2     55.5
+      descriptors                            0.1     12.9
+        H·v                                  0.0      9.1    247.11 MFLOP    6.1 GF/s
+    boundary                                 0.1     31.6
 
-  main thread in the sweep              <time>  <share>
+  main thread in the sweep                   0.2     55.6
+    step                                     0.1     29.3
+    descriptor                               0.1     11.7
 =====================================================================================
-  H·v: 143 applies, <time> s/apply
-  peak host <memory>
+  H·v: 143 applies, 0.000 s/apply
+  peak host 88.36 MiB

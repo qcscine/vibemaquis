@@ -166,9 +166,7 @@ build/vibemaquis n2.toml
 
 ## Output
 
-`output.verbosity` (or `-q`, `-v`, `-vv`) chooses how much it prints. These CPU
-examples use `-j 14`; paths, memory, times and rates are normalized, and optional
-timing-summary detail rows are omitted:
+`output.verbosity` (or `-q`, `-v`, `-vv`) chooses how much it prints:
 
 ::::{tab-set}
 :::{tab-item} quiet
