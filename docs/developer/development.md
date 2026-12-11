@@ -172,7 +172,7 @@ Presets use CMake's default generator (normally Unix Makefiles on Linux/macOS). 
 Ninja, add `-G Ninja` when configuring a new build directory. Set
 `CMAKE_BUILD_PARALLEL_LEVEL` to control build parallelism. Presets use separate
 `build/<preset>` directories; `default` and `shared` are optimized CPU builds,
-`cuda` and `cuda-mpi` enable GPUs, and `sanitize`, `coverage`, `cuda-coverage` and
+`cuda` enables GPUs, and `sanitize`, `coverage`, `cuda-coverage` and
 `clang-tidy` support development. Test presets retain the ordinary-test selection.
 
 `make check`, `make check-shared` and `make lint` wrap the static, shared and lint
@@ -189,6 +189,9 @@ without SymPy. `make check-tables` regenerates every table and requires identica
 and `make check-oracles` runs the full symbolic oracle suite.
 
 ## Documentation
+
+Regenerate the checked CPU examples with `python3 scripts/regenerate_doc_outputs.py --executable build/default/vibemaquis`;
+`vibemaquis_doc_outputs` checks them in CTest (normalization rules are in the script).
 
 Run `make docs-watch` to preview the docs at <http://127.0.0.1:8000>, with automatic rebuilds
 and browser refreshes as you edit. It installs the docs tools and opens the browser; stop

@@ -387,7 +387,7 @@ Python can also try an optional checkpoint and fall back to a fresh start, see
 
 ### GPUs and several nodes
 
-Select CUDA in `[dmrg.execution]`. Build with `--preset cuda-mpi` and launch one process
+Select CUDA in `[dmrg.execution]`. Build with `-DVM_ENABLE_CUDA=ON -DVM_ENABLE_MPI=ON` and launch one process
 per GPU on one node or across nodes; see the [launch rules](input.md#distributed-split-factorizations).
 Canonical operators stay at fixed GPU homes; readers receive complete pre-sums.
 See the [planner reference](https://github.com/qcscine/vibemaquis/blob/main/tools/dryrun/README.md#gpu-homes-and-complete-pre-sums).

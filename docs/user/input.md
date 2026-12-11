@@ -272,8 +272,14 @@ allocation lifetimes.
 
 ##### Distributed split factorizations
 
-Build with `cmake --preset cuda-mpi` and `cmake --build --preset cuda-mpi`. Launch one
-process per GPU on a single node and across nodes, with one visible GPU per process:
+Build with CUDA and MPI:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVM_ENABLE_CUDA=ON -DVM_ENABLE_MPI=ON
+cmake --build build
+```
+
+Launch one process per GPU on a single node and across nodes, with one visible GPU per process:
 
 ```sh
 srun --nodes=2 --ntasks-per-node=4 --gpus-per-task=1 vibemaquis run.toml
