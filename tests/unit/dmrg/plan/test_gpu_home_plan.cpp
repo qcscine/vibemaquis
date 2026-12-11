@@ -270,7 +270,7 @@ TEST_CASE("home destination labels retain zero-sector transition quantum numbers
     CHECK(layout.elements() == 0);
 }
 
-TEST_CASE("FeMoco CAS(54,54) fixed ownership co-owns every pair family", "[plan][gpu-homes]") {
+TEST_CASE("every pair family of one orbital pair shares a GPU home", "[plan][gpu-homes]") {
     for (const Word devices : {1U, 4U, 8U, 16U}) {
         for (Word p = 0; p < 54; ++p) {
             CHECK(operator_home({OperatorFamily::creation, p}, 54, devices) ==
@@ -278,13 +278,7 @@ TEST_CASE("FeMoco CAS(54,54) fixed ownership co-owns every pair family", "[plan]
             for (Word q = p; q < 54; ++q) {
                 const Word m = std::max(std::min(p, 53 - p), std::min(q, 53 - q));
                 const Word n = std::min(std::min(p, 53 - p), std::min(q, 53 - q));
-                Word expected = (m == n ? m : m * (m - 1) / 2 + n) % devices;
-                if (devices == 4) {
-                    const Word a = gpu_home_physical54_at(unsigned(p)),
-                               b = gpu_home_physical54_at(unsigned(q));
-                    expected =
-                        gpu_home_optimized54(unsigned(54 + std::min(a, b) * 54 + std::max(a, b)));
-                }
+                const Word expected = (m == n ? m : m * (m - 1) / 2 + n) % devices;
                 for (const auto family :
                      {OperatorFamily::creation_pair, OperatorFamily::annihilation_pair,
                       OperatorFamily::neutral_pair, OperatorFamily::pair_complement})

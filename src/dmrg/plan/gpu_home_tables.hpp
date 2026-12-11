@@ -1,6 +1,5 @@
 #pragma once
 
-#include "dmrg/plan/gpu_home_map54.hpp"
 #include "dmrg/plan/gpu_home_plan.hpp"
 
 #include <thrust/copy.h>
@@ -13,6 +12,11 @@
 #include <type_traits>
 
 namespace vibemaquis::plan {
+
+VM_PLAN_FN inline bool gpu_home_replicated(Word family) {
+    return family == Word(OperatorFamily::normal_scalar) ||
+           family == Word(OperatorFamily::creation) || family == Word(OperatorFamily::annihilation);
+}
 inline constexpr Word gpu_home_none = ~Word{0};
 
 VM_PLAN_FN inline bool gpu_home_pair_family(Word family) {
@@ -50,16 +54,6 @@ VM_PLAN_FN inline Word gpu_home_index(Word family, Word p, Word q, Word orbitals
         return p % devices;
     if (p >= orbitals)
         return gpu_home_none;
-    if (orbitals == 54 && devices == 4 &&
-        (gpu_home_pair_family(family) || family == Word(OperatorFamily::one_body_single) ||
-         family == Word(OperatorFamily::four_body_single))) {
-        if (gpu_home_pair_family(family) && q >= orbitals)
-            return gpu_home_none;
-        const Word a = gpu_home_physical54_at(unsigned(p));
-        const Word b = gpu_home_physical54_at(unsigned(q));
-        return gpu_home_optimized54(unsigned(
-            gpu_home_pair_family(family) ? 54 + (a < b ? a : b) * 54 + (a > b ? a : b) : a));
-    }
     if (!gpu_home_pair_family(family))
         return devices - 1 - p % devices;
     const Word ordinal = gpu_home_pair_ordinal(p, q, orbitals);

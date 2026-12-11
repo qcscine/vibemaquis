@@ -104,8 +104,7 @@ the existing completion. Nonfinite columns are rejected before scaling. Canonica
 strides and bounded nonpair streams are retained. The planner counts one device double per
 requested pair plus one flag. Parallel reduction order can vary.
 
-For four GPUs and 54 orbitals the fixed pair assignment uses the recorded FeMoco ordering.
-Other orbital/device counts distribute pair ordinals cyclically. CUDA execution supports GPU ranks across processes and nodes; launch one process per GPU
+Pair ordinals are distributed cyclically over the GPUs. CUDA execution supports GPU ranks across processes and nodes; launch one process per GPU
 with the MPI build. CPU execution retains its host contraction engine.
 
 `dryrun` emits `pool_peak_bytes_per_gpu` across the traversal. Counts exclude library and
