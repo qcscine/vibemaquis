@@ -1743,9 +1743,9 @@ TEST_CASE("human progress summarizes phases, device work and GPUs from phase tim
     REQUIRE(line_of("    boundary ").ends_with("59.0      9.3    522.00 TFLOP    8.8 TF/s"));
     REQUIRE(line_of("      other ").ends_with("0.2      0.0"));
     REQUIRE(line_of("    finalize ").ends_with("2.5      0.4"));
-    REQUIRE(line_of("  unaccounted ").ends_with("0.0      0.0"));
-    // Phases under 0.05 s are omitted.
-    REQUIRE(line_of("  input ").ends_with("0.0      0.0"));
+    // Phases that never ran are omitted.
+    REQUIRE(line_of("  unaccounted ").empty());
+    REQUIRE(line_of("  input ").empty());
     REQUIRE(line_of("  H·v:") == "  H·v: 2151 applies · boundary steps: 151");
     REQUIRE(text.ends_with("\n  stored to host 216 GB · peak host 286.00 GiB\n"));
     // Booktabs rules only: no vertical bars, and no row ends in spaces.
@@ -2220,7 +2220,9 @@ TEST_CASE("coarse operation timing closes solve restart measurement and compress
     REQUIRE(YAML::Dump(round_trip["operation"]) == YAML::Dump(record["operation"]));
     REQUIRE(YAML::Dump(YAML::LoadFile(config.result_yaml->string())["operation"]) ==
             YAML::Dump(record["operation"]));
-    for (const auto name : vibemaquis::operation_phase_names)
-        REQUIRE(human.str().find(std::string(name)) != std::string::npos);
+    for (std::size_t i = 0; i < seconds.size(); ++i)
+        if (seconds[i] > 0.0)
+            REQUIRE(human.str().find(std::string(vibemaquis::operation_phase_names[i])) !=
+                    std::string::npos);
     REQUIRE_FALSE(record["timing"]["accounted_wall_seconds"]);
 }

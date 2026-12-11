@@ -671,8 +671,19 @@ void HumanProgress::summary(const vibemaquis::DMRGResult& result, const MemoryMe
          << '\n';
     out_ << light << '\n';
     line(0U, "total", result.wall_seconds, true, {}, {});
-    for (std::size_t i = 0; i < result.operation.seconds.size(); ++i)
-        line(0U, vibemaquis::operation_phase_names[i], result.operation.seconds[i], true, {}, {});
+    // Phases that never ran record exactly zero. Without MPI, the CLI still times the no-op
+    // world setup and teardown.
+    for (std::size_t i = 0; i < result.operation.seconds.size(); ++i) {
+#ifndef VM_ENABLE_MPI
+        const auto id = static_cast<vibemaquis::OperationPhase>(i);
+        if (id == vibemaquis::OperationPhase::mpi_initialize ||
+            id == vibemaquis::OperationPhase::mpi_finalize)
+            continue;
+#endif
+        if (result.operation.seconds[i] > 0.0)
+            line(0U, vibemaquis::operation_phase_names[i], result.operation.seconds[i], true, {},
+                 {});
+    }
     for (std::size_t i = 0; i < result.operation.detail_seconds.size(); ++i)
         phase(1U, vibemaquis::operation_detail_names[i], result.operation.detail_seconds[i]);
     if (timing != nullptr) {

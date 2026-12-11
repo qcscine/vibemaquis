@@ -14,10 +14,10 @@ MPO Bond Dim: [1, 10, 26, 50, 82, 54, 28, 10, 1]
 Sweeps
   Sweep  Max Bond Dim             Energy        |ΔE|    Residual   H·v GFLOP/s   Wall (s)
   -----  ------------  -----------------  ----------  ----------  ------------  ---------
-      0        42/128  -109.034380349762           —   8.629e-06         6.641      0.092
-      1        42/128  -109.034380349763   1.180e-12   8.100e-06         3.611      0.057
-      2        42/128  -109.034380349763   0.000e+00   7.674e-06         3.878      0.057
-      3        42/128  -109.034380349763   0.000e+00   7.674e-06         3.953      0.054
+      0        42/128  -109.034380349762           —   8.629e-06         5.970      0.095
+      1        42/128  -109.034380349763   1.180e-12   8.100e-06         2.407      0.099
+      2        42/128  -109.034380349763   0.000e+00   7.674e-06         3.220      0.067
+      3        42/128  -109.034380349763   0.000e+00   7.674e-06         2.962      0.063
 
 Result: converged (✓)
   Energy:             -109.034380349763
@@ -31,40 +31,32 @@ Run summary · CAS(10,8) · D 128 · 4 sweeps · CPU, 14 threads
 =====================================================================================
   phase                                 time (s)   % wall            work        rate
 -------------------------------------------------------------------------------------
-  total                                      0.4    100.0
+  total                                      0.5    100.0
   input                                      0.0      0.1
-  preparation                                0.0      0.7
+  preparation                                0.0      0.6
   restart_identity                           0.0      0.0
-  checkpoint_load_validate                   0.0      0.0
-  checkpoint_copy                            0.0      0.0
-  warmup                                     0.0      0.0
-  solve_setup                                0.1     12.1
-  solve_sweeps                               0.3     59.3
-  solve_finalize                             0.0      1.9
+  solve_setup                                0.1     10.4
+  solve_sweeps                               0.3     58.5
+  solve_finalize                             0.0      2.0
   publication                                0.0      0.0
-  final_validation                           0.0      0.0
   checkpoint_write                           0.0      0.8
-  compression                                0.0      0.0
-  measurements                               0.0      0.0
-  measurement_write                          0.0      0.0
-  result_output                              0.1     24.8
+  result_output                              0.1     27.1
   progress_output                            0.0      0.0
-  cleanup                                    0.0      0.4
-  mpi_initialize                             0.0      0.0
+  cleanup                                    0.0      0.6
   synchronization                            0.0      0.0
-  mpi_finalize                               0.0      0.0
-  unaccounted                                0.0      0.0
 
   Nested solver detail (overlapping parents and device clocks)
-    setup                                    0.1     12.0
-    sweep                                    0.3     59.2
-      descriptors                            0.1     14.4
-        H·v                                  0.0      9.7    247.11 MFLOP    6.0 GF/s
-    boundary                                 0.1     33.1
+    setup                                    0.1     10.2
+    sweep                                    0.3     58.4
+      descriptors                            0.1     13.2
+    local solve                              0.1      9.8
+        H·v                                  0.0      9.0    247.11 MFLOP    5.1 GF/s
+    boundary                                 0.2     34.3
 
-  main thread in the sweep                   0.3     59.3
-    step                                     0.1     30.3
-    descriptor                               0.1     13.1
+  main thread in the sweep                   0.3     58.5
+    step                                     0.2     31.7
+    descriptor                               0.1     11.8
+    solve                                    0.1      9.8
 =====================================================================================
   H·v: 143 applies, 0.000 s/apply
-  peak host 87.95 MiB
+  peak host 86.95 MiB

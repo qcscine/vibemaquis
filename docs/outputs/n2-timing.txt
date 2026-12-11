@@ -14,353 +14,353 @@ MPO Bond Dim: [1, 10, 26, 50, 82, 54, 28, 10, 1]
 Sweep 0 · 0 → 7 · Max Bond Dim 128
      Bond    Bond Dim             Energy        |ΔE|    Residual   H·v   H·v GFLOP/s   Wall (s)
   -------  ----------  -----------------  ----------  ----------  ----  ------------  ---------
-      0–1       3/128  -106.886134195586           —   4.128e-07    16         0.097      0.002
+      0–1       3/128  -106.886134195586           —   4.128e-07    16         0.081      0.003
     Phase                Time (s)    Share
-    Merge                   0.000     0.5%
-    Descriptors             0.001    39.8%
+    Merge                   0.000     0.7%
+    Descriptors             0.001    41.9%
     Diagonal                0.000     0.0%
-    Local Solve             0.001    40.7%
-      H·v Apply             0.001    30.8%
+    Local Solve             0.001    37.4%
+      H·v Apply             0.001    27.5%
     White                   0.000     0.0%
-    Split                   0.000     2.0%
-    Gauge                   0.000     1.7%
+    Split                   0.000     2.6%
+    Gauge                   0.000     2.0%
     Boundary                0.000    15.3%
     Other/Unattributed      0.000     0.1%
-      1–2      10/128  -107.288853780747   4.027e-01   3.272e-06    18         1.723      0.006
+      1–2      10/128  -107.288853780747   4.027e-01   3.272e-06    18         1.596      0.006
     Phase                Time (s)    Share
     Merge                   0.000     0.2%
-    Descriptors             0.001    24.7%
+    Descriptors             0.002    27.8%
     Diagonal                0.000     0.0%
-    Local Solve             0.003    45.7%
-      H·v Apply             0.002    38.5%
+    Local Solve             0.003    43.1%
+      H·v Apply             0.002    36.4%
     White                   0.000     0.0%
-    Split                   0.000     1.4%
-    Gauge                   0.000     0.9%
-    Boundary                0.002    27.1%
+    Split                   0.000     1.3%
+    Gauge                   0.000     0.6%
+    Boundary                0.002    26.9%
     Other/Unattributed      0.000     0.0%
-      2–3      35/128  -108.105983937399   8.171e-01   8.629e-06    30        10.641      0.018
+      2–3      35/128  -108.105983937399   8.171e-01   8.629e-06    30         8.503      0.025
     Phase                Time (s)    Share
     Merge                   0.000     0.1%
-    Descriptors             0.004    19.5%
+    Descriptors             0.004    16.6%
     Diagonal                0.000     0.0%
-    Local Solve             0.010    52.6%
-      H·v Apply             0.008    46.4%
-    White                   0.000     0.0%
-    Split                   0.000     0.6%
-    Gauge                   0.000     0.4%
-    Boundary                0.005    26.8%
-    Other/Unattributed      0.000     0.0%
-      3–4      42/128  -109.034380349759   9.284e-01   8.525e-06    31         9.370      0.028
-    Phase                Time (s)    Share
-    Merge                   0.000     0.1%
-    Descriptors             0.004    15.6%
-    Diagonal                0.000     0.0%
-    Local Solve             0.014    47.7%
-      H·v Apply             0.012    42.8%
-    White                   0.000     0.0%
-    Split                   0.000     0.4%
-    Gauge                   0.000     0.2%
-    Boundary                0.010    36.0%
-    Other/Unattributed      0.000     0.0%
-      4–5      33/128  -109.034380349761   2.316e-12   6.951e-06     2         4.945      0.014
-    Phase                Time (s)    Share
-    Merge                   0.000     0.1%
-    Descriptors             0.003    24.7%
-    Diagonal                0.000     0.0%
-    Local Solve             0.001     4.8%
-      H·v Apply             0.001     4.7%
+    Local Solve             0.012    47.2%
+      H·v Apply             0.011    42.3%
     White                   0.000     0.0%
     Split                   0.000     0.5%
-    Gauge                   0.000     0.2%
-    Boundary                0.010    69.6%
+    Gauge                   0.000     0.3%
+    Boundary                0.009    35.4%
     Other/Unattributed      0.000     0.0%
-      5–6      10/128  -109.034380349762   1.094e-12   2.553e-06     2         1.556      0.006
+      3–4      42/128  -109.034380349759   9.284e-01   8.525e-06    31         8.223      0.034
+    Phase                Time (s)    Share
+    Merge                   0.000     0.1%
+    Descriptors             0.006    17.5%
+    Diagonal                0.000     0.0%
+    Local Solve             0.015    44.7%
+      H·v Apply             0.014    40.3%
+    White                   0.000     0.0%
+    Split                   0.000     0.3%
+    Gauge                   0.000     0.2%
+    Boundary                0.013    37.2%
+    Other/Unattributed      0.000     0.0%
+      4–5      33/128  -109.034380349761   2.316e-12   6.951e-06     2         4.329      0.015
+    Phase                Time (s)    Share
+    Merge                   0.000     0.1%
+    Descriptors             0.004    24.0%
+    Diagonal                0.000     0.0%
+    Local Solve             0.001     5.2%
+      H·v Apply             0.001     5.0%
+    White                   0.000     0.0%
+    Split                   0.000     0.6%
+    Gauge                   0.000     0.3%
+    Boundary                0.010    69.7%
+    Other/Unattributed      0.000     0.0%
+      5–6      10/128  -109.034380349762   1.094e-12   2.553e-06     2         1.315      0.008
     Phase                Time (s)    Share
     Merge                   0.000     0.2%
-    Descriptors             0.001    17.0%
+    Descriptors             0.002    21.8%
     Diagonal                0.000     0.0%
-    Local Solve             0.000     3.7%
-      H·v Apply             0.000     3.5%
+    Local Solve             0.000     3.6%
+      H·v Apply             0.000     3.3%
     White                   0.000     0.0%
     Split                   0.000     0.9%
-    Gauge                   0.000     0.4%
-    Boundary                0.005    77.7%
+    Gauge                   0.000     0.5%
+    Boundary                0.005    73.0%
     Other/Unattributed      0.000     0.0%
-      6–7       3/128  -109.034380349762   2.842e-14   8.448e-07     2         0.084      0.002
+      6–7       3/128  -109.034380349762   2.842e-14   8.448e-07     2         0.081      0.002
     Phase                Time (s)    Share
-    Merge                   0.000     0.5%
-    Descriptors             0.000    20.3%
+    Merge                   0.000     0.4%
+    Descriptors             0.000    20.1%
     Diagonal                0.000     0.0%
-    Local Solve             0.000     5.0%
-      H·v Apply             0.000     4.5%
+    Local Solve             0.000     4.9%
+      H·v Apply             0.000     4.3%
     White                   0.000     0.0%
-    Split                   0.000     2.3%
+    Split                   0.000     2.4%
     Gauge                   0.000     0.3%
-    Boundary                0.001    71.5%
+    Boundary                0.001    71.8%
     Other/Unattributed      0.000     0.1%
 
 Sweep 1 · 0 ← 7 · Max Bond Dim 128
      Bond    Bond Dim             Energy        |ΔE|    Residual   H·v   H·v GFLOP/s   Wall (s)
   -------  ----------  -----------------  ----------  ----------  ----  ------------  ---------
-      6–7       3/128  -109.034380349762   0.000e+00   8.448e-07     2         0.083      0.001
+      6–7       3/128  -109.034380349762   0.000e+00   8.448e-07     2         0.077      0.001
     Phase                Time (s)    Share
-    Merge                   0.000     0.5%
-    Descriptors             0.000    30.7%
+    Merge                   0.000     0.9%
+    Descriptors             0.001    51.7%
     Diagonal                0.000     0.0%
-    Local Solve             0.000     6.9%
-      H·v Apply             0.000     6.3%
+    Local Solve             0.000     9.4%
+      H·v Apply             0.000     8.2%
     White                   0.000     0.0%
-    Split                   0.000     2.4%
-    Gauge                   0.000    32.8%
-    Boundary                0.000    26.5%
+    Split                   0.000     4.3%
+    Gauge                   0.000     3.0%
+    Boundary                0.000    30.5%
+    Other/Unattributed      0.000     0.2%
+      5–6      10/128  -109.034380349762   2.842e-14   2.553e-06     2         1.131      0.003
+    Phase                Time (s)    Share
+    Merge                   0.000     0.3%
+    Descriptors             0.001    33.4%
+    Diagonal                0.000     0.0%
+    Local Solve             0.000     9.2%
+      H·v Apply             0.000     8.9%
+    White                   0.000     0.0%
+    Split                   0.000     2.0%
+    Gauge                   0.000     0.9%
+    Boundary                0.002    54.1%
     Other/Unattributed      0.000     0.1%
-      5–6      10/128  -109.034380349762   2.842e-14   2.553e-06     2         1.553      0.003
-    Phase                Time (s)    Share
-    Merge                   0.000     0.5%
-    Descriptors             0.001    37.9%
-    Diagonal                0.000     0.0%
-    Local Solve             0.000     7.9%
-      H·v Apply             0.000     7.6%
-    White                   0.000     0.0%
-    Split                   0.000     1.6%
-    Gauge                   0.000     0.8%
-    Boundary                0.001    51.3%
-    Other/Unattributed      0.000     0.0%
-      4–5      33/128  -109.034380349762   1.421e-14   7.089e-06     2         4.891      0.010
+      4–5      33/128  -109.034380349762   1.421e-14   7.089e-06     2         4.573      0.013
     Phase                Time (s)    Share
     Merge                   0.000     0.1%
-    Descriptors             0.004    35.5%
+    Descriptors             0.004    28.3%
     Diagonal                0.000     0.0%
-    Local Solve             0.001     6.7%
-      H·v Apply             0.001     6.6%
-    White                   0.000     0.0%
-    Split                   0.000     0.7%
-    Gauge                   0.000     0.2%
-    Boundary                0.006    56.7%
-    Other/Unattributed      0.000     0.0%
-      3–4      42/128  -109.034380349762   2.842e-14   8.100e-06     2         7.899      0.017
-    Phase                Time (s)    Share
-    Merge                   0.000     0.1%
-    Descriptors             0.005    31.1%
-    Diagonal                0.000     0.0%
-    Local Solve             0.001     5.7%
-      H·v Apply             0.001     5.6%
-    White                   0.000     0.0%
-    Split                   0.000     0.6%
-    Gauge                   0.000     0.2%
-    Boundary                0.010    62.3%
-    Other/Unattributed      0.000     0.0%
-      2–3      24/128  -109.034380349762   1.421e-14   6.757e-06     2         3.523      0.013
-    Phase                Time (s)    Share
-    Merge                   0.000     0.1%
-    Descriptors             0.004    27.4%
-    Diagonal                0.000     0.0%
-    Local Solve             0.001     5.3%
-      H·v Apply             0.001     5.2%
+    Local Solve             0.001     5.5%
+      H·v Apply             0.001     5.4%
     White                   0.000     0.0%
     Split                   0.000     0.6%
     Gauge                   0.000     0.3%
-    Boundary                0.009    66.3%
+    Boundary                0.008    65.1%
     Other/Unattributed      0.000     0.0%
-      1–2      10/128  -109.034380349763   1.180e-12   3.227e-06     2         0.806      0.007
+      3–4      42/128  -109.034380349762   2.842e-14   8.100e-06     2         5.018      0.026
     Phase                Time (s)    Share
-    Merge                   0.000     0.2%
-    Descriptors             0.001    18.4%
+    Merge                   0.000     0.1%
+    Descriptors             0.007    26.8%
     Diagonal                0.000     0.0%
-    Local Solve             0.000     4.1%
-      H·v Apply             0.000     3.9%
+    Local Solve             0.001     5.6%
+      H·v Apply             0.001     5.5%
+    White                   0.000     0.0%
+    Split                   0.001     2.8%
+    Gauge                   0.000     0.2%
+    Boundary                0.017    64.4%
+    Other/Unattributed      0.000     0.0%
+      2–3      24/128  -109.034380349762   1.421e-14   6.757e-06     2         2.679      0.021
+    Phase                Time (s)    Share
+    Merge                   0.000     0.1%
+    Descriptors             0.005    22.1%
+    Diagonal                0.000     0.0%
+    Local Solve             0.001     4.4%
+      H·v Apply             0.001     4.3%
     White                   0.000     0.0%
     Split                   0.000     0.7%
-    Gauge                   0.000     0.5%
-    Boundary                0.005    76.0%
+    Gauge                   0.000     0.3%
+    Boundary                0.015    72.2%
     Other/Unattributed      0.000     0.0%
-      0–1       3/128  -109.034380349763   0.000e+00   1.092e-06     2         0.091      0.002
+      1–2      10/128  -109.034380349763   1.180e-12   3.227e-06     2         0.562      0.013
     Phase                Time (s)    Share
-    Merge                   0.000     0.4%
-    Descriptors             0.000    19.4%
+    Merge                   0.000     0.1%
+    Descriptors             0.002    14.1%
     Diagonal                0.000     0.0%
-    Local Solve             0.000     4.9%
-      H·v Apply             0.000     4.5%
+    Local Solve             0.000     3.2%
+      H·v Apply             0.000     3.0%
     White                   0.000     0.0%
-    Split                   0.000     1.8%
-    Gauge                   0.000     0.8%
-    Boundary                0.001    72.5%
+    Split                   0.000     0.8%
+    Gauge                   0.000     0.6%
+    Boundary                0.010    81.1%
     Other/Unattributed      0.000     0.1%
+      0–1       3/128  -109.034380349763   0.000e+00   1.092e-06     2         0.048      0.004
+    Phase                Time (s)    Share
+    Merge                   0.000     0.5%
+    Descriptors             0.001    15.8%
+    Diagonal                0.000     0.0%
+    Local Solve             0.000     4.7%
+      H·v Apply             0.000     4.2%
+    White                   0.000     0.0%
+    Split                   0.000     1.5%
+    Gauge                   0.000     0.6%
+    Boundary                0.003    76.8%
+    Other/Unattributed      0.000     0.2%
 
 Sweep 2 · 0 → 7 · Max Bond Dim 128
      Bond    Bond Dim             Energy        |ΔE|    Residual   H·v   H·v GFLOP/s   Wall (s)
   -------  ----------  -----------------  ----------  ----------  ----  ------------  ---------
-      0–1       3/128  -109.034380349763   0.000e+00   1.092e-06     2         0.089      0.001
-    Phase                Time (s)    Share
-    Merge                   0.000     0.9%
-    Descriptors             0.000    46.4%
-    Diagonal                0.000     0.0%
-    Local Solve             0.000    10.2%
-      H·v Apply             0.000     9.1%
-    White                   0.000     0.0%
-    Split                   0.000     4.0%
-    Gauge                   0.000     2.9%
-    Boundary                0.000    35.4%
-    Other/Unattributed      0.000     0.2%
-      1–2      10/128  -109.034380349763   0.000e+00   3.227e-06     2         0.863      0.003
+      0–1       3/128  -109.034380349763   0.000e+00   1.092e-06     2         0.002      0.005
     Phase                Time (s)    Share
     Merge                   0.000     0.3%
-    Descriptors             0.001    38.7%
+    Descriptors             0.001    16.8%
     Diagonal                0.000     0.0%
-    Local Solve             0.000     8.5%
-      H·v Apply             0.000     8.2%
+    Local Solve             0.003    64.7%
+      H·v Apply             0.003    64.2%
     White                   0.000     0.0%
-    Split                   0.000     1.4%
-    Gauge                   0.000     0.7%
-    Boundary                0.002    50.3%
-    Other/Unattributed      0.000     0.0%
-      2–3      24/128  -109.034380349763   0.000e+00   6.328e-06     2         3.990      0.009
+    Split                   0.000     1.9%
+    Gauge                   0.000     1.8%
+    Boundary                0.001    14.4%
+    Other/Unattributed      0.000     0.1%
+      1–2      10/128  -109.034380349763   0.000e+00   3.227e-06     2         0.553      0.004
+    Phase                Time (s)    Share
+    Merge                   0.000     0.3%
+    Descriptors             0.002    38.4%
+    Diagonal                0.000     0.0%
+    Local Solve             0.000     9.1%
+      H·v Apply             0.000     8.7%
+    White                   0.000     0.0%
+    Split                   0.000     2.0%
+    Gauge                   0.000     1.6%
+    Boundary                0.002    48.5%
+    Other/Unattributed      0.000     0.1%
+      2–3      24/128  -109.034380349763   0.000e+00   6.328e-06     2         3.514      0.011
     Phase                Time (s)    Share
     Merge                   0.000     0.1%
-    Descriptors             0.003    38.3%
+    Descriptors             0.004    39.7%
     Diagonal                0.000     0.0%
-    Local Solve             0.001     6.9%
-      H·v Apply             0.001     6.8%
-    White                   0.000     0.0%
-    Split                   0.000     0.7%
-    Gauge                   0.000     0.2%
-    Boundary                0.005    53.7%
-    Other/Unattributed      0.000     0.0%
-      3–4      42/128  -109.034380349763   4.263e-14   7.674e-06     2         6.984      0.014
-    Phase                Time (s)    Share
-    Merge                   0.000     0.1%
-    Descriptors             0.005    31.7%
-    Diagonal                0.000     0.0%
-    Local Solve             0.001     5.3%
-      H·v Apply             0.001     5.2%
-    White                   0.000     0.0%
-    Split                   0.000     0.6%
-    Gauge                   0.000     0.2%
-    Boundary                0.009    62.0%
-    Other/Unattributed      0.000     0.0%
-      4–5      33/128  -109.034380349763   1.421e-14   7.071e-06     2         4.778      0.016
-    Phase                Time (s)    Share
-    Merge                   0.000     0.1%
-    Descriptors             0.004    21.8%
-    Diagonal                0.000     0.0%
-    Local Solve             0.001     4.2%
-      H·v Apply             0.001     4.1%
+    Local Solve             0.001     6.4%
+      H·v Apply             0.001     6.2%
     White                   0.000     0.0%
     Split                   0.000     1.0%
-    Gauge                   0.000     0.3%
-    Boundary                0.012    72.5%
+    Gauge                   0.000     0.7%
+    Boundary                0.006    52.0%
     Other/Unattributed      0.000     0.0%
-      5–6      10/128  -109.034380349763   1.421e-14   2.554e-06     2         1.334      0.007
+      3–4      42/128  -109.034380349763   4.263e-14   7.674e-06     2         5.776      0.019
+    Phase                Time (s)    Share
+    Merge                   0.000     0.1%
+    Descriptors             0.005    28.0%
+    Diagonal                0.000     0.0%
+    Local Solve             0.001     4.8%
+      H·v Apply             0.001     4.6%
+    White                   0.000     0.0%
+    Split                   0.000     0.5%
+    Gauge                   0.000     0.3%
+    Boundary                0.013    66.3%
+    Other/Unattributed      0.000     0.0%
+      4–5      33/128  -109.034380349763   1.421e-14   7.071e-06     2         4.180      0.020
+    Phase                Time (s)    Share
+    Merge                   0.000     0.1%
+    Descriptors             0.004    21.3%
+    Diagonal                0.000     0.0%
+    Local Solve             0.001     4.0%
+      H·v Apply             0.001     3.8%
+    White                   0.000     0.0%
+    Split                   0.000     0.6%
+    Gauge                   0.000     0.4%
+    Boundary                0.015    73.6%
+    Other/Unattributed      0.000     0.0%
+      5–6      10/128  -109.034380349763   1.421e-14   2.554e-06     2         1.238      0.007
     Phase                Time (s)    Share
     Merge                   0.000     0.2%
-    Descriptors             0.001    16.3%
+    Descriptors             0.001    17.7%
     Diagonal                0.000     0.0%
-    Local Solve             0.000     3.8%
-      H·v Apply             0.000     3.5%
+    Local Solve             0.000     3.9%
+      H·v Apply             0.000     3.6%
     White                   0.000     0.0%
-    Split                   0.000     0.9%
-    Gauge                   0.000     0.6%
-    Boundary                0.005    78.1%
+    Split                   0.000     3.7%
+    Gauge                   0.000     0.7%
+    Boundary                0.005    73.6%
     Other/Unattributed      0.000     0.1%
-      6–7       3/128  -109.034380349763   1.421e-14   8.455e-07     2         0.092      0.002
+      6–7       3/128  -109.034380349763   1.421e-14   8.455e-07     2         0.072      0.002
     Phase                Time (s)    Share
-    Merge                   0.000     0.6%
-    Descriptors             0.000    23.3%
+    Merge                   0.000     0.5%
+    Descriptors             0.000    22.6%
     Diagonal                0.000     0.0%
-    Local Solve             0.000     4.8%
-      H·v Apply             0.000     4.1%
+    Local Solve             0.000     5.4%
+      H·v Apply             0.000     4.6%
     White                   0.000     0.0%
-    Split                   0.000     2.4%
-    Gauge                   0.000     0.4%
-    Boundary                0.001    68.5%
+    Split                   0.000     2.5%
+    Gauge                   0.000     0.3%
+    Boundary                0.001    68.6%
     Other/Unattributed      0.000     0.1%
 
 Sweep 3 · 0 ← 7 · Max Bond Dim 128
      Bond    Bond Dim             Energy        |ΔE|    Residual   H·v   H·v GFLOP/s   Wall (s)
   -------  ----------  -----------------  ----------  ----------  ----  ------------  ---------
-      6–7       3/128  -109.034380349763   0.000e+00   8.455e-07     2         0.082      0.001
+      6–7       3/128  -109.034380349763   0.000e+00   8.455e-07     2         0.083      0.001
     Phase                Time (s)    Share
-    Merge                   0.000     0.9%
-    Descriptors             0.000    47.1%
+    Merge                   0.000     1.0%
+    Descriptors             0.001    50.3%
     Diagonal                0.000     0.0%
-    Local Solve             0.000    10.3%
-      H·v Apply             0.000     8.8%
+    Local Solve             0.000     8.4%
+      H·v Apply             0.000     6.9%
     White                   0.000     0.0%
-    Split                   0.000     4.0%
-    Gauge                   0.000     3.0%
-    Boundary                0.000    34.5%
+    Split                   0.000     3.9%
+    Gauge                   0.000     3.6%
+    Boundary                0.000    32.5%
     Other/Unattributed      0.000     0.2%
-      5–6      10/128  -109.034380349763   2.842e-14   2.554e-06     2         1.567      0.003
+      5–6      10/128  -109.034380349763   2.842e-14   2.554e-06     2         1.325      0.004
     Phase                Time (s)    Share
     Merge                   0.000     0.4%
-    Descriptors             0.001    38.2%
+    Descriptors             0.001    37.1%
     Diagonal                0.000     0.0%
-    Local Solve             0.000     8.0%
-      H·v Apply             0.000     7.7%
+    Local Solve             0.000     7.5%
+      H·v Apply             0.000     6.9%
     White                   0.000     0.0%
-    Split                   0.000     1.7%
-    Gauge                   0.000     0.8%
-    Boundary                0.001    50.8%
+    Split                   0.000     2.3%
+    Gauge                   0.000     1.4%
+    Boundary                0.002    51.2%
     Other/Unattributed      0.000     0.1%
-      4–5      33/128  -109.034380349763   0.000e+00   7.071e-06     2         4.800      0.010
+      4–5      33/128  -109.034380349763   0.000e+00   7.071e-06     2         3.969      0.013
     Phase                Time (s)    Share
-    Merge                   0.000     0.1%
-    Descriptors             0.003    33.0%
+    Merge                   0.000     0.2%
+    Descriptors             0.005    36.6%
     Diagonal                0.000     0.0%
-    Local Solve             0.001     7.0%
-      H·v Apply             0.001     6.8%
+    Local Solve             0.001     6.6%
+      H·v Apply             0.001     6.4%
     White                   0.000     0.0%
-    Split                   0.000     0.8%
-    Gauge                   0.000     0.4%
-    Boundary                0.006    58.6%
+    Split                   0.000     0.9%
+    Gauge                   0.000     0.6%
+    Boundary                0.007    55.0%
     Other/Unattributed      0.000     0.0%
-      3–4      42/128  -109.034380349763   1.421e-14   7.674e-06     2         6.616      0.015
+      3–4      42/128  -109.034380349763   1.421e-14   7.674e-06     2         5.514      0.018
     Phase                Time (s)    Share
     Merge                   0.000     0.1%
-    Descriptors             0.004    27.4%
-    Diagonal                0.000     0.0%
-    Local Solve             0.001     5.3%
-      H·v Apply             0.001     5.2%
-    White                   0.000     0.0%
-    Split                   0.000     0.7%
-    Gauge                   0.000     0.3%
-    Boundary                0.010    66.2%
-    Other/Unattributed      0.000     0.0%
-      2–3      24/128  -109.034380349763   1.421e-14   6.328e-06     2         3.803      0.012
-    Phase                Time (s)    Share
-    Merge                   0.000     0.1%
-    Descriptors             0.003    27.3%
+    Descriptors             0.005    26.9%
     Diagonal                0.000     0.0%
     Local Solve             0.001     5.3%
       H·v Apply             0.001     5.1%
     White                   0.000     0.0%
-    Split                   0.000     0.6%
-    Gauge                   0.000     0.3%
-    Boundary                0.008    66.3%
+    Split                   0.000     0.8%
+    Gauge                   0.000     0.5%
+    Boundary                0.012    66.5%
     Other/Unattributed      0.000     0.0%
-      1–2      10/128  -109.034380349763   1.421e-14   3.227e-06     2         0.807      0.007
+      2–3      24/128  -109.034380349763   1.421e-14   6.328e-06     2         3.197      0.015
+    Phase                Time (s)    Share
+    Merge                   0.000     0.1%
+    Descriptors             0.004    26.4%
+    Diagonal                0.000     0.0%
+    Local Solve             0.001     5.1%
+      H·v Apply             0.001     4.9%
+    White                   0.000     0.0%
+    Split                   0.000     0.8%
+    Gauge                   0.000     0.5%
+    Boundary                0.010    67.0%
+    Other/Unattributed      0.000     0.0%
+      1–2      10/128  -109.034380349763   1.421e-14   3.227e-06     2         0.715      0.008
     Phase                Time (s)    Share
     Merge                   0.000     0.2%
-    Descriptors             0.001    18.9%
+    Descriptors             0.002    18.9%
     Diagonal                0.000     0.0%
-    Local Solve             0.000     4.2%
-      H·v Apply             0.000     4.0%
+    Local Solve             0.000     4.0%
+      H·v Apply             0.000     3.7%
     White                   0.000     0.0%
-    Split                   0.000     0.7%
-    Gauge                   0.000     0.5%
-    Boundary                0.005    75.5%
-    Other/Unattributed      0.000     0.0%
-      0–1       3/128  -109.034380349763   2.842e-14   1.092e-06     2         0.092      0.002
+    Split                   0.000     1.1%
+    Gauge                   0.000     0.7%
+    Boundary                0.006    75.2%
+    Other/Unattributed      0.000     0.1%
+      0–1       3/128  -109.034380349763   2.842e-14   1.092e-06     2         0.088      0.003
     Phase                Time (s)    Share
-    Merge                   0.000     0.5%
-    Descriptors             0.000    20.5%
+    Merge                   0.000     0.4%
+    Descriptors             0.000    14.5%
     Diagonal                0.000     0.0%
-    Local Solve             0.000     5.0%
-      H·v Apply             0.000     4.4%
+    Local Solve             0.000     3.1%
+      H·v Apply             0.000     2.6%
     White                   0.000     0.0%
-    Split                   0.000     1.9%
-    Gauge                   0.000     0.9%
-    Boundary                0.001    71.2%
+    Split                   0.000     2.1%
+    Gauge                   0.000     0.6%
+    Boundary                0.002    79.1%
     Other/Unattributed      0.000     0.1%
 
 Result: converged (✓)
@@ -375,39 +375,31 @@ Run summary · CAS(10,8) · D 128 · 4 sweeps · CPU, 14 threads
 =====================================================================================
   phase                                 time (s)   % wall            work        rate
 -------------------------------------------------------------------------------------
-  total                                      0.4    100.0
+  total                                      0.5    100.0
   input                                      0.0      0.1
-  preparation                                0.0      0.8
+  preparation                                0.0      0.6
   restart_identity                           0.0      0.0
-  checkpoint_load_validate                   0.0      0.0
-  checkpoint_copy                            0.0      0.0
-  warmup                                     0.0      0.0
-  solve_setup                                0.0     11.9
-  solve_sweeps                               0.2     58.4
+  solve_setup                                0.1     11.3
+  solve_sweeps                               0.3     60.3
   solve_finalize                             0.0      2.3
   publication                                0.0      0.0
-  final_validation                           0.0      0.0
   checkpoint_write                           0.0      0.8
-  compression                                0.0      0.0
-  measurements                               0.0      0.0
-  measurement_write                          0.0      0.0
-  result_output                              0.1     25.1
+  result_output                              0.1     23.9
   progress_output                            0.0      0.2
-  cleanup                                    0.0      0.4
-  mpi_initialize                             0.0      0.0
+  cleanup                                    0.0      0.5
   synchronization                            0.0      0.0
-  mpi_finalize                               0.0      0.0
-  unaccounted                                0.0      0.0
 
   Nested solver detail (overlapping parents and device clocks)
-    sweep                                    0.2     58.2
-      descriptors                            0.1     14.9
-        H·v                                  0.0      8.3    247.11 MFLOP    7.6 GF/s
-    boundary                                 0.1     33.3
+    setup                                    0.1     11.3
+      initial boundaries                     0.1     10.3
+    sweep                                    0.3     60.1
+      descriptors                            0.1     14.6
+        H·v                                  0.0      8.2    247.11 MFLOP    5.9 GF/s
+    boundary                                 0.2     35.5
 
-  main thread in the sweep                   0.2     58.6
-    step                                     0.1     30.6
-    descriptor                               0.1     13.6
+  main thread in the sweep                   0.3     60.4
+    step                                     0.2     32.4
+    descriptor                               0.1     13.3
 =====================================================================================
   H·v: 143 applies, 0.000 s/apply
-  peak host 88.55 MiB
+  peak host 86.69 MiB
