@@ -62,7 +62,7 @@ TEST_CASE("result history preserves CUDA action records and segment setup",
     result.roots[0].sweeps[0].sweep_index = 1U;
     result.roots[0].updates[0].sweep_index = 1U;
     timing = {};
-    timing.restart_record = first;
+    timing.restart_record = vm::io::parse_result_history(first);
     timing.setup.total_wall_seconds = 4.75;
     timing.updates.emplace_back();
     timing.updates.back().sweep = 1U;
@@ -75,6 +75,37 @@ TEST_CASE("result history preserves CUDA action records and segment setup",
     REQUIRE(second["timing"]["segments"].size() == 2U);
     REQUIRE(second["timing"]["segments"][0]["setup"]["total_wall_seconds"].as<double>() == 3.25);
     REQUIRE(second["timing"]["segments"][1]["setup"]["total_wall_seconds"].as<double>() == 4.75);
+}
+
+TEST_CASE("cached result history drops shape censuses and preserves per-GPU counters",
+          "[frontend][persistence]") {
+    vibemaquis::DMRGResult result;
+    result.roots.resize(1U);
+    result.roots[0].sweeps.emplace_back();
+    vibemaquis::dmrg_detail::ScalarPhaseTiming timing;
+    timing.setup.cuda.emplace();
+    timing.updates.emplace_back().gpu_action.emplace();
+    auto earlier = YAML::Load(vm::io::dmrg_result_to_yaml(result, &timing));
+    for (auto action : {earlier["timing"]["setup"]["gpu_action"],
+                        earlier["timing"]["update_phases"][0]["gpu_action"],
+                        earlier["timing"]["segments"][0]["setup"]["gpu_action"]}) {
+        action["matrix_work"]["mix/2/3/4/0/0"] = std::vector{7, 8};
+        action["matrix_work"]["mix.cublas_calls"] = std::vector{9, 10};
+        action["stream_seconds"]["stage1"] = std::vector{1.5, 2.5};
+    }
+    timing.restart_record = vm::io::parse_result_history(YAML::Dump(earlier));
+    const auto before = YAML::Dump(*timing.restart_record);
+    const auto first = vm::io::dmrg_result_to_yaml(result, &timing);
+    REQUIRE(vm::io::dmrg_result_to_yaml(result, &timing) == first);
+    REQUIRE(YAML::Dump(*timing.restart_record) == before);
+    const auto record = YAML::Load(first);
+    for (const auto& action : {record["timing"]["update_phases"][0]["gpu_action"],
+                               record["timing"]["segments"][0]["setup"]["gpu_action"]}) {
+        REQUIRE(action["matrix_work"].size() == 1U);
+        REQUIRE(action["matrix_work"]["mix.cublas_calls"][1].as<int>() == 10);
+        REQUIRE(action["stream_seconds"]["stage1"][1].as<double>() == 2.5);
+    }
+    REQUIRE(first.find("mix/2/3/4/0/0") == std::string::npos);
 }
 
 TEST_CASE("frontend JSON escaping covers controls and UTF-8 validity", "[frontend][json]") {
@@ -181,6 +212,8 @@ TEST_CASE("frontend update YAML maps the batched action record", "[frontend][yam
     action.spill_seconds = {{"store_wait.sum", {0.25, 0.5}}, {"store_wait.max", {0.125, 0.5}}};
     action.spill_bytes = {{"file_write", {4096, 8192}}};
     action.spill_counts = {{"file_store", {1, 2}}};
+    action.graph_counts = {{"captured", {12, 15}}, {"updated", {9, 11}}};
+    action.matrix_work = {{"mix.cublas_calls", {7, 8}}};
     timing.updates.back().rank_telemetry = {{"split.device_svd_seconds", {0.5, 0.75}}};
     timing.updates.back()
         .segment_seconds[static_cast<std::size_t>(vibemaquis::dmrg_detail::Segment::solve)] =
@@ -207,6 +240,9 @@ TEST_CASE("frontend update YAML maps the batched action record", "[frontend][yam
     REQUIRE(yaml["spill_seconds"]["store_wait.max"][0].as<double>() == 0.125);
     REQUIRE(yaml["spill_bytes"]["file_write"][1].as<int>() == 8192);
     REQUIRE(yaml["spill_counts"]["file_store"][1].as<int>() == 2);
+    REQUIRE(yaml["graph_counts"]["captured"][1].as<int>() == 15);
+    REQUIRE(yaml["graph_counts"]["updated"][0].as<int>() == 9);
+    REQUIRE(yaml["matrix_work"]["mix.cublas_calls"][1].as<int>() == 8);
     REQUIRE(updates[1]["rank_telemetry"]["split.device_svd_seconds"][1].as<double>() == 0.75);
     REQUIRE(updates[1]["segment_seconds"]["solve"].as<double>() == 0.0625);
 }
@@ -286,7 +322,8 @@ TEST_CASE("coarse timing maps accumulate across continuation snapshots",
     vibemaquis::DMRGResult result;
     result.operation
         .detail_seconds[static_cast<std::size_t>(vibemaquis::OperationDetail::cleanup_host)] = 5.0;
-    timing.restart_record = vm::io::dmrg_result_to_yaml(result, &timing);
+    timing.restart_record =
+        vm::io::parse_result_history(vm::io::dmrg_result_to_yaml(result, &timing));
     const auto record = YAML::Load(vm::io::dmrg_result_to_yaml(result, &timing));
     REQUIRE(
         record["timing"]["preparation"]["lowering_segment_seconds"]["lower_rows"].as<double>() ==

@@ -66,7 +66,8 @@ private:
 // follows Menczer and Legeza, arXiv:2309.16724, Sec. III.A.
 // The action's label part: the bond's products over the members of `left` and `right`, grouped
 // and merged into runs and mixes. It reads the layouts' classes and members only, so it holds
-// for any blocks and dimensions of them; the planner meets it with the layouts' blocks.
+// for any blocks and dimensions of them; serialized label tables are sealed with the templates
+// on the ahead thread, then the planner appends only the current sector geometry.
 class BatchedActionTemplates {
 public:
     struct Impl;
@@ -82,14 +83,16 @@ private:
 [[nodiscard]] BatchedActionTemplates plan_batched_action_templates(
     const BatchedLayout& left, const BatchedLayout& right, std::span<const PG> orbital_irreps,
     std::size_t first, std::span<const TaggedTerm* const> residual,
-    const BoundaryCoefficientPlan* plan, vm::execution::TaskExecutor* executor = nullptr);
+    const BoundaryCoefficientPlan* plan, vm::execution::TaskExecutor* executor = nullptr,
+    std::size_t gpu_home_devices = 0);
 
 // The identity's two-site action between two states that both carry `member`: the one product
 // member (x) 1 (x) 1 (x) member. On transition states <bra|ket> of the root string it maps a pair
 // vector of the ket into the bra's pair basis (the projection of the ket's pair).
 [[nodiscard]] BatchedActionTemplates plan_identity_action_templates(const BatchedLayout& left,
                                                                     const BatchedLayout& right,
-                                                                    const OperatorIdentity& member);
+                                                                    const OperatorIdentity& member,
+                                                                    bool gpu_homes);
 
 // The left and right members the accepted two-site action of bond `first` reads (sorted), as its
 // templates record them in operand_members; value-free.
@@ -102,20 +105,18 @@ batched_action_members(std::span<const SymbolicMember> left, std::span<const Sym
 // The action planner's input words (src/dmrg/plan/action_plan.hpp) for a bond's templates over
 // the layouts and pair basis it runs at: label tables, dimensions and recoupling tables, no values.
 [[nodiscard]] std::vector<std::uint64_t>
-batched_action_planner_words(const BatchedActionTemplates& templates, const BatchedLayout& left,
-                             const BatchedLayout& right, const Su2PairCoupledBasis& basis,
-                             std::span<const PG> orbital_irreps, std::size_t first,
-                             std::size_t chunk_elements, std::size_t devices);
+batched_action_input_words(const BatchedActionTemplates& templates, const BatchedLayout& left,
+                           const BatchedLayout& right, const Su2PairCoupledBasis& basis,
+                           std::span<const PG> orbital_irreps, std::size_t first,
+                           std::size_t chunk_elements, std::size_t devices);
+[[nodiscard]] std::vector<std::uint64_t> batched_action_planner_words(
+    const BatchedActionTemplates& templates, const BatchedLayout& left, const BatchedLayout& right,
+    const Su2PairCoupledBasis& basis, std::span<const PG> orbital_irreps, std::size_t first,
+    std::size_t chunk_elements, std::size_t devices, std::array<const BatchedLayout*, 2> stored);
 // `layout` with only the members in `keep` (sorted), every block of each kept: a stored state
 // trimmed to what one bond's action reads. Absent kept members are ignored.
 [[nodiscard]] BatchedLayout trim_batched_layout(const BatchedLayout& layout,
                                                 std::span<const OperatorIdentity> keep);
-// Complete boundary members with a nonzero Hamiltonian partner across `cut`; block scalars
-// are excluded. The two environment sites are enumerated by the same source as the action.
-[[nodiscard]] std::vector<OperatorIdentity>
-crossing_boundary_members(const BoundaryCoefficientPlan& plan, std::span<const PG> irreps,
-                          std::size_t cut, bool right, std::span<const TaggedTerm* const> residual);
-
 // Host reference: `values` in `from` copied into `to` (a trimmed layout of it).
 [[nodiscard]] std::vector<double> copy_batched_members(const BatchedLayout& from,
                                                        std::span<const double> values,

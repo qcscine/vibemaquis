@@ -122,6 +122,13 @@ VM_PLAN_FN inline void atomic_add(Word* to, Word value) {
     *to += value;
 #endif
 }
+VM_PLAN_FN inline void atomic_or(Word* to, Word value) {
+#if defined(__CUDA_ARCH__)
+    atomicOr(reinterpret_cast<unsigned long long*>(to), static_cast<unsigned long long>(value));
+#else
+    *to |= value;
+#endif
+}
 VM_PLAN_FN inline void atomic_max(Word* to, Word value) {
 #if defined(__CUDA_ARCH__)
     atomicMax(reinterpret_cast<unsigned long long*>(to), static_cast<unsigned long long>(value));

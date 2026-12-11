@@ -22,7 +22,6 @@ public:
     }
     [[nodiscard]] DenseSvd svd(const DenseMatrix<double>& input) const override;
     [[nodiscard]] DenseQr qr(DenseMatrix<double> input) const override;
-    [[nodiscard]] DenseEigen eigen(DenseMatrix<double> input) const override;
 
 private:
     struct Impl;

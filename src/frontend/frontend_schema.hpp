@@ -241,13 +241,15 @@ inline constexpr std::array<Descriptor, nfields> descriptors{
     Descriptor{FieldId::dmrg_davidson_tol, "dmrg.davidson.tol", "dmrg.davidson", "tol",
                ValueCategory::floating, 1.0e-5, "Absolute normalized Davidson residual tolerance.",
                "Finite and strictly positive."},
-    Descriptor{FieldId::dmrg_noise, "dmrg.sweeps.noise", "dmrg.sweeps", "noise",
-               ValueCategory::float_array, FloatArrayDefault{},
-               "White density weight a, one entry per leading directional sweep.",
-               "Finite and nonnegative; empty disables and zero keeps the SVD path. "
-               "StateAvg weights the roots' density corrections. White cannot escape a symmetry "
-               "conserved by H; use stability_check. Convergence needs three noise-free sweeps "
-               "after the last positive entry."},
+    Descriptor{
+        FieldId::dmrg_noise, "dmrg.sweeps.noise", "dmrg.sweeps", "noise",
+        ValueCategory::float_array, FloatArrayDefault{},
+        "Relative random-wavefunction noise prefactor, one entry per leading directional sweep.",
+        "Finite and nonnegative; empty disables. Before SVD, the added random vector has norm "
+        "relative to the root of half the prefactor times its previous maximum discarded "
+        "weight (one before the first sweep), then the root is normalized. The last bond is left "
+        "unperturbed. "
+        "Convergence needs three noise-free sweeps after the last positive entry."},
     Descriptor{FieldId::dmrg_stability_check, "dmrg.sweeps.stability_check", "dmrg.sweeps",
                "stability_check", ValueCategory::boolean, false,
                "Probe every bond for a lower state after the sweeps converge.",
@@ -269,7 +271,8 @@ inline constexpr std::array<Descriptor, nfields> descriptors{
     Descriptor{
         FieldId::dmrg_max_memory, "dmrg.execution.max_memory", "dmrg.execution", "max_memory",
         ValueCategory::integer, std::int64_t{4000},
-        "MB of host memory one process may use, as PySCF's max_memory.",
+        "MB of host memory one process may use, as PySCF's max_memory; the CUDA driver's own "
+        "memory is not counted.",
         "Nonnegative integer MB (1000000 bytes), or a unit-suffixed string (\"32GB\", "
         "\"512M\"; binary K, M, G, T use successive powers of 1024 bytes). Stored boundaries "
         "stay in memory up to it less what the process holds when the run starts; beyond it they "

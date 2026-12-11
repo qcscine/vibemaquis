@@ -159,11 +159,7 @@ void run_su2_ground_root_impl(const dmrg_detail::Su2PreparedDMRG& prepared, cons
                 sites.front().scale(1.0 / std::sqrt(norm2));
                 norm2 = dmrg_detail::overlap(execution.engine->get(), sites, sites, algebra);
             }
-            const auto& integrals = prepared.integrals();
-            const int electrons = integrals.nelec;
-            const double energy = integrals.core_energy +
-                                  static_cast<double>(electrons) * integrals.one_body(0U, 0U) +
-                                  (electrons == 2 ? integrals.two_body(0U, 0U, 0U, 0U) : 0.0);
+            const double energy = prepared.one_site_energy();
             if (!std::isfinite(norm2) || !(norm2 > 0.0) || !std::isfinite(energy))
                 throw std::runtime_error(
                     "SU2 exact one-orbital contraction is nonfinite or nonpositive: squared norm " +

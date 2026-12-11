@@ -61,6 +61,8 @@ public:
     [[nodiscard]] const TwoSiteSplitResult& split() const noexcept { return split_; }
     // Completes an overlapped gauge; returns the seconds spent waiting.
     double finish();
+    // Lets lookahead read the outward sites after gauge completion, on its own thread.
+    [[nodiscard]] std::shared_future<double> gauge_completion() const { return overlapped_; }
 
 private:
     void place_isometry();
@@ -72,7 +74,7 @@ private:
     TwoSiteSplitResult split_;
     Factorization factorization_;
 
-    std::future<double> overlapped_;
+    std::shared_future<double> overlapped_;
 };
 
 } // namespace vibemaquis::dmrg_detail

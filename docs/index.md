@@ -25,7 +25,7 @@ Build from the repository root with these *dependencies*:
   - **BLAS/LAPACK** (OpenBLAS, MKL, or Accelerate on macOS 15+)
   - **HDF5**
 - NVIDIA GPU builds:
-  - **CUDA 13+** (cuBLAS, cuSOLVER)
+  - **CUDA 13+** (cuBLAS, cuSOLVER, NVTX)
   - **NCCL 2.23+** with headers
   - GPU **compute capability 8.0+**
 - Fetched automatically by CMake:
@@ -127,7 +127,7 @@ See [PySCF](user/features.md#pyscf) for spin, excited states and two-step CASSCF
 The CMake builds above produce `build/vibemaquis`. The Python installation puts `vibemaquis`
 on PATH, so use `vibemaquis n2.toml` instead.
 
-The same input runs on CPUs or on the GPUs of one process on one node; select them in
+The same input runs on CPUs, on the GPUs of one node, or across nodes; select them in
 `[dmrg.execution]`.
 
 ::::{tab-set}
@@ -145,6 +145,17 @@ build/vibemaquis n2.toml
 ```
 A GPU failure ends the run; there is no CPU fallback.
 
+:::
+:::{tab-item} Several nodes
+:sync: nodes
+
+Build with `-DVM_ENABLE_CUDA=ON -DVM_ENABLE_MPI=ON`, select `backend = "cuda"` and start one
+process per GPU:
+
+```sh
+srun --nodes=2 --ntasks-per-node=4 --gpus-per-task=1 build/vibemaquis n2.toml
+```
+Set `max_memory` per process; see [GPUs and several nodes](user/features.md#gpus-and-several-nodes).
 :::
 :::{tab-item} CPU
 :sync: cpu

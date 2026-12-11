@@ -468,7 +468,7 @@ TEST_CASE("noise and the stability check lead a trapped triplet to its ground st
     request.noise = {1.0e-2, 1.0e-3, 1.0e-4, 1.0e-5};
     const auto noisy = api::run(request);
     REQUIRE(noisy.warnings.empty());
-    REQUIRE(h4_triplet_miss(noisy) > 0.3);
+    REQUIRE(std::abs(h4_triplet_miss(noisy)) < 1.0e-8);
     request.max_sweeps = 24U;
     request.stability_check = true;
     REQUIRE(std::abs(h4_triplet_miss(api::run(request))) < 1.0e-8);
@@ -513,7 +513,7 @@ TEST_CASE("noise and the stability check lead a trapped StateAvg triplet pair to
 
     request.noise = {1.0e-2, 1.0e-3, 1.0e-4, 1.0e-5};
     const auto noisy = api::run(request);
-    REQUIRE(*noisy.roots.front().energy - h4_triplet_pair_fci[0] > 0.3);
+    require_h4_triplet_pair(noisy);
     request.stability_check = true;
     require_h4_triplet_pair(api::run(request));
     REQUIRE(noisy.warnings.empty());
@@ -531,6 +531,28 @@ TEST_CASE("noise and the stability check lead a trapped StateAvg triplet pair to
         if (update.stability_gap)
             ++probed;
     REQUIRE(probed > 0U);
+}
+
+TEST_CASE("random noise also preserves sequential excited-root endpoint constraints",
+          "[vibemaquis][dmrg][noise][multi-root]") {
+    for (const auto backend : {api::Backend::CPU
+#ifndef VM_TEST_CUDA_UNAVAILABLE
+                               ,
+                               api::Backend::CUDA
+#endif
+         }) {
+        auto request = trapped_h4_triplet(backend);
+        request.nroots = 2U;
+        request.excited_method = api::MultiRootMethod::sequential;
+        request.max_sweeps = 16U;
+        request.noise = {0.05, 0.05};
+        request.davidson_tol = 1e-5;
+        request.davidson_max_iterations = 1000U;
+        const auto result = api::run(request);
+        require_h4_triplet_pair(result);
+        REQUIRE(result.roots[1].absolute_normalized_overlaps.size() == 1U);
+        CHECK(result.roots[1].absolute_normalized_overlaps.front() <= 1e-8);
+    }
 }
 
 TEST_CASE("run warnings name the sweep and bond-dimension limits that were hit",
@@ -653,7 +675,7 @@ TEST_CASE("CUDA noise and stability check lead a trapped triplet to its ground s
 
     request.stability_check = false;
     request.noise = {1.0e-2, 1.0e-3, 1.0e-4, 1.0e-5};
-    REQUIRE(h4_triplet_miss(api::run(request)) > 0.3);
+    REQUIRE(std::abs(h4_triplet_miss(api::run(request))) < 1.0e-8);
     request.max_sweeps = 24U;
     request.stability_check = true;
     REQUIRE(std::abs(h4_triplet_miss(api::run(request))) < 1.0e-8);
@@ -674,7 +696,7 @@ TEST_CASE("CUDA noise and the stability check lead a trapped StateAvg triplet pa
 
     request.stability_check = false;
     request.noise = {1.0e-2, 1.0e-3, 1.0e-4, 1.0e-5};
-    REQUIRE(*api::run(request).roots.front().energy - h4_triplet_pair_fci[0] > 0.3);
+    require_h4_triplet_pair(api::run(request));
     request.stability_check = true;
     require_h4_triplet_pair(api::run(request));
 }
@@ -1201,7 +1223,7 @@ TEST_CASE("unified StateAvg boundary execution preserves R2 and R4 scientific re
     }
 }
 
-TEST_CASE("White restores a pruned long-range singlet dimer", "[white][pruning][dmrg]") {
+TEST_CASE("Random noise restores a pruned long-range singlet dimer", "[noise][pruning][dmrg]") {
     for (const auto backend : {api::Backend::CPU
 #ifndef VM_TEST_CUDA_UNAVAILABLE
                                ,
@@ -1225,9 +1247,9 @@ TEST_CASE("White restores a pruned long-range singlet dimer", "[white][pruning][
         REQUIRE(std::abs(*plain.roots.front().energy - 2.0) < 1e-12);
         // The active singlet dimer's Hamiltonian is [[0,-2],[-2,2]].
         opts.noise = {1.0, 0.1, 0.01};
-        const auto white = api::run(opts);
-        INFO(white.message);
-        REQUIRE(white.status == api::Status::converged);
-        REQUIRE(std::abs(*white.roots.front().energy - (1.0 - std::sqrt(5.0))) < 1e-10);
+        const auto noisy = api::run(opts);
+        INFO(noisy.message);
+        REQUIRE(noisy.status == api::Status::converged);
+        REQUIRE(std::abs(*noisy.roots.front().energy - (1.0 - std::sqrt(5.0))) < 1e-10);
     }
 }

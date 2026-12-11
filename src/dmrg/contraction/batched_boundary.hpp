@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <limits>
 #include <map>
@@ -20,7 +21,6 @@ class TaskExecutor;
 }
 
 namespace vibemaquis {
-class TwoSiteTensor;
 
 // One block key of a batched state: the vertical stack of that block of every member
 // that has it. Element (i, c, m) lives at offset + i + rows * (m + members * c), so a
@@ -104,6 +104,13 @@ private:
     std::size_t elements_ = 0U;
 };
 
+struct BatchedLayoutWords {
+    std::vector<std::uint64_t> classes, blocks, slabs, identities, class_begin{0};
+};
+[[nodiscard]] std::uint64_t batched_charge_word(ReducedCharge charge);
+[[nodiscard]] ReducedCharge batched_charge_from_word(std::uint64_t word);
+[[nodiscard]] BatchedLayoutWords batched_layout_words(const BatchedLayout& layout);
+
 // Storage projection and one expansion into an unchanged full compute layout.
 // Offsets describe blocks; a single descriptor kernel handles copies and adjoints.
 struct BatchedAdjointExpansion {
@@ -185,13 +192,6 @@ batched_step_planner_words(const RecordedStep& step, const BatchedStepSkeleton& 
                            const MpsTensor* bra = nullptr);
 
 // A site's blocks concatenated, each column-major: the step planner's site values.
-// Open kept product: native two-site ket blocks and an implicit identity bra.
-[[nodiscard]] std::vector<std::uint64_t>
-batched_step_planner_words(const RecordedStep& step, const BatchedStepSkeleton& skeleton,
-                           const BatchedStepSymbolicWords& symbolic, const BatchedLayout& source,
-                           const TwoSiteTensor& site, const LocalAlgebra& algebra, bool right,
-                           std::size_t site_index, std::size_t scratch_cap);
-
 [[nodiscard]] std::vector<double> batched_site_values(const MpsTensor& site);
 
 // A step's full destination without blocks: the skeleton's classes, members its finals (what an

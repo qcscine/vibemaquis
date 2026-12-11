@@ -1,12 +1,23 @@
 #include "dmrg/backend/host_planned_backend.hpp"
+#include "dmrg/backend/planning_backend.hpp"
 #include "dmrg/contraction/adjoint.hpp"
+#include "dmrg/plan/action_host.hpp"
 #include "dmrg/plan/action_plan.hpp"
+#include "dmrg/plan/gpu_home_action_census.hpp"
+#include "dmrg/plan/gpu_home_action_input.hpp"
+#include "dmrg/plan/gpu_home_action_program.hpp"
+#include "dmrg/plan/gpu_home_ahead.hpp"
+#include "dmrg/plan/gpu_home_aliases.hpp"
+#include "dmrg/plan/gpu_home_plan.hpp"
+#include "dmrg/plan/gpu_home_step.hpp"
 #include "dmrg/plan/step_host.hpp"
 #include "dmrg/run/planned_sweep.hpp"
 #include "dmrg/run/su2_sweep_driver.hpp"
+#include "dmrg/run/su2_sweep_support.hpp"
 #include "dmrg/run/transition.hpp"
 #include "generic_contraction_oracle.hpp"
 #include "generic_mpo_oracle.hpp"
+#include "gpu_home_checks.hpp"
 #include "linalg/host.hpp"
 #include "linalg/view.hpp"
 #include "su2_coupling_reference.hpp"
@@ -14,6 +25,7 @@
 #ifndef VM_TEST_CUDA_UNAVAILABLE
 #include "dmrg/backend/cuda/device.hpp"
 #include "dmrg/backend/cuda/gpu_planned_backend.hpp"
+#include "gpu_home_step_probe.hpp"
 #endif
 #include "dmrg/contraction/batched_action.hpp"
 #include "dmrg/contraction/batched_boundary.hpp"
@@ -45,6 +57,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <iterator>
 #include <limits>
 #include <map>
@@ -77,7 +90,8 @@ std::vector<TaggedTerm> without_core(std::span<const TaggedTerm> terms) {
 std::shared_ptr<const BoundaryCoefficientPlan>
 make_plan(std::span<const PG> irreps, std::span<const TaggedTerm> terms,
           std::shared_ptr<vm::execution::TaskExecutor> executor = {}) {
-    return std::make_shared<BoundaryCoefficientPlan>(irreps, terms, executor);
+    const std::vector<TaggedTerm> temporary(terms.begin(), terms.end());
+    return std::make_shared<BoundaryCoefficientPlan>(irreps, temporary, executor);
 }
 
 std::vector<ReducedIndex> physical_indices(std::span<const PG> irreps) {
@@ -116,6 +130,55 @@ TEST_CASE("factorization execution consumes the planned provider assignment",
         REQUIRE_FALSE(schedule.device[lane].empty());
         for (const auto item : schedule.device[lane])
             REQUIRE(actual[item] == providers[lane]);
+    }
+}
+
+TEST_CASE("overlapped gauge completion orders next-pair shape snapshots",
+          "[planned-sweep][gauge-completion]") {
+    struct DelayedQr final : DenseFactorizationProvider {
+        mutable std::promise<void> entered;
+        std::shared_future<void> release;
+        mutable bool signaled = false;
+        bool accepts(std::size_t, std::size_t) const override { return true; }
+        DenseSvd svd(const DenseMatrix<double>& input) const override { return dense_svd(input); }
+        DenseQr qr(DenseMatrix<double> input) const override {
+            if (!signaled) {
+                signaled = true;
+                entered.set_value();
+            }
+            release.get();
+            return dense_qr(std::move(input));
+        }
+    };
+    for (const bool rightward : {true, false}) {
+        auto sites = initialize_canonical_mps(physical_indices(std::vector<PG>(4U)),
+                                              ReducedCharge{2, 4, {}}, 4U, 1U, 7721U);
+        TwoSiteTensor pair(sites[1], sites[2]);
+        const auto next = rightward ? 2U : 0U;
+        auto split = rightward ? pair.split_l2r({.maximum = 2U}) : pair.split_r2l({.maximum = 2U});
+        std::promise<void> release;
+        DelayedQr provider;
+        provider.release = release.get_future().share();
+        auto entered = provider.entered.get_future();
+        dmrg_detail::SplitCommit commit(sites, 1U, rightward, std::move(split),
+                                        {nullptr, {&provider}}, true);
+        auto completion = commit.gauge_completion();
+        auto snapshot = std::async(std::launch::async, [&, completion] {
+            (void)completion.get();
+            return TwoSiteTensor::shape_for(sites[next], sites[next + 1U]);
+        });
+        const auto started = entered.wait_for(std::chrono::seconds(5));
+        const auto blocked = snapshot.wait_for(std::chrono::seconds(0));
+        release.set_value(); // release before assertions so failures cannot strand the gauge
+        (void)commit.finish();
+        REQUIRE(started == std::future_status::ready);
+        REQUIRE(blocked == std::future_status::timeout);
+        REQUIRE_FALSE(commit.gauge_completion().valid());
+        REQUIRE(commit.finish() == 0.0);
+        const auto shape = snapshot.get();
+        const auto expected = TwoSiteTensor::shape_for(sites[next], sites[next + 1U]);
+        const Su2PairCoupledBasis actual_basis(shape), expected_basis(expected);
+        REQUIRE(actual_basis.scalar_size() == expected_basis.scalar_size());
     }
 }
 
@@ -356,9 +419,80 @@ TEST_CASE("pair coefficient rows preserve input summation order and sorted keys"
     }
 }
 
+TEST_CASE("coefficient plans retain ordered residual terms and the core after source destruction",
+          "[operator-boundary][memory]") {
+    const std::vector<PG> irreps(6U);
+    auto source = lower_two_body(6U, irreps, 0, 1, 4, 5, 0.7);
+    const auto core = lower_core(6U, irreps, 1.25);
+    const auto residual = lower_two_body(6U, irreps, 0, 2, 3, 5, -0.4);
+    source.insert(source.end(), core.begin(), core.end());
+    source.insert(source.end(), residual.begin(), residual.end());
+    const auto hopping = lower_one_body(6U, irreps, 0, 5, 0.2);
+    source.insert(source.end(), hopping.begin(), hopping.end());
+    const auto plan = make_plan(irreps, source);
+    REQUIRE(plan->terms().size() == core.size() + residual.size());
+    std::vector<TaggedTerm> expected(core);
+    expected.insert(expected.end(), residual.begin(), residual.end());
+    for (std::size_t i = 0U; i < expected.size(); ++i) {
+        const auto& actual = plan->terms()[i];
+        CHECK(actual.source_indices == expected[i].source_indices);
+        CHECK(actual.coefficient == expected[i].coefficient);
+        CHECK(std::ranges::equal(actual.active_factors(), expected[i].active_factors()));
+    }
+    REQUIRE_NOTHROW(plan->fill_tables());
+}
+
+TEST_CASE("two-site boundaries have exactly one complement side", "[operator-boundary]") {
+    for (std::size_t nsites = 2U; nsites <= 101U; ++nsites)
+        for (std::size_t first = 0U; first + 1U < nsites; ++first) {
+            CAPTURE(nsites, first);
+            CHECK(stores_pair_complements(nsites, false, first) !=
+                  stores_pair_complements(nsites, true, first + 2U));
+        }
+    for (const std::size_t nsites : {2U, 3U, 4U, 5U, 7U}) {
+        const std::vector<PG> irreps(nsites);
+        const auto terms = dense_test_terms(irreps, nsites);
+        const BoundaryCoefficientPlan plan(irreps, terms);
+        plan.fill_tables();
+        for (const bool right : {false, true})
+            for (std::size_t cut = 0U; cut <= nsites; ++cut) {
+                CAPTURE(nsites, right, cut);
+                const bool complementary = stores_pair_complements(nsites, right, cut);
+                for (const auto& member : plan.global_members(right, cut)) {
+                    const auto family = member.identity.family;
+                    if (complementary)
+                        CHECK_FALSE((family == OperatorFamily::creation_pair ||
+                                     family == OperatorFamily::annihilation_pair ||
+                                     family == OperatorFamily::neutral_pair));
+                    else
+                        CHECK(family != OperatorFamily::pair_complement);
+                }
+                if (right ? cut == 0U : cut == nsites)
+                    continue;
+                CHECK(plan.global_step(right, cut).ownership_crossover ==
+                      (!complementary &&
+                       stores_pair_complements(nsites, right, right ? cut - 1U : cut + 1U)));
+            }
+        for (std::size_t first = 0U; first + 1U < nsites; ++first)
+            for (const bool right : {false, true}) {
+                const bool complementary =
+                    stores_pair_complements(nsites, right, right ? first + 2U : first);
+                const auto expanded = plan.normal_pair_expansions(right, first);
+                if (complementary)
+                    CHECK(expanded.empty());
+                for (const auto& row : expanded)
+                    CHECK((row.external.first == first || row.external.first == first + 1U ||
+                           row.external.second == first || row.external.second == first + 1U));
+            }
+    }
+}
+
 TEST_CASE("planned sweeps act as the generic MPO oracle on every bond",
           "[plan][planned-sweep][operator-boundary]") {
-    const std::array irreps_by_case{std::vector<PG>(4U, PG{}),
+    const std::array irreps_by_case{std::vector<PG>(2U, PG{}),
+                                    std::vector<PG>(3U, PG{}),
+                                    std::vector<PG>(7U, PG{}),
+                                    std::vector<PG>(4U, PG{}),
                                     std::vector<PG>{PG{0}, PG{1}, PG{1}, PG{0}},
                                     std::vector<PG>(5U, PG{})};
     // One device; three with packed operands, small chunks and destination rounds; two; four; two
@@ -414,6 +548,152 @@ TEST_CASE("planned sweeps act as the generic MPO oracle on every bond",
     }
 }
 
+TEST_CASE("post-renormalisation bare pairs reconstruct the complementary switch",
+          "[plan][operator-boundary][gpu-homes][crossover]") {
+    std::size_t switches = 0;
+    for (const std::size_t orbitals : {4U, 5U}) {
+        const std::vector<PG> irreps(orbitals);
+        const auto physical = physical_indices(irreps);
+        const auto mps = truncated_mps(physical, ReducedCharge{0, 4, PG{}}, 8U, 0U, 731U);
+        const auto terms = dense_test_terms(irreps, orbitals);
+        const auto coefficients = make_plan(irreps, terms);
+        for (const bool right : {false, true}) {
+            BatchedSweep sweep(coefficients, irreps, mps, right);
+            auto state = batched_vacuum_state(*coefficients, mps, right);
+            while (right ? sweep.cut() != 0 : sweep.cut() != orbitals) {
+                const auto site_index = right ? sweep.cut() - 1 : sweep.cut();
+                const auto& site = mps[site_index];
+                const auto step = sweep.planner_step(site, sweep.symbolic_step());
+                const auto values = batched_site_values(site);
+                auto result = plan::run_planned_step_host(
+                    step.words.data(), step.words.size(), values.data(), nullptr,
+                    state.values.data(), 1U, 1U << 20U, 1U << 20U, false, nullptr);
+#ifndef VM_TEST_CUDA_UNAVAILABLE
+                CAPTURE(orbitals, right, site_index, step.step->ownership_crossover);
+                const auto gpu_home_values =
+                    vibemaquis_test::gpu_home_step_probe(step.words, values, {}, state, orbitals);
+                REQUIRE(gpu_home_values.size() == result.destination.size());
+                for (std::size_t i = 0; i < gpu_home_values.size(); ++i) {
+                    CAPTURE(i);
+                    REQUIRE_THAT(gpu_home_values[i], WithinAbs(result.destination[i], 1e-12));
+                }
+#endif
+                auto full = batched_step_destination(*step.step, step.skeleton, result.classes,
+                                                     result.blocks, result.slabs);
+                const auto kept = batched_step_kept(*step.step, step.skeleton);
+                auto complete = kept.empty()
+                                    ? std::move(result.destination)
+                                    : expand_batched_adjoint(compile_batched_adjoint_expansion(
+                                                                 trim_batched_layout(full, kept),
+                                                                 full, *coefficients, right, true),
+                                                             result.destination);
+                if (step.step->ownership_crossover) {
+                    ++switches;
+                    CAPTURE(orbitals, right, site_index);
+                    REQUIRE_FALSE(step.step->pair_conversion.rows.empty());
+#ifndef VM_TEST_CUDA_UNAVAILABLE
+                    auto nonpairs = *step.step;
+                    std::erase_if(nonpairs.finals, [](const auto& final) {
+                        return final.first.identity.family == OperatorFamily::pair_complement;
+                    });
+                    const auto selected_skeleton = compile_batched_step_skeleton(
+                        nonpairs, state.layout, right, [&](const OperatorIdentity& id) {
+                            return coefficients->stored_identity(id);
+                        });
+                    const auto selected_symbolic = batched_step_symbolic_words(
+                        nonpairs, selected_skeleton, state.layout, LocalAlgebra(PG{}));
+                    const auto selected_words = batched_step_planner_words(
+                        nonpairs, selected_skeleton, selected_symbolic, state.layout, site,
+                        LocalAlgebra(PG{}), right, site_index, 128);
+                    const plan::GpuHomeStepProgram selected_plan(selected_words, state.layout);
+                    CHECK(selected_plan.step.crossover_words.count == 0);
+                    const auto selected_reference = plan::run_planned_step_host(
+                        selected_words.data(), selected_words.size(), values.data(), nullptr,
+                        state.values.data(), 1, 128, 128, false, nullptr);
+                    const auto selected_values = vibemaquis_test::gpu_home_step_probe(
+                        selected_words, values, {}, state, orbitals);
+                    REQUIRE(selected_values.size() == selected_reference.destination.size());
+                    for (std::size_t i = 0; i < selected_values.size(); ++i)
+                        REQUIRE_THAT(selected_values[i],
+                                     WithinAbs(selected_reference.destination[i], 1e-12));
+#endif
+
+                    const auto bare = crossover_bare_step(*step.step);
+                    const auto skeleton = compile_batched_step_skeleton(
+                        bare, state.layout, right, [&](const OperatorIdentity& id) {
+                            return coefficients->stored_identity(id);
+                        });
+                    plan::HostArena tables;
+                    const auto planned = plan::plan_step(plan::HostExecution{}, step.words.data(),
+                                                         step.words.size(), 1U, 1U << 20U, tables);
+                    REQUIRE(planned.crossover_words.count > 0);
+                    REQUIRE(planned.crossover_words.width == 1);
+                    const auto ab = plan::run_planned_step_host(
+                        planned.crossover_words.rows, planned.crossover_words.count, values.data(),
+                        nullptr, state.values.data(), 1U, 1U << 20U, 1U << 20U, false, nullptr);
+                    const auto layout =
+                        batched_step_destination(bare, skeleton, ab.classes, ab.blocks, ab.slabs);
+                    const auto bare_kept = batched_step_kept(bare, skeleton);
+                    const auto bare_values =
+                        bare_kept.empty()
+                            ? ab.destination
+                            : expand_batched_adjoint(compile_batched_adjoint_expansion(
+                                                         trim_batched_layout(layout, bare_kept),
+                                                         layout, *coefficients, right, true),
+                                                     ab.destination);
+                    CHECK(planned.crossover_bare.count ==
+                          static_cast<plan::Index>(bare.finals.size()));
+                    std::size_t terms = 0;
+                    for (const auto& row : step.step->pair_conversion.rows) {
+                        const auto final = std::find_if(
+                            step.step->finals.begin(), step.step->finals.end(),
+                            [&](const auto& f) { return f.first.identity == row.target; });
+                        REQUIRE(final != step.step->finals.end());
+                        if (step.skeleton.keep[static_cast<std::size_t>(
+                                final - step.step->finals.begin())] != 0)
+                            terms += row.terms.size();
+                        const auto destination = full.find(row.target);
+                        REQUIRE(destination.has_value());
+                        const auto [dc, dm] = *destination;
+                        for (std::size_t b = 0; b < full.classes()[dc].blocks.size(); ++b) {
+                            const auto& slab = full.slab(dc, b);
+                            for (std::size_t col = 0; col < slab.cols; ++col)
+                                for (std::size_t r = 0; r < slab.rows; ++r) {
+                                    double reconstructed = 0;
+                                    for (const auto& [ordinal, coefficient] : row.terms) {
+                                        const auto source =
+                                            layout.find(bare.finals[ordinal].first.identity);
+                                        REQUIRE(source.has_value());
+                                        const auto [sc, sm] = *source;
+                                        const auto sb =
+                                            layout.find_block(sc, slab.source, slab.target);
+                                        if (sb != BatchedLayout::npos)
+                                            reconstructed +=
+                                                coefficient *
+                                                bare_values[layout.offset(sc, sb, sm) + r +
+                                                            col * layout.leading_dimension(sc, sb)];
+                                    }
+                                    const auto expected =
+                                        complete[full.offset(dc, b, dm) + r +
+                                                 col * full.leading_dimension(dc, b)];
+                                    CHECK_THAT(reconstructed, WithinAbs(expected, 1e-11));
+                                }
+                        }
+                    }
+                    CHECK(planned.crossover_terms.count == static_cast<plan::Index>(terms));
+                } else {
+                    CHECK(step.step->pair_conversion.bare.empty());
+                    CHECK_THROWS_AS(crossover_bare_step(*step.step), std::invalid_argument);
+                }
+                state.values = std::move(complete);
+                state.layout = full;
+                sweep.advance(std::move(full));
+            }
+        }
+    }
+    CHECK(switches == 4);
+}
+
 TEST_CASE("weighted groups with conflicting block costs use one mix and match the MPO oracle",
           "[plan][operator-boundary][mix]") {
     const std::vector<PG> irreps(6U);
@@ -452,7 +732,105 @@ TEST_CASE("weighted groups with conflicting block costs use one mix and match th
     const auto templates = plan_batched_action_templates(left.layout, right.layout, irreps, first,
                                                          residuals[first], coefficients.get());
     const auto words = batched_action_planner_words(templates, left.layout, right.layout, basis,
-                                                    irreps, first, 64U, 1U);
+                                                    irreps, first, 64U, 1U, {});
+    SECTION("current source aliases preserve exact stored operators and canonical adjoints") {
+        const auto local =
+            plan_batched_action_templates(left.layout, right.layout, irreps, first,
+                                          residuals[first], coefficients.get(), nullptr, 4);
+        const auto lc = plan::gpu_home_canonical_layout(left.layout),
+                   rc = plan::gpu_home_canonical_layout(right.layout);
+        const std::array<plan::Word, 4> nodes{};
+        for (const bool canonical : {false, true}) {
+            const auto& ls = canonical ? lc : left.layout;
+            const auto& rs = canonical ? rc : right.layout;
+            const auto words = batched_action_planner_words(local, left.layout, right.layout, basis,
+                                                            irreps, first, 64, 4, {&ls, &rs});
+            const auto lh = plan::gpu_home_layout(ls, ls, false, irreps.size(), 4),
+                       rh = plan::gpu_home_layout(rs, rs, true, irreps.size(), 4);
+            plan::HostArena arena;
+            const plan::HostExecution x;
+            const auto input =
+                plan::gpu_home_action_input(x, words, plan::copy_gpu_home_layout(x, lh, arena),
+                                            plan::copy_gpu_home_layout(x, rh, arena), nodes, arena);
+            for (unsigned side = 0; side < 2; ++side) {
+                const auto expected =
+                    plan::gpu_home_layout(side ? rs : ls, side ? right.layout : left.layout,
+                                          bool(side), irreps.size(), 4);
+                REQUIRE(input.layouts[side].member_count == expected.members.size());
+                for (std::size_t i = 0; i < expected.members.size(); ++i)
+                    CHECK(vibemaquis_test::member_words(input.layouts[side].members[i]) ==
+                          vibemaquis_test::member_words(expected.members[i]));
+            }
+#ifndef VM_TEST_CUDA_UNAVAILABLE
+            CHECK(vibemaquis_test::gpu_home_action_input_probe(words, lh, rh, 0) ==
+                  vibemaquis_test::action_input_snapshot(x, input, 0, arena));
+#endif
+            const plan::GpuHomeProgramView program(
+                plan::gpu_home_word_section(words, plan::gpu_home_input_section));
+            const auto key = std::size_t(program.table(3).data() - words.data());
+            for (const bool nonfinite : {false, true}) {
+                auto invalid = words;
+                invalid[key + (nonfinite ? 6 : 5)] =
+                    nonfinite ? plan::as_word(std::numeric_limits<double>::quiet_NaN()) : 2;
+                CHECK_THROWS_AS(plan::gpu_home_action_input(
+                                    x, invalid, plan::copy_gpu_home_layout(x, lh, arena),
+                                    plan::copy_gpu_home_layout(x, rh, arena), nodes, arena),
+                                std::invalid_argument);
+            }
+        }
+    }
+    SECTION("active action inputs serialize current geometry without expanded alternatives") {
+        const auto local =
+            plan_batched_action_templates(left.layout, right.layout, irreps, first,
+                                          residuals[first], coefficients.get(), nullptr, 4);
+        const auto lc = plan::gpu_home_canonical_layout(left.layout),
+                   rc = plan::gpu_home_canonical_layout(right.layout);
+        const auto prepared = batched_action_planner_words(local, left.layout, right.layout, basis,
+                                                           irreps, first, 64, 4, {&lc, &rc});
+        const plan::GpuHomeProgramView program(
+            plan::gpu_home_word_section(prepared, plan::gpu_home_input_section));
+        REQUIRE(program.words[0] == 4);
+        CHECK(program.table(0)[0] == 4);
+        CHECK(program.table(0)[1] == basis.scalar_size());
+        const auto lh = plan::gpu_home_layout(lc, lc, false, irreps.size(), 4),
+                   rh = plan::gpu_home_layout(rc, rc, true, irreps.size(), 4);
+        const std::array<plan::Word, 4> nodes{};
+        plan::HostArena arena;
+        const plan::HostExecution x;
+        const auto input =
+            plan::gpu_home_action_input(x, prepared, plan::copy_gpu_home_layout(x, lh, arena),
+                                        plan::copy_gpu_home_layout(x, rh, arena), nodes, arena);
+        for (plan::Word rank = 0; rank < 4; ++rank) {
+            const auto host = vibemaquis_test::action_input_snapshot(x, input, rank, arena);
+            REQUIRE_FALSE(host.empty());
+#ifndef VM_TEST_CUDA_UNAVAILABLE
+            CHECK(vibemaquis_test::gpu_home_action_input_probe(prepared, lh, rh, rank) == host);
+#endif
+        }
+        auto invalid = prepared;
+        invalid.pop_back();
+        CHECK_THROWS_AS(plan::gpu_home_word_section(invalid, plan::gpu_home_input_section),
+                        std::invalid_argument);
+    }
+    std::vector<BatchedLayout::ClassShape> member_classes;
+    for (const auto& c : left.layout.classes())
+        member_classes.push_back({c.quantum, c.members, {}});
+    const BatchedLayout members_only(std::move(member_classes));
+    const auto next_geometry = batched_action_planner_words(templates, members_only, right.layout,
+                                                            basis, irreps, first, 128U, 4U, {});
+    const auto label_sections = [](const auto& program) {
+        std::vector<std::uint64_t> labels;
+        for (std::size_t i = 1; i < program.size();) {
+            const auto end = i + 3 + program[i + 1] * program[i + 2];
+            if (program[i] >= 2 && program[i] <= 7)
+                labels.insert(labels.end(), program.begin() + std::ptrdiff_t(i),
+                              program.begin() + std::ptrdiff_t(end));
+            i = end;
+        }
+        return labels;
+    };
+    CHECK(label_sections(words) == label_sections(next_geometry));
+
     std::map<plan::Word, plan::Table> sections;
     for (std::size_t i = 1U; i < words.size();) {
         sections[words[i]] = {words.data() + i + 3U, plan::Index(words[i + 1U]),
@@ -474,6 +852,36 @@ TEST_CASE("weighted groups with conflicting block costs use one mix and match th
     plan::HostArena arena;
     const auto action =
         plan::plan_action(plan::HostExecution{}, words.data(), plan::Index(words.size()), arena);
+#ifndef VM_TEST_CUDA_UNAVAILABLE
+    for (const plan::Word devices : {1U, 4U}) {
+        const auto ll =
+            plan::gpu_home_layout(left.layout, left.layout, false, irreps.size(), devices);
+        const auto rr =
+            plan::gpu_home_layout(right.layout, right.layout, true, irreps.size(), devices);
+        plan::HostArena dispatch_arena;
+        const auto dispatched = plan::gpu_home_action_parts(action, ll, rr, dispatch_arena);
+        CHECK(vibemaquis_test::gpu_home_dispatch_probe(words, ll, rr) ==
+              std::vector<plan::Word>(dispatched.parts,
+                                      dispatched.parts +
+                                          dispatched.count * plan::action_detail::part_words));
+    }
+#endif
+    for (const unsigned side : {0U, 1U}) {
+        const auto& layout = side == 0 ? left.layout : right.layout;
+        const auto table = action.identities[side];
+        REQUIRE(table.width == 5);
+        REQUIRE(table.count == static_cast<plan::Index>(layout.member_count()));
+        std::size_t ordinal = 0;
+        for (const auto& cls : layout.classes())
+            for (const auto& identity : cls.members) {
+                const plan::Word* key = table.rows + ordinal++ * 5;
+                CHECK(key[0] == static_cast<plan::Word>(identity.family));
+                CHECK(key[1] == identity.first);
+                CHECK(key[2] == identity.second);
+                CHECK(key[3] == static_cast<plan::Word>(identity.two_rank));
+                CHECK(key[4] == static_cast<plan::Word>(identity.external_particle_delta));
+            }
+    }
     std::size_t conflicting = 0U;
     for (plan::Index g = 0; g < in.groups.count; ++g) {
         const auto* group = in.groups.rows + g * plan::action_detail::group_words;
@@ -509,7 +917,7 @@ TEST_CASE("weighted groups with conflicting block costs use one mix and match th
         input[i] = std::sin(0.37 * static_cast<double>(i) + 0.11);
     reference.apply_pair(input, expected);
     HostPlannedBackend host;
-    host.prepare(words, host.load(left.values), host.load(right.values), basis);
+    host.prepare(words, host.load(left, irreps.size()), host.load(right, irreps.size()), basis);
     host.apply(input, actual);
     const auto check = [&](const auto& output, const auto& diagonal) {
         for (std::size_t i = 0U; i < input.size(); ++i) {
@@ -518,9 +926,95 @@ TEST_CASE("weighted groups with conflicting block costs use one mix and match th
         }
     };
     check(actual, host.diagonal());
+    for (const plan::Word owners : {1U, 4U}) {
+        const auto local =
+            plan_batched_action_templates(left.layout, right.layout, irreps, first,
+                                          residuals[first], coefficients.get(), nullptr, owners);
+        const auto local_words =
+            batched_action_planner_words(local, left.layout, right.layout, basis, irreps, first,
+                                         64U, owners, {&left.layout, &right.layout});
+        const auto raw_local = batched_action_input_words(local, left.layout, right.layout, basis,
+                                                          irreps, first, 64U, owners);
+        host.prepare(raw_local, host.load(left, irreps.size()), host.load(right, irreps.size()),
+                     basis);
+        host.apply(input, actual);
+        check(actual, host.diagonal());
+        const auto ll =
+            plan::gpu_home_layout(left.layout, left.layout, false, irreps.size(), owners);
+        const auto rr =
+            plan::gpu_home_layout(right.layout, right.layout, true, irreps.size(), owners);
+        const std::vector<plan::Word> nodes(owners, 0);
+        plan::HostArena local_arena;
+        const auto local_action = plan::plan_action(plan::HostExecution{}, raw_local.data(),
+                                                    plan::Index(raw_local.size()), local_arena);
+        [[maybe_unused]] const auto local_parts =
+            plan::gpu_home_action_parts(local_action, ll, rr, local_arena);
+#ifndef VM_TEST_CUDA_UNAVAILABLE
+        CHECK(vibemaquis_test::gpu_home_dispatch_probe(raw_local, ll, rr) ==
+              std::vector<plan::Word>(local_parts.parts,
+                                      local_parts.parts +
+                                          local_parts.count * plan::action_detail::part_words));
+#endif
+        const auto census = plan::gpu_home_action_census(local_words, ll, rr, nodes, 64);
+        REQUIRE(census.devices.size() == owners);
+    }
+    // Both explicit orientations must implement the same operator, independently of costs.
+    for (const unsigned orientation : {1U, 2U}) {
+        std::vector<unsigned> choices(static_cast<std::size_t>(in.groups.count), orientation);
+        for (plan::Index g = 0; g < in.groups.count; ++g)
+            if (in.groups.rows[g * plan::action_detail::group_words + 5] != 0)
+                choices[static_cast<std::size_t>(g)] = 0;
+        plan::HostArena storage;
+        const auto forced =
+            plan::plan_action(plan::HostExecution{}, words.data(),
+                              static_cast<plan::Index>(words.size()), storage, choices);
+        const auto ll = plan::gpu_home_layout(left.layout, left.layout, false, irreps.size(), 1);
+        const auto rr = plan::gpu_home_layout(right.layout, right.layout, true, irreps.size(), 1);
+        auto parts = plan::gpu_home_action_parts(forced, ll, rr, storage);
+        const auto matrices = plan::gpu_home_action_members(forced, parts, storage);
+        const auto share = plan::action_share(plan::HostExecution{}, matrices, parts, 0, 1U << 20U,
+                                              false, storage);
+        std::vector<double> output(input.size()), diagonal(input.size()), mix(share.mix_elements),
+            stage(share.stage_elements), partial(share.partial_elements),
+            packed_input(input.size()), pair_output(input.size()), pair_diagonal(input.size());
+        const BatchedPairVector vector(basis);
+        vector.gather(input, packed_input);
+        const plan::ActionArenas buffers{{packed_input.data(), output.data(),
+                                          const_cast<double*>(left.values.data()),
+                                          const_cast<double*>(right.values.data()), partial.data(),
+                                          stage.data(), share.weights, mix.data()}};
+        const auto calls = plan::action_calls(plan::HostExecution{}, share, buffers, storage);
+        plan::prepare_action_host(share, calls, buffers, diagonal.data(), nullptr);
+        plan::apply_action_host(share, calls, nullptr);
+        vector.scatter(output, pair_output);
+        vector.scatter(diagonal, pair_diagonal);
+        check(pair_output, pair_diagonal);
+        choices[0] = 3;
+        CHECK_THROWS_AS(plan::plan_action(plan::HostExecution{}, words.data(),
+                                          static_cast<plan::Index>(words.size()), storage, choices),
+                        std::invalid_argument);
+    }
 #ifndef VM_TEST_CUDA_UNAVAILABLE
     GpuPlannedBackend gpu({resolve_cuda_devices({}).front()}, nullptr);
-    gpu.prepare(words, gpu.load(left.values), gpu.load(right.values), basis);
+    const auto owned_templates = plan_batched_action_templates(
+        left.layout, right.layout, irreps, first, residuals[first], coefficients.get(), nullptr, 1);
+    const auto owned_words =
+        batched_action_planner_words(owned_templates, left.layout, right.layout, basis, irreps,
+                                     first, gpu.chunk_elements(), 1, {&left.layout, &right.layout});
+    const auto counted = plan::gpu_home_action_census(
+        owned_words, plan::gpu_home_layout(left.layout, left.layout, false, irreps.size(), 1),
+        plan::gpu_home_layout(right.layout, right.layout, true, irreps.size(), 1),
+        std::array<plan::Word, 1>{0}, gpu.chunk_elements());
+    gpu.prepare(owned_words, gpu.load(left, irreps.size()), gpu.load(right, irreps.size()), basis);
+    REQUIRE(counted.devices.size() == 1);
+    CHECK(gpu.counts().stage1 == counted.devices[0].flops[1]);
+    CHECK(gpu.counts().stage2 == counted.devices[0].flops[2]);
+    CHECK(gpu.counts().finals == counted.devices[0].flops[3]);
+    const auto report = gpu.take_report();
+    const auto bytes = std::find_if(report.bytes.begin(), report.bytes.end(),
+                                    [](const auto& row) { return row.first == "action"; });
+    REQUIRE(bytes != report.bytes.end());
+    CHECK(bytes->second == std::vector<double>{double(counted.devices[0].resident_bytes)});
     gpu.apply(input, actual);
     check(actual, gpu.diagonal());
 #endif
@@ -561,7 +1055,7 @@ TEST_CASE("planned sweeps on the host and on GPU devices give the same actions",
                                       nullptr);
                     // tiered 3: chunks of 64 elements (many per action).
                     auto backend = std::make_unique<GpuPlannedBackend>(
-                        devices, nullptr, budget, tiered == 3 ? 64U : 0U, fold,
+                        devices, nullptr, budget, tiered == 3 ? 64U : 0U,
                         std::filesystem::temp_directory_path());
                     auto* gpu_backend = backend.get();
                     PlannedSweep gpu(coefficients, irreps, terms, mps, *backend, rightward,
@@ -648,7 +1142,8 @@ TEST_CASE("bond dimensions follow the normal/complementary side rule",
                                      boundary_detail::centre_residuals(terms, irreps.size()));
         REQUIRE(boundary == build_mpo(irreps.size(), terms).bond_dimensions());
     }
-    // H16: never above the generic MPO, and below it where that MPO is not minimal.
+    // H16: dimensions of the implemented normal/complementary representation, not a
+    // minimal operator Schmidt rank; the midpoint now uses resident complements.
     {
         const auto parsed = dmrg_detail::parse_fcidump_file(
             VM_TEST_SOURCE_DIR "/tests/data/h16-sto3g-lowdin-1.8bohr.fcidump");
@@ -666,6 +1161,42 @@ TEST_CASE("bond dimensions follow the normal/complementary side rule",
         // The middle cut now carries resident complements instead of expanded normal pairs.
         REQUIRE(boundary == std::vector<std::size_t>{1U, 10U, 34U, 70U, 98U, 134U, 178U, 230U, 290U,
                                                      230U, 178U, 134U, 98U, 70U, 34U, 10U, 1U});
+    }
+}
+
+TEST_CASE("home active geometry follows three directions after truncation",
+          "[plan][gpu-homes][planned-sweep]") {
+    const std::vector<PG> irreps{PG{}, PG{1}, PG{1}, PG{}, PG{}};
+    const auto physical = physical_indices(irreps);
+    auto sites = initialize_canonical_mps(physical, ReducedCharge{0, 4, {}}, 8, 0);
+    const auto terms = dense_test_terms(irreps, irreps.size());
+    const auto coefficients = make_plan(irreps, terms);
+    planning::PlanningBackend backend(4, 64, 0, 0);
+    backend.capacity = std::numeric_limits<std::size_t>::max();
+    backend.replay = true;
+    PlannedSweep sweep(coefficients, irreps, terms, sites, backend, true, nullptr);
+    for (const bool rightward : {true, false, true}) {
+        sweep.start_sweep(sites, rightward);
+        for_each_bond(rightward, sites.size(), [&](std::size_t first) {
+            CAPTURE(rightward, first);
+            const TwoSiteTensor pair(sites[first], sites[first + 1]);
+            const Su2PairCoupledBasis basis(pair);
+            REQUIRE_NOTHROW(sweep.prepare(first, rightward, basis));
+            std::vector<double> input(basis.scalar_size());
+            for (std::size_t i = 0; i < input.size(); ++i)
+                input[i] = std::sin(0.37 * double(i) + 0.11);
+            auto split = pair.split_pair(basis, input,
+                                         rightward ? SplitDirection::left_to_right
+                                                   : SplitDirection::right_to_left,
+                                         {.minimum = 2, .maximum = 4});
+            if (rightward && first + 2 < sites.size())
+                propagate_outward_l2r(split, sites[first + 2]);
+            else if (!rightward && first)
+                propagate_outward_r2l(split, sites[first - 1]);
+            sites[first] = std::move(split.left);
+            sites[first + 1] = std::move(split.right);
+            REQUIRE_NOTHROW(sweep.advance(sites, first, rightward));
+        });
     }
 }
 
@@ -770,274 +1301,3 @@ TEST_CASE("CI-DEAS suffix replacement agrees between CPU and CUDA", "[ci-deas][c
     });
 }
 #endif
-
-TEST_CASE("White single-root truncation reports the solved state's projection loss",
-          "[white][truncation][dmrg]") {
-    class LocalStrategy final : public dmrg_detail::Su2SingleRootStrategy {
-    public:
-        using Su2SingleRootStrategy::Su2SingleRootStrategy;
-        const TwoSiteTensor& merge(std::size_t, std::size_t first, bool) override {
-            first_ = first;
-            pair_.emplace(sites_[first], sites_[first + 1U]);
-            return *pair_;
-        }
-    };
-    const std::vector<PG> irreps(4U);
-    const auto physical = physical_indices(irreps);
-    const auto terms = dense_test_terms(irreps, 4U);
-    const auto coefficients = make_plan(irreps, terms);
-    for (const bool rightward : {true, false}) {
-        CAPTURE(rightward);
-        auto sites = initialize_canonical_mps(physical, ReducedCharge{0, 4, PG{}}, 16U, 1U, 73U);
-        HostPlannedBackend backend;
-        PlannedSweep sweep(coefficients, irreps, terms, sites, backend, rightward, nullptr);
-        sweep.start_sweep(sites, rightward);
-        const auto outer_bond = rightward ? 0U : 2U;
-        const Su2PairCoupledBasis outer_basis(
-            TwoSiteTensor(sites[outer_bond], sites[outer_bond + 1U]));
-        sweep.prepare(outer_bond, rightward, outer_basis);
-        sweep.advance(sites, outer_bond, rightward);
-        LocalStrategy local(sites, {}, true);
-        const auto& psi = local.merge(0U, 1U, rightward);
-        const Su2PairCoupledBasis basis(psi);
-        sweep.prepare(1U, rightward, basis);
-        BatchedSolve solved;
-        solved.solved.eigenvectors = local.initial(basis);
-        constexpr double noise = 0.1;
-        const auto density = sweep.density(std::span(&psi, 1U), std::array{1.0}, noise, rightward);
-        const auto direction =
-            rightward ? SplitDirection::left_to_right : SplitDirection::right_to_left;
-        const auto capacities =
-            make_su2_legal_bond_capacities(physical, ReducedCharge{0, 4, PG{}}, 1U);
-        const auto& directional = capacities.prefix;
-        const TruncationLimits limits{.maximum = 4U, .sector_capacities = &directional[2]};
-        const auto split = TwoSiteTensor::split_state_avg(std::span(&psi, 1U), std::array{1.0},
-                                                          direction, limits, 1e-5, {}, &density);
-        const TwoSiteTensor retained(split.left.front(), split.right.front());
-        const double norm = frobenius_inner_product(psi.data(), psi.data());
-        const double cross = frobenius_inner_product(psi.data(), retained.data());
-        const double loss =
-            norm - cross * cross / frobenius_inner_product(retained.data(), retained.data());
-        REQUIRE(loss > 1e-9);
-        REQUIRE(std::abs(split.shared_truncation.discarded_weight - loss) > 1e-9);
-        local.solution(basis, solved);
-        local.white(sweep, basis, solved, rightward, noise);
-        local.split(basis, solved, rightward, limits, {}, 1e-5);
-        local.gauge(1U, rightward, {}, false);
-        REQUIRE_THAT(local.truncation(0U).discarded_weight, WithinAbs(loss, 1e-12));
-        REQUIRE_THAT(local.truncation(0U).discarded_fraction, WithinAbs(loss / norm, 1e-12));
-    }
-}
-
-TEST_CASE("White four-orbital coherent census matches a magnetic Fock density",
-          "[white][operator-boundary][fock]") {
-    const std::vector<PG> irreps(4U);
-    const auto physical = physical_indices(irreps);
-    const auto terms = dense_test_terms(irreps, 4U);
-    const auto coefficients = make_plan(irreps, terms);
-    const ReducedCharge vacuum{0, 0, PG{}}, target{0, 4, PG{}};
-    auto sites = mps_on_bonds(physical, make_charge_legal_bonds(physical, target, 16U), 73U);
-    // The outside sites are exact one-orbital bases, so the centre's grown spaces are Fock(2).
-    sites[0].data().scale(0.0);
-    sites[3].data().scale(0.0);
-    for (const auto& p : physical[0].sectors()) {
-        sites[0].element(p.charge, vacuum, p.charge, 0U, 0U, 0U) = 1.0;
-        auto dual = p.charge;
-        dual.particle_number = 4 - dual.particle_number;
-        sites[3].element(p.charge, dual, target, 0U, 0U, 0U) = 1.0;
-    }
-    const TwoSiteTensor psi(sites[1], sites[2]);
-    constexpr double noise = 0.003;
-    for (const bool rightward : {true, false}) {
-        CAPTURE(rightward);
-        HostPlannedBackend backend({.devices = 3U, .step_round_elements = 20U});
-        PlannedSweep sweep(coefficients, irreps, terms, sites, backend, rightward, nullptr);
-        sweep.start_sweep(sites, rightward);
-        const auto outer_bond = rightward ? 0U : 2U;
-        const Su2PairCoupledBasis outer_basis(
-            TwoSiteTensor(sites[outer_bond], sites[outer_bond + 1U]));
-        sweep.prepare(outer_bond, rightward, outer_basis);
-        sweep.advance(sites, outer_bond, rightward);
-        const Su2PairCoupledBasis basis(psi);
-        sweep.prepare(1U, rightward, basis);
-        const auto actual = sweep.density(std::span(&psi, 1U), std::array{1.0}, noise, rightward);
-        std::array ensemble{psi.clone(), psi.clone()};
-        ensemble[1].data().scale(2.0);
-        const auto averaged = sweep.density(ensemble, std::array{0.35, 0.65}, noise, rightward);
-        for (const auto& b : actual.blocks())
-            for (std::size_t i = 0; i < b.values.size(); ++i)
-                REQUIRE_THAT(averaged.find_block(b.source, b.target)->data()[i],
-                             WithinAbs(2.95 * b.values.data()[i], 1e-11));
-#ifndef VM_TEST_CUDA_UNAVAILABLE
-        GpuPlannedBackend device({resolve_cuda_devices({}).front()}, nullptr);
-        PlannedSweep gpu_sweep(coefficients, irreps, terms, sites, device, rightward, nullptr);
-        gpu_sweep.start_sweep(sites, rightward);
-        gpu_sweep.prepare(outer_bond, rightward, outer_basis);
-        gpu_sweep.advance(sites, outer_bond, rightward);
-        gpu_sweep.prepare(1U, rightward, basis);
-        const auto gpu_density =
-            gpu_sweep.density(ensemble, std::array{0.35, 0.65}, noise, rightward);
-        REQUIRE_THROWS_AS(device.apply({}, {}), std::logic_error);
-        for (const auto& b : averaged.blocks())
-            for (std::size_t i = 0; i < b.values.size(); ++i)
-                REQUIRE_THAT(gpu_density.find_block(b.source, b.target)->data()[i],
-                             WithinAbs(b.values.data()[i], 1e-11));
-#endif
-        const auto& grown = rightward ? psi.left_product_basis() : psi.right_product_basis();
-        const auto& outside = rightward ? psi.left_index() : psi.right_index();
-        auto identity = MpsTensor::from_exact_bonds(
-            physical[1], rightward ? outside : grown.index(), rightward ? grown.index() : outside);
-        for (const auto& path : grown.entries())
-            for (std::size_t i = 0; i < outside.find(path.right)->reduced_dimension; ++i)
-                (rightward
-                     ? identity.element(path.left, path.right, path.result, 0U, i, path.offset + i)
-                     : identity.element(path.left, path.result, path.right, 0U, path.offset + i,
-                                        i)) = 1.0;
-        // Ordinary boundary propagation, independently of the rectangular amplitude/Gram path.
-        BatchedSweep boundary(coefficients, irreps, sites, !rightward);
-        auto state = batched_vacuum_state(*coefficients, sites, !rightward);
-        for (std::size_t pass = 0; pass < 2U; ++pass) {
-            const auto& absorbed = pass == 1U ? identity : sites[rightward ? 0U : 3U];
-            auto symbolic = boundary.symbolic_step();
-            if (pass == 1U) {
-                const auto words = batched_step_planner_words(
-                    *symbolic.step, symbolic.skeleton, symbolic.words, boundary.layout(), psi,
-                    LocalAlgebra(PG{}), !rightward, rightward ? 1U : 2U, 128U);
-                plan::HostArena arena;
-                const plan::HostExecution x;
-                const auto p = plan::plan_step(
-                    x, words.data(), static_cast<plan::Index>(words.size()), 1U, 20U, arena);
-                REQUIRE(p.in.identity_bra);
-                REQUIRE(p.bra_elements == 0U);
-                REQUIRE(p.operand_elements == 0U);
-                const auto share = plan::step_share(x, p, 0U, arena);
-                std::vector<double> packs(p.pack_elements), source(p.source_elements),
-                    temporary(share.temporary_elements), partial(p.round_extent);
-                const auto calls = plan::step_calls(x, share, packs.data(), nullptr, source.data(),
-                                                    temporary.data(), partial.data(), 16U, arena);
-                REQUIRE(calls.scratch_elements == 0U);
-                REQUIRE(calls.stage2_calls == 0);
-                REQUIRE(calls.stage1_flops ==
-                        std::accumulate(p.product_flops, p.product_flops + p.products_count, 0.0));
-                for (const auto& key : calls.keys)
-                    REQUIRE(key.w[2] == plan::step_open);
-            }
-            const auto step = boundary.planner_step(absorbed, std::move(symbolic));
-            const auto values = batched_site_values(absorbed);
-            auto result = plan::run_planned_step_host(step.words.data(), step.words.size(),
-                                                      values.data(), nullptr, state.values.data(),
-                                                      1U, 1U << 20U, 1U << 20U, false, nullptr);
-            auto full = batched_step_destination(*step.step, step.skeleton, result.classes,
-                                                 result.blocks, result.slabs);
-            const auto kept = batched_step_kept(*step.step, step.skeleton);
-            state.values = kept.empty()
-                               ? std::move(result.destination)
-                               : expand_batched_adjoint(compile_batched_adjoint_expansion(
-                                                            trim_batched_layout(full, kept), full,
-                                                            *coefficients, !rightward, true),
-                                                        result.destination);
-            state.layout = std::move(full);
-            boundary.advance(state.layout);
-        }
-        const auto residuals = boundary_detail::centre_residuals(terms, 4U);
-        const auto selected = crossing_boundary_members(*coefficients, irreps, 2U, !rightward,
-                                                        residuals[rightward ? 2U : 0U]);
-        // Coupled -> explicit sixteen-state Fock basis, with independent factorial CG values.
-        std::map<std::pair<ReducedCharge, int>, DenseMatrix<double>> magnetic;
-        for (const auto& sector : grown.index().sectors())
-            for (int m = -sector.charge.spin_twice; m <= sector.charge.spin_twice; m += 2) {
-                DenseMatrix<double> u(16U, sector.reduced_dimension);
-                for (std::size_t fock = 0; fock < 16U; ++fock) {
-                    const auto digits = vibemaquis_test::digits(fock, 2U);
-                    const auto local = rightward ? digits[1] : digits[0];
-                    const auto outer = rightward ? digits[0] : digits[1];
-                    auto oq = vibemaquis_test::charge(outer, PG{});
-                    if (!rightward)
-                        oq.particle_number = 4 - oq.particle_number;
-                    for (const auto& path : grown.entries())
-                        if (path.result == sector.charge &&
-                            path.left == vibemaquis_test::charge(local, PG{}) && path.right == oq)
-                            u(fock, path.offset) = vibemaquis_test::clebsch_gordan(
-                                path.left.spin_twice, vibemaquis_test::two_m(local), oq.spin_twice,
-                                vibemaquis_test::two_m(outer), sector.charge.spin_twice, m);
-                }
-                magnetic.emplace(std::pair{sector.charge, m}, std::move(u));
-            }
-        DenseMatrix<double> rho(16U, 16U);
-        for (const auto& b : psi.data().blocks()) {
-            const auto n = rightward ? b.values.rows() : b.values.cols();
-            const auto env = rightward ? b.values.cols() : b.values.rows();
-            for (int m = -b.source.spin_twice; m <= b.source.spin_twice; m += 2) {
-                const auto& u = magnetic.at({b.source, m});
-                for (std::size_t i = 0; i < 16U; ++i)
-                    for (std::size_t j = 0; j < 16U; ++j)
-                        for (std::size_t x = 0; x < n; ++x)
-                            for (std::size_t y = 0; y < n; ++y)
-                                for (std::size_t e = 0; e < env; ++e)
-                                    rho(i, j) += u(i, x) * u(j, y) *
-                                                 (rightward ? b.values(x, e) * b.values(y, e)
-                                                            : b.values(e, x) * b.values(e, y)) /
-                                                 double(b.source.spin_twice + 1);
-            }
-        }
-        DenseMatrix<double> corrected(16U, 16U);
-        std::copy_n(rho.data(), rho.size(), corrected.data());
-        bool charge_changing = false, spin_changing = false, complementary = false;
-        for (const auto& id : selected) {
-            const auto [c, member] = *state.layout.find(id);
-            const auto& cls = state.layout.classes()[c];
-            const int rank = cls.quantum.two_rank;
-            complementary |= id.family == OperatorFamily::pair_complement ||
-                             id.family == OperatorFamily::four_body_single;
-            for (int q = -rank; q <= rank; q += 2) {
-                DenseMatrix<double> op(16U, 16U);
-                for (std::size_t b = 0; b < cls.blocks.size(); ++b) {
-                    const auto& slab = state.layout.slab(c, b);
-                    charge_changing |= slab.source.particle_number != slab.target.particle_number;
-                    spin_changing |= slab.source.spin_twice != slab.target.spin_twice;
-                    const double normalization =
-                        rightward ? std::sqrt(double(slab.source.spin_twice + 1) /
-                                              double(slab.target.spin_twice + 1))
-                                  : std::sqrt(double(rank + 1));
-                    for (int ms = -slab.source.spin_twice; ms <= slab.source.spin_twice; ms += 2)
-                        for (int mt = -slab.target.spin_twice; mt <= slab.target.spin_twice;
-                             mt += 2) {
-                            const double cg = vibemaquis_test::clebsch_gordan(
-                                slab.source.spin_twice, ms, rank, q, slab.target.spin_twice, mt);
-                            const auto& us = magnetic.at({slab.source, ms});
-                            const auto& ut = magnetic.at({slab.target, mt});
-                            for (std::size_t i = 0; i < 16U; ++i)
-                                for (std::size_t j = 0; j < 16U; ++j)
-                                    for (std::size_t x = 0; x < slab.rows; ++x)
-                                        for (std::size_t y = 0; y < slab.cols; ++y)
-                                            op(i, j) +=
-                                                ut(i, y) * us(j, x) * normalization * cg *
-                                                state.values[state.layout.offset(c, b, member) + x +
-                                                             y * slab.leading_dimension()];
-                        }
-                }
-                DenseMatrix<double> work(16U, 16U);
-                vm::linalg::gemm(1.0, vm::linalg::view(op), vm::linalg::view(rho), 0.0,
-                                 vm::linalg::view(work));
-                vm::linalg::gemm(noise, vm::linalg::view(work),
-                                 vm::linalg::transpose(vm::linalg::view(op)), 1.0,
-                                 vm::linalg::view(corrected));
-            }
-        }
-        REQUIRE(charge_changing);
-        REQUIRE(spin_changing);
-        REQUIRE(complementary);
-        for (const auto& b : actual.blocks())
-            for (std::size_t x = 0; x < b.values.rows(); ++x)
-                for (std::size_t y = 0; y < b.values.cols(); ++y) {
-                    double expected = 0;
-                    for (int m = -b.source.spin_twice; m <= b.source.spin_twice; m += 2) {
-                        const auto& u = magnetic.at({b.source, m});
-                        for (std::size_t i = 0; i < 16U; ++i)
-                            for (std::size_t j = 0; j < 16U; ++j)
-                                expected += u(i, x) * corrected(i, j) * u(j, y);
-                    }
-                    REQUIRE_THAT(b.values(x, y), WithinAbs(expected, 1e-11));
-                }
-    }
-}

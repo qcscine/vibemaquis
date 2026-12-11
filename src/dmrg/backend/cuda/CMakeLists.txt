@@ -8,7 +8,10 @@ if(VM_ENABLE_CUDA)
         dmrg/backend/cuda/device_davidson.cu
         dmrg/backend/cuda/device_vectors.cu
         dmrg/backend/cuda/gpu_factorization.cu
+        dmrg/backend/cuda/gpu_home_step_bond.cu
         dmrg/backend/cuda/gpu_planned_backend.cu
+        dmrg/backend/cuda/gpu_bonds.cu
+        dmrg/backend/cuda/gpu_home_states.cu
     )
     set_target_properties(vibemaquis_cuda_objects PROPERTIES
         CUDA_STANDARD 20
@@ -27,7 +30,7 @@ if(VM_ENABLE_CUDA)
     )
     # The GPUs of every process exchange through NCCL.
     target_link_libraries(vibemaquis_cuda_objects PRIVATE
-        vibemaquis::blas vibemaquis_thrust CUDA::cudart CUDA::cublas CUDA::cusolver NCCL::nccl)
+        vibemaquis::blas vibemaquis_thrust CUDA::cudart CUDA::cublas CUDA::nvtx3 CUDA::cusolver NCCL::nccl)
     if(VM_ENABLE_MPI)
         target_compile_definitions(vibemaquis_cuda_objects PRIVATE VM_ENABLE_MPI)
     endif()

@@ -499,9 +499,14 @@ class MPICommunicator(Protocol):
 
 
 def set_communicator(comm: MPICommunicator | None) -> None:
-    """This build has no MPI support and rejects a multi-rank communicator.
+    """Distribute the runs that follow over the ranks of an mpi4py communicator.
 
-    ``None`` or a single-rank communicator leaves runs in this process alone.
+    ``vm.set_communicator(MPI.COMM_WORLD)`` once, then runs and PySCF calculations with ``DMRGCI``
+    as usual; launch with ``mpirun -n 2 python script.py`` and configure MPI placement
+    for one process per GPU, with one visible GPU per process, on one node or across nodes.
+    Every rank runs the whole script and gets the same results. Runs need ``backend = "cuda"``
+    and a build with MPI (``CMAKE_ARGS="-DVM_ENABLE_CUDA=ON -DVM_ENABLE_MPI=ON"``, against the
+    MPI mpi4py uses). Without a communicator, or with ``None``, every process runs alone.
     """
     _core._set_communicator(None if comm is None or comm.Get_size() == 1 else comm.py2f())
 

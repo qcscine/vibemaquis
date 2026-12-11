@@ -6,7 +6,7 @@
 
 #include <string>
 #include <thrust/iterator/constant_iterator.h>
-#include <thrust/reduce.h>
+#include <thrust/scan.h>
 #include <thrust/sequence.h>
 #include <thrust/sort.h>
 
@@ -21,7 +21,7 @@
 namespace vibemaquis::plan {
 
 struct CallKey {
-    Word w[10];
+    Word w[12]; // Existing shape key, transpose-B, alpha bits.
 };
 
 // Per entry its A, B, C pointers in call order; per call its key, first entry and entries.
@@ -33,8 +33,12 @@ struct Calls {
 };
 
 namespace call_detail {
+struct Run {
+    CallKey key;
+    Index first = 0, count = 0;
+};
 VM_PLAN_FN inline bool key_before(const CallKey& a, const CallKey& b) {
-    for (Index i = 0; i < 10; ++i)
+    for (Index i = 0; i < 12; ++i)
         if (a.w[i] != b.w[i])
             return a.w[i] < b.w[i];
     return false;
@@ -44,8 +48,9 @@ struct KeyBefore {
     VM_PLAN_FN bool operator()(Index x, Index y) const { return key_before(keys[x], keys[y]); }
 };
 struct SameKey {
-    VM_PLAN_FN bool operator()(const CallKey& a, const CallKey& b) const {
-        return !key_before(a, b) && !key_before(b, a);
+    const CallKey* keys;
+    VM_PLAN_FN bool operator()(Index a, Index b) const {
+        return !key_before(keys[a], keys[b]) && !key_before(keys[b], keys[a]);
     }
 };
 } // namespace call_detail
@@ -59,7 +64,6 @@ void list_calls(const Execution& execution, const CallKey* keys, const double* c
     Index* call = arena.template get<Index>(entries);
     thrust::sequence(policy, call, call + entries);
     thrust::sort(policy, call, call + entries, KeyBefore{keys});
-    auto* sorted = arena.template get<CallKey>(entries);
     out.a = reinterpret_cast<const double**>(arena.template get<Word>(entries));
     out.b = reinterpret_cast<const double**>(arena.template get<Word>(entries));
     out.c = reinterpret_cast<double**>(arena.template get<Word>(entries));
@@ -68,26 +72,36 @@ void list_calls(const Execution& execution, const CallKey* keys, const double* c
         const double** ob = out.b;
         double** oc = out.c;
         each(execution, entries, [=] VM_PLAN_FN(Index j) {
-            sorted[j] = keys[call[j]];
             oa[j] = a[call[j]];
             ob[j] = b[call[j]];
             oc[j] = c[call[j]];
         });
     }
-    auto* run_key = arena.template get<CallKey>(entries);
-    Index* run_count = arena.template get<Index>(entries);
-    const Index runs =
-        thrust::reduce_by_key(policy, sorted, sorted + entries, thrust::constant_iterator<Index>(1),
-                              run_key, run_count, SameKey{})
-            .first -
-        run_key;
-    out.keys = execution.read(run_key, runs);
-    out.count = execution.read(run_count, runs);
-    Index first = 0;
+    auto* heads = arena.template get<Word>(entries + 1);
+    auto* ids = arena.template get<Word>(entries + 1);
+    execution.zero(heads, sizeof(Word));
+    each(execution, entries,
+         [=] VM_PLAN_FN(Index i) { heads[i + 1] = !i || !SameKey{keys}(call[i - 1], call[i]); });
+    thrust::inclusive_scan(policy, heads, heads + entries + 1, ids);
+    auto* run = arena.template get<Run>(entries);
+    each(execution, entries, [=] VM_PLAN_FN(Index i) {
+        if (heads[i + 1])
+            run[ids[i + 1] - 1] = {keys[call[i]], i, 0};
+    });
+    each(execution, entries, [=] VM_PLAN_FN(Index i) {
+        if (Word(i) < ids[entries])
+            run[i].count = (Word(i + 1) < ids[entries] ? run[i + 1].first : entries) - run[i].first;
+    });
+    // Vendor submissions require one descriptor per class; all compaction stays on device.
+    const auto runs = execution.read(ids + entries);
+    const auto descriptors = execution.read(run, Index(runs));
+    out.keys.clear();
+    out.count.clear();
     out.first.clear();
-    for (const auto n : out.count) {
-        out.first.push_back(first);
-        first += n;
+    for (const auto& row : descriptors) {
+        out.keys.push_back(row.key);
+        out.count.push_back(row.count);
+        out.first.push_back(row.first);
     }
     if (std::none_of(out.keys.begin(), out.keys.end(), [](const auto& key) {
             return key.w[4] > max_gemm_extent || key.w[5] > max_gemm_extent;
@@ -122,7 +136,8 @@ void list_calls(const Execution& execution, const CallKey* keys, const double* c
             blocked.count.push_back(out.count[r]);
             const Index from = out.first[r], to = next;
             const Word da = transpose_in_key && k[2] != 0U ? block.row * k[7] : block.row;
-            const Word db = block.column * k[8], dc = block.row + block.column * k[9];
+            const Word db = k[10] != 0U ? block.column : block.column * k[8],
+                       dc = block.row + block.column * k[9];
             const double** oa = out.a;
             const double** ob = out.b;
             double** oc = out.c;

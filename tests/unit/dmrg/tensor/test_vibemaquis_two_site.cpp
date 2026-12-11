@@ -7,6 +7,7 @@
 #include "dmrg/tensor/split_factorization.hpp"
 #include "dmrg/tensor/su2_two_site_tiles.hpp"
 #include "environment_factor_oracle.hpp"
+#include "execution/joining_thread.hpp"
 #include "generic_contraction_oracle.hpp"
 #include "linalg/dense_factorization.hpp"
 #include "linalg/dense_matrix.hpp"
@@ -60,6 +61,56 @@ using Catch::Matchers::WithinAbs;
 namespace {
 
 using namespace vibemaquis;
+
+class SplitRanks final : public vm::execution::Communicator {
+public:
+    SplitRanks(std::size_t rank, std::barrier<>& sync, std::vector<std::vector<std::byte>>& slots)
+        : rank_(rank), sync_(sync), slots_(slots) {}
+    std::size_t rank() const noexcept override { return rank_; }
+    std::size_t size() const noexcept override { return slots_.size(); }
+    std::size_t node_size() const noexcept override { return size(); }
+    std::size_t node_rank() const noexcept override { return rank_; }
+    std::size_t node_root() const noexcept override { return 0U; }
+    void sum(std::span<double>) override { throw std::logic_error("unused"); }
+    void max(std::span<std::uint64_t> values) override {
+        const auto mine = std::as_bytes(values);
+        slots_[rank_].assign(mine.begin(), mine.end());
+        barrier();
+        std::vector<std::uint64_t> other(values.size());
+        for (const auto& slot : slots_) {
+            std::memcpy(other.data(), slot.data(), mine.size());
+            for (std::size_t i = 0U; i < values.size(); ++i)
+                values[i] = std::max(values[i], other[i]);
+        }
+        barrier();
+    }
+    void gather(std::span<const std::byte> mine, std::span<std::byte> all) override {
+        slots_[rank_].assign(mine.begin(), mine.end());
+        barrier();
+        for (std::size_t r = 0U; r < size(); ++r)
+            std::copy(slots_[r].begin(), slots_[r].end(),
+                      all.begin() + std::ptrdiff_t(r * mine.size()));
+        spectrum_bytes = all.size();
+        barrier();
+    }
+    void broadcast(std::span<std::byte> bytes, std::size_t root) override {
+        if (rank_ == root)
+            slots_[root].assign(bytes.begin(), bytes.end());
+        barrier();
+        if (rank_ != root)
+            std::copy(slots_[root].begin(), slots_[root].end(), bytes.begin());
+        broadcast_bytes += bytes.size();
+        ++broadcast_calls;
+        barrier();
+    }
+    void barrier() override { sync_.arrive_and_wait(); }
+    std::size_t spectrum_bytes = 0U, broadcast_bytes = 0U, broadcast_calls = 0U;
+
+private:
+    std::size_t rank_;
+    std::barrier<>& sync_;
+    std::vector<std::vector<std::byte>>& slots_;
+};
 
 bool same_index(const ReducedIndex& lhs, const ReducedIndex& rhs) {
     return lhs.size() == rhs.size() &&
@@ -507,48 +558,6 @@ TEST_CASE("vibemaquis distributed two-site split shares owned factors",
           "[vibemaquis][two-site][svd][mpi]") {
     // Providers deliberately round one bit differently from the host; every rank uses each
     // owner's factors. Mismatched inputs and failures on either owner fail together.
-    class Ranks final : public vm::execution::Communicator {
-    public:
-        Ranks(std::size_t rank, std::barrier<>& sync, std::array<std::vector<std::byte>, 2U>& slots)
-            : rank_(rank), sync_(sync), slots_(slots) {}
-        [[nodiscard]] std::size_t rank() const noexcept override { return rank_; }
-        [[nodiscard]] std::size_t size() const noexcept override { return 2U; }
-        [[nodiscard]] std::size_t node_size() const noexcept override { return 2U; }
-        [[nodiscard]] std::size_t node_rank() const noexcept override { return rank_; }
-        [[nodiscard]] std::size_t node_root() const noexcept override { return 0U; }
-        void sum(std::span<double>) override { throw std::logic_error("unused"); }
-        void max(std::span<std::uint64_t> values) override {
-            const auto mine = std::as_bytes(values);
-            slots_[rank_].assign(mine.begin(), mine.end());
-            barrier();
-            std::vector<std::uint64_t> other(values.size());
-            std::memcpy(other.data(), slots_[1U - rank_].data(), mine.size());
-            for (std::size_t i = 0; i < values.size(); ++i)
-                values[i] = std::max(values[i], other[i]);
-            barrier();
-        }
-        void gather(std::span<const std::byte> mine, std::span<std::byte> all) override {
-            slots_[rank_].assign(mine.begin(), mine.end());
-            barrier();
-            std::copy(slots_[0].begin(), slots_[0].end(), all.begin());
-            std::copy(slots_[1].begin(), slots_[1].end(), all.begin() + std::ssize(mine));
-            barrier();
-        }
-        void broadcast(std::span<std::byte> bytes, std::size_t root) override {
-            if (rank_ == root)
-                slots_[0].assign(bytes.begin(), bytes.end());
-            barrier();
-            if (rank_ != root)
-                std::copy(slots_[0].begin(), slots_[0].end(), bytes.begin());
-            barrier();
-        }
-        void barrier() override { sync_.arrive_and_wait(); }
-
-    private:
-        std::size_t rank_;
-        std::barrier<>& sync_;
-        std::array<std::vector<std::byte>, 2U>& slots_;
-    };
     class OneBitOff final : public DenseFactorizationProvider {
     public:
         [[nodiscard]] bool accepts(std::size_t, std::size_t) const override { return true; }
@@ -582,8 +591,8 @@ TEST_CASE("vibemaquis distributed two-site split shares owned factors",
                                   std::span<const DenseFactorizationProvider* const> first = {},
                                   std::span<const DenseFactorizationProvider* const> last = {}) {
         std::barrier<> sync(2);
-        std::array<std::vector<std::byte>, 2U> slots;
-        Ranks first_rank(0U, sync, slots), second_rank(1U, sync, slots);
+        std::vector<std::vector<std::byte>> slots(2U);
+        SplitRanks first_rank(0U, sync, slots), second_rank(1U, sync, slots);
         std::optional<TwoSiteSplitResult> other;
         std::exception_ptr other_failure;
         std::thread thread([&] {
@@ -654,6 +663,218 @@ TEST_CASE("vibemaquis distributed two-site split shares owned factors",
         }
     }
 }
+
+namespace {
+void check_retained_factor_exchange(std::span<const DenseFactorizationProvider* const> providers,
+                                    std::size_t extent, bool different_cut = false) {
+    constexpr std::size_t processes = 3U, blocks = 6U, keep = 7U;
+    REQUIRE((providers.empty() || providers.size() == processes));
+    std::vector<DenseMatrix<double>> matrices;
+    std::vector<DenseSvd> reference;
+    std::size_t before_bytes = 0U;
+    for (std::size_t b = 0U; b < blocks; ++b) {
+        matrices.emplace_back(extent + b, extent + b + 1U);
+        auto& matrix = matrices.back();
+        for (std::size_t i = 0U; i < matrix.rows(); ++i)
+            matrix(i, i) = double(10000U - 10U * i - b);
+        reference.push_back(providers.empty() ? dense_svd(matrix) : providers.front()->svd(matrix));
+        const auto& f = reference.back();
+        before_bytes += (f.u.size() + f.vt.size() + f.singular.size()) * sizeof(double);
+    }
+    const auto shape = [&](std::size_t b) {
+        return std::pair{matrices[b].rows(), matrices[b].cols()};
+    };
+    std::barrier sync{std::ptrdiff_t(processes)};
+    std::vector<std::vector<std::byte>> slots(processes);
+    std::array<std::unique_ptr<SplitRanks>, processes> ranks;
+    std::array<std::vector<DenseSvd>, processes> factors;
+    std::array<std::vector<std::vector<std::size_t>>, processes> cuts;
+    std::array<std::array<unsigned, blocks>, processes> materialized{};
+    std::array<std::exception_ptr, processes> failures;
+    std::vector<vm::execution::JoiningThread> threads;
+    for (std::size_t rank = 0U; rank < processes; ++rank) {
+        ranks[rank] = std::make_unique<SplitRanks>(rank, sync, slots);
+        factors[rank].resize(blocks);
+        threads.emplace_back([&, rank] {
+            try {
+                const auto on = providers.empty()
+                                    ? std::span<const DenseFactorizationProvider* const>{}
+                                    : providers.subspan(rank, 1U);
+                (void)detail::factorize_split(
+                    factors[rank], {.factorizations = on, .ranks = ranks[rank].get()}, shape,
+                    [&](std::size_t b) {
+                        return detail::split_input_digest({matrices[b].data(), matrices[b].size()});
+                    },
+                    [&](std::size_t b, const auto& use) {
+                        ++materialized[rank][b];
+                        use(matrices[b]);
+                    },
+                    [](std::size_t, const DenseMatrix<double>& matrix,
+                       const DenseFactorizationProvider* provider) {
+                        return provider == nullptr ? dense_svd(matrix) : provider->svd(matrix);
+                    },
+                    [&](std::span<DenseSvd> spectra) {
+                        std::vector<std::tuple<double, std::size_t, std::size_t>> values;
+                        for (std::size_t b = 0U; b < blocks; ++b)
+                            for (std::size_t k = 0U; k < spectra[b].singular.size(); ++k)
+                                values.emplace_back(-spectra[b].singular[k], b, k);
+                        std::sort(values.begin(), values.end());
+                        cuts[rank].resize(blocks);
+                        for (std::size_t i = 0U;
+                             i < keep + std::size_t(different_cut && rank == 1U); ++i)
+                            cuts[rank][std::get<1>(values[i])].push_back(std::get<2>(values[i]));
+                        for (auto& indices : cuts[rank])
+                            std::sort(indices.begin(), indices.end());
+                        return cuts[rank];
+                    });
+            } catch (...) {
+                failures[rank] = std::current_exception();
+            }
+        });
+    }
+    threads.clear();
+    for (const auto& failure : failures)
+        if (failure)
+            std::rethrow_exception(failure);
+    std::size_t retained_bytes = 0U;
+    for (std::size_t b = 0U; b < blocks; ++b) {
+        unsigned count = 0U;
+        for (std::size_t rank = 0U; rank < processes; ++rank)
+            count += materialized[rank][b];
+        CHECK(count == 1U);
+        retained_bytes +=
+            cuts[0][b].size() * (matrices[b].rows() + matrices[b].cols()) * sizeof(double);
+    }
+    for (std::size_t rank = 0U; rank < processes; ++rank) {
+        if (failures[rank])
+            std::rethrow_exception(failures[rank]);
+        CHECK(cuts[rank] == cuts[0]);
+        CHECK(ranks[rank]->broadcast_bytes == retained_bytes);
+        CHECK(ranks[rank]->broadcast_calls == processes);
+        CHECK(retained_bytes + ranks[rank]->spectrum_bytes < before_bytes);
+        for (std::size_t b = 0U; b < blocks; ++b) {
+            const auto& f = factors[rank][b];
+            REQUIRE(f.u.cols() == cuts[rank][b].size());
+            REQUIRE(f.vt.rows() == cuts[rank][b].size());
+            CHECK(f.singular == reference[b].singular);
+            if (rank != 0U) {
+                const auto& first = factors[0][b];
+                CHECK(std::memcmp(f.u.data(), first.u.data(), f.u.size() * sizeof(double)) == 0);
+                CHECK(std::memcmp(f.vt.data(), first.vt.data(), f.vt.size() * sizeof(double)) == 0);
+            }
+            for (std::size_t k = 0U; k < cuts[rank][b].size(); ++k) {
+                const auto ordinal = cuts[rank][b][k];
+                for (std::size_t row = 0U; row < f.u.rows(); ++row)
+                    CHECK_THAT(f.u(row, k), WithinAbs(reference[b].u(row, ordinal), 1e-15));
+                for (std::size_t col = 0U; col < f.vt.cols(); ++col)
+                    CHECK_THAT(f.vt(k, col), WithinAbs(reference[b].vt(ordinal, col), 1e-15));
+            }
+        }
+    }
+    INFO("full factors plus spectra=" << before_bytes << "; retained vectors=" << retained_bytes
+                                      << "; gathered spectra=" << ranks[0]->spectrum_bytes);
+    CHECK(retained_bytes > 0U);
+}
+} // namespace
+
+TEST_CASE("distributed split exchanges spectra before retained vectors on three ranks",
+          "[two-site][svd][mpi]") {
+    SECTION("one agreed cut") {
+        check_retained_factor_exchange({}, 8U);
+    }
+    SECTION("different cuts fail on all ranks") {
+        CHECK_THROWS_WITH(check_retained_factor_exchange({}, 8U, true),
+                          Catch::Matchers::ContainsSubstring("different split vectors"));
+    }
+}
+
+TEST_CASE("distributed state-averaged split preserves a cut through a degenerate cluster",
+          "[two-site][svd][mpi][state_avg]") {
+    const auto physical = LocalAlgebra(PG{}).physical_index();
+    ReducedIndex outside, middle;
+    outside.insert(ReducedCharge{}, 8U);
+    middle.insert(ReducedCharge{}, 1U);
+    const TwoSiteTensor shape(MpsTensor(physical, outside, middle),
+                              MpsTensor(physical, middle, outside));
+    std::vector<TwoSiteTensor> roots;
+    for (std::size_t root = 0U; root < 2U; ++root) {
+        roots.push_back(shape.zero_like());
+        for (auto& block : roots.back().data().blocks())
+            for (std::size_t i = root; i < std::min(block.values.rows(), block.values.cols());
+                 i += 2U)
+                block.values(i, i) = 0.5;
+    }
+    const std::array<double, 2U> weights{0.5, 0.5};
+    const TruncationLimits limits{.maximum = 4U};
+    for (const auto direction : {SplitDirection::left_to_right, SplitDirection::right_to_left}) {
+        const auto reference =
+            TwoSiteTensor::split_state_avg(roots, weights, direction, limits, 1e-12);
+        std::barrier sync(3);
+        std::vector<std::vector<std::byte>> slots(3U);
+        std::array<std::optional<StateAvgSplitResult>, 3U> results;
+        std::array<std::exception_ptr, 3U> failures;
+        std::vector<vm::execution::JoiningThread> threads;
+        for (std::size_t rank = 0U; rank < 3U; ++rank)
+            threads.emplace_back([&, rank] {
+                SplitRanks ranks(rank, sync, slots);
+                try {
+                    results[rank] = TwoSiteTensor::split_state_avg(
+                        roots, weights, direction, limits, 1e-12, {.ranks = &ranks});
+                } catch (...) {
+                    failures[rank] = std::current_exception();
+                }
+            });
+        threads.clear();
+        for (std::size_t rank = 0U; rank < 3U; ++rank) {
+            if (failures[rank])
+                std::rethrow_exception(failures[rank]);
+            REQUIRE(results[rank]);
+            CHECK(results[rank]->shared_truncation.retained_multiplets ==
+                  reference.shared_truncation.retained_multiplets);
+            for (std::size_t root = 0U; root < 2U; ++root) {
+                require_same_tensor(results[rank]->left[root], reference.left[root]);
+                require_same_tensor(results[rank]->right[root], reference.right[root]);
+            }
+        }
+    }
+}
+
+TEST_CASE("split assignment reaches 128 GPU ranks without duplicating any block",
+          "[two-site][svd]") {
+    struct Provider final : DenseFactorizationProvider {
+        bool accepts(std::size_t, std::size_t) const override { return true; }
+        DenseSvd svd(const DenseMatrix<double>&) const override { return {}; }
+        DenseQr qr(DenseMatrix<double>) const override { return {}; }
+    } provider;
+    const std::vector<const DenseFactorizationProvider*> providers(device_factorizations_per_gpu,
+                                                                   &provider);
+    const std::vector<std::size_t> host_lanes(128U, 1U);
+    std::vector<std::size_t> blocks(256U);
+    std::iota(blocks.begin(), blocks.end(), 0U);
+    const auto schedule = detail::schedule_split_factorizations(
+        blocks, providers, host_lanes, [](std::size_t b) { return std::pair{8U + b, 9U + b}; });
+    std::vector<unsigned> counts(blocks.size());
+    for (std::size_t rank = 0U; rank < schedule.size(); ++rank) {
+        CHECK(schedule[rank].host.empty());
+        REQUIRE(schedule[rank].device.size() == device_factorizations_per_gpu);
+        CHECK(schedule[rank].device[0] == std::vector<std::size_t>{255U - rank});
+        CHECK(schedule[rank].device[1] == std::vector<std::size_t>{127U - rank});
+        for (const auto& lane : schedule[rank].device)
+            for (const auto b : lane)
+                ++counts[b];
+    }
+    CHECK(std::ranges::all_of(counts, [](auto n) { return n == 1U; }));
+}
+
+#ifndef VM_TEST_CUDA_UNAVAILABLE
+TEST_CASE("three virtual CUDA ranks split and exchange only retained vectors",
+          "[two-site][svd][cuda]") {
+    GpuPlannedBackend engine({0U}, nullptr);
+    const auto providers = engine.factorization_providers();
+    REQUIRE(providers.size() >= 3U);
+    check_retained_factor_exchange(providers.first(3U), 256U);
+}
+#endif
 
 #ifndef VM_TEST_CUDA_UNAVAILABLE
 TEST_CASE("vibemaquis device split SVD matches the host SVD", "[vibemaquis][svd][cuda]") {
@@ -1276,11 +1497,6 @@ TEST_CASE("vibemaquis state-averaged singular values clip at the roundoff bounda
     REQUIRE(detail::state_avg_singular_value(boundary, tolerance) == 0.0);
     REQUIRE(detail::state_avg_singular_value(below, tolerance) == 0.0);
     REQUIRE(detail::state_avg_singular_value(above, tolerance) == above);
-    // A tiny root weight keeps every positive singular value, even one whose square
-    // underflows.
-    REQUIRE(detail::state_avg_singular_value(0.0, tolerance, true) == 0.0);
-    REQUIRE(detail::state_avg_singular_value(below, tolerance, true) == below);
-    REQUIRE(detail::state_avg_singular_value(1.0e-170, tolerance, true) == 1.0e-170);
 }
 
 TEST_CASE("vibemaquis state-averaged SVD preserves a small root spread over 100 Schmidt modes",
@@ -1313,8 +1529,7 @@ TEST_CASE("vibemaquis state-averaged SVD preserves a small root spread over 100 
             REQUIRE_THAT(ops.dot(restored.back(), restored.back()), WithinAbs(1.0, 1.0e-12));
         }
         REQUIRE_THAT(ops.dot(restored[0], restored[1]), WithinAbs(0.0, 1.0e-12));
-        DYNAMIC_SECTION("only density splits preserve a root below SVD rank "
-                        << static_cast<int>(direction)) {
+        DYNAMIC_SECTION("a root below SVD rank is rejected " << static_cast<int>(direction)) {
             const std::array tiny_weights{1.0, 1e-40};
             ReducedIndex capacity;
             capacity.insert(vacuum, 1U);
@@ -1323,23 +1538,6 @@ TEST_CASE("vibemaquis state-averaged SVD preserves a small root spread over 100 
             REQUIRE_THROWS_WITH(
                 TwoSiteTensor::split_state_avg(roots, tiny_weights, direction, limits, 1e-12),
                 Catch::Matchers::StartsWith("state-averaged retained-root Gram matrix lost"));
-            ReducedBlockMatrix density;
-            for (const auto& block : layout.data().blocks()) {
-                if (block.source != vacuum && block.source != pair)
-                    continue;
-                const auto n = direction == SplitDirection::left_to_right ? block.values.rows()
-                                                                          : block.values.cols();
-                auto& matrix = density.insert_block(block.source, block.source, n, n);
-                const auto count = block.source == vacuum ? 1U : 100U;
-                for (std::size_t i = 0U; i < count; ++i)
-                    matrix(i, i) = block.source == vacuum ? 1.0 : 1e-42;
-            }
-            const auto preserved = TwoSiteTensor::split_state_avg(roots, tiny_weights, direction,
-                                                                  limits, 1e-12, {}, &density);
-            for (std::size_t root = 0U; root < roots.size(); ++root) {
-                const TwoSiteTensor center(preserved.left[root], preserved.right[root]);
-                REQUIRE(block_difference(center.data(), roots[root].data()) < 1e-12);
-            }
         }
     }
 }
@@ -1694,202 +1892,19 @@ TEST_CASE("vibemaquis split caps fixed-D fill by reachable sector capacity",
         REQUIRE(padded.truncation.bond_dimension == 2U);
         REQUIRE(padded.truncation.retained_multiplets.back().singular_value == 0.0);
         for (const auto count : {1U, 2U}) {
-            ReducedBlockMatrix density;
-            const auto& grown =
-                rightward ? shape.left_product_basis() : shape.right_product_basis();
-            for (const auto& sector : grown.index().sectors()) {
-                const auto n = sector.reduced_dimension;
-                auto& block = density.insert_block(sector.charge, sector.charge, n, n);
-                for (std::size_t j = 0U; j < n; ++j)
-                    block(j, j) = sector.charge == charge && j < count ? 1.0 : 0.0;
+            auto shared_limits = limits;
+            if (count == 2U)
+                shared_limits.sector_capacities = &padding_capacity;
+            const auto split = TwoSiteTensor::split_state_avg(std::span(roots).first(count),
+                                                              std::vector<double>(count, 1.0),
+                                                              direction, shared_limits, 1.0e-12);
+            REQUIRE(split.shared_truncation.bond_dimension == count);
+            for (const auto& kept : split.shared_truncation.retained_multiplets)
+                REQUIRE(kept.charge == charge);
+            for (std::size_t root = 0U; root < count; ++root) {
+                const TwoSiteTensor restored(split.left[root], split.right[root]);
+                REQUIRE(block_difference(restored.data(), roots[root].data()) < 1.0e-12);
             }
-            for (const auto* corrected :
-                 std::array<const ReducedBlockMatrix*, 2U>{nullptr, &density}) {
-                auto shared_limits = limits;
-                if (count == 2U)
-                    shared_limits.sector_capacities = &padding_capacity;
-                const auto split = TwoSiteTensor::split_state_avg(
-                    std::span(roots).first(count), std::vector<double>(count, 1.0), direction,
-                    shared_limits, 1.0e-12, {}, corrected);
-                REQUIRE(split.shared_truncation.bond_dimension == count);
-                for (const auto& kept : split.shared_truncation.retained_multiplets)
-                    REQUIRE(kept.charge == charge);
-                for (std::size_t root = 0U; root < count; ++root) {
-                    const TwoSiteTensor restored(split.left[root], split.right[root]);
-                    REQUIRE(block_difference(restored.data(), roots[root].data()) < 1.0e-12);
-                }
-            }
-        }
-    }
-}
-
-TEST_CASE("vibemaquis density enrichment uses exact capacity beyond the current Schmidt basis",
-          "[vibemaquis][two-site][state_avg][capacity][white]") {
-    const std::vector<PG> irreps(4U, PG{});
-    const auto physical = physical_indices(irreps);
-    const ReducedCharge target{0, 4, PG{}};
-    const auto sites = initialize_canonical_mps(physical, target, 16U, 1U, 0x1234U);
-    const auto capacities = make_su2_legal_bond_capacities(physical, target, 1U).prefix;
-    const ReducedCharge charge{0, 2, PG{}};
-    ReducedIndex center, vacuum, full;
-    center.insert(charge, 1U);
-    vacuum.insert({0, 0, PG{}}, 1U);
-    full.insert(target, 1U);
-    for (const auto direction : {SplitDirection::left_to_right, SplitDirection::right_to_left}) {
-        const bool rightward = direction == SplitDirection::left_to_right;
-        const auto left = MpsTensor::from_exact_bonds(
-            physical[1], rightward ? sites[1].left_index() : vacuum, center);
-        const auto right = MpsTensor::from_exact_bonds(physical[2], center,
-                                                       rightward ? full : sites[2].right_index());
-        auto root = TwoSiteTensor(left, right).zero_like();
-        auto* values = root.data().find_block(charge, charge);
-        REQUIRE(values != nullptr);
-        REQUIRE(std::min(values->rows(), values->cols()) == 1U);
-        (*values)(0U, 0U) = 1.0;
-        ReducedBlockMatrix density;
-        auto& matrix = density.insert_block(charge, charge, 3U, 3U);
-        matrix(0U, 0U) = 1.0;
-        matrix(1U, 1U) = 0.1;
-        matrix(2U, 2U) = 0.01;
-        const TruncationLimits limits{
-            .minimum = 3U, .maximum = 3U, .sector_capacities = &capacities[2]};
-        const auto split = TwoSiteTensor::split_state_avg(std::span(&root, 1U), std::array{1.0},
-                                                          direction, limits, 1.0e-12, {}, &density);
-        REQUIRE(split.shared_truncation.bond_dimension == 3U);
-        const TwoSiteTensor restored(split.left.front(), split.right.front());
-        REQUIRE(block_difference(restored.data(), root.data()) < 1.0e-12);
-    }
-}
-
-TEST_CASE("non-sweep density splits require capacities and account for capped weight",
-          "[vibemaquis][two-site][capacity][white]") {
-    class CountEigen final : public DenseFactorizationProvider {
-    public:
-        bool accepts(std::size_t, std::size_t) const override { return true; }
-        DenseSvd svd(const DenseMatrix<double>& input) const override { return dense_svd(input); }
-        DenseQr qr(DenseMatrix<double> input) const override { return dense_qr(std::move(input)); }
-        DenseEigen eigen(DenseMatrix<double> input) const override {
-            ++calls;
-            return dense_eigen(std::move(input));
-        }
-        mutable std::size_t calls = 0U;
-    };
-    const std::vector<PG> irreps(4U, PG{});
-    const auto sites = initialize_canonical_mps(physical_indices(irreps), ReducedCharge{0, 4, PG{}},
-                                                16U, 1U, 0x1234U);
-    auto root = TwoSiteTensor(sites[1], sites[2]).zero_like();
-    const ReducedCharge charge{0, 2, PG{}};
-    (*root.data().find_block(charge, charge))(0U, 0U) = 1.0;
-    ReducedIndex capacity;
-    capacity.insert(charge, 1U);
-    for (const auto direction : {SplitDirection::left_to_right, SplitDirection::right_to_left}) {
-        ReducedBlockMatrix density;
-        auto& block = density.insert_block(charge, charge, 3U, 3U);
-        block(0U, 0U) = 4.0;
-        block(1U, 1U) = 2.0;
-        block(2U, 2U) = 1.0;
-        const auto& grown = direction == SplitDirection::left_to_right ? root.left_product_basis()
-                                                                       : root.right_product_basis();
-        const auto other =
-            std::find_if(grown.index().sectors().begin(), grown.index().sectors().end(),
-                         [&](const auto& sector) { return sector.charge != charge; });
-        REQUIRE(other != grown.index().sectors().end());
-        auto& excluded = density.insert_block(other->charge, other->charge,
-                                              other->reduced_dimension, other->reduced_dimension);
-        excluded(0U, 0U) = 9.0;
-        TruncationLimits limits{.minimum = 1000U, .maximum = 1000U};
-        bool missing_capacity = false;
-        try {
-            (void)TwoSiteTensor::split_state_avg(std::span(&root, 1U), std::array{1.0}, direction,
-                                                 limits, 1.0e-12, {}, &density);
-        } catch (const std::invalid_argument&) {
-            FAIL("missing capacity must not be classified as invalid user input");
-        } catch (const std::logic_error& error) {
-            missing_capacity = true;
-            REQUIRE_THAT(std::string(error.what()),
-                         Catch::Matchers::ContainsSubstring("requires exact full-chain"));
-        }
-        REQUIRE(missing_capacity);
-        limits.sector_capacities = &capacity;
-        CountEigen provider;
-        const std::array<const DenseFactorizationProvider*, 1U> providers{&provider};
-        const auto split =
-            TwoSiteTensor::split_state_avg(std::span(&root, 1U), std::array{1.0}, direction, limits,
-                                           1.0e-12, {.factorizations = providers}, &density);
-        REQUIRE(provider.calls == 1U);
-        REQUIRE(split.shared_truncation.bond_dimension == 1U);
-        REQUIRE_THAT(split.shared_truncation.discarded_weight, WithinAbs(12.0, 1.0e-12));
-        REQUIRE_THAT(split.shared_truncation.capacity_discarded_weight, WithinAbs(12.0, 1.0e-12));
-        REQUIRE_THAT(split.shared_truncation.discarded_fraction, WithinAbs(0.75, 1.0e-12));
-        REQUIRE_THAT(split.discarded_weights.front(), WithinAbs(0.0, 1.0e-12));
-    }
-}
-
-TEST_CASE("density capacity loss preserves adaptive selection and zero-weight floors",
-          "[vibemaquis][two-site][capacity][white]") {
-    const std::vector<PG> irreps(4U, PG{});
-    const auto sites = initialize_canonical_mps(physical_indices(irreps), ReducedCharge{0, 4, PG{}},
-                                                16U, 1U, 0x1234U);
-    auto root = TwoSiteTensor(sites[1], sites[2]).zero_like();
-    const ReducedCharge charge{0, 2, PG{}};
-    (*root.data().find_block(charge, charge))(0U, 0U) = 1.0;
-    ReducedIndex capacity;
-    capacity.insert(charge, 3U);
-    for (const auto direction : {SplitDirection::left_to_right, SplitDirection::right_to_left}) {
-        ReducedBlockMatrix density;
-        const auto& grown = direction == SplitDirection::left_to_right ? root.left_product_basis()
-                                                                       : root.right_product_basis();
-        const auto other =
-            std::find_if(grown.index().sectors().begin(), grown.index().sectors().end(),
-                         [&](const auto& sector) { return sector.charge != charge; });
-        REQUIRE(other != grown.index().sectors().end());
-        auto& excluded = density.insert_block(other->charge, other->charge,
-                                              other->reduced_dimension, other->reduced_dimension);
-        excluded(0U, 0U) = 9.0;
-        auto& block = density.insert_block(charge, charge, 3U, 3U);
-        TruncationLimits limits{.minimum = 1U,
-                                .maximum = 3U,
-                                .discarded_weight_cutoff = 1.0e-10,
-                                .sector_capacities = &capacity};
-        DYNAMIC_SECTION("adaptive cutoff " << static_cast<int>(direction)) {
-            block(0U, 0U) = 1.0;
-            block(1U, 1U) = 1.0e-12;
-            block(2U, 2U) = 1.0e-13;
-            const auto split = TwoSiteTensor::split_state_avg(
-                std::span(&root, 1U), std::array{1.0}, direction, limits, 1.0e-12, {}, &density);
-            REQUIRE(split.shared_truncation.bond_dimension == 1U);
-            REQUIRE_THAT(split.shared_truncation.capacity_discarded_weight,
-                         WithinAbs(9.0, 1.0e-12));
-            REQUIRE_THAT(split.shared_truncation.discarded_weight,
-                         WithinAbs(9.0 + 1.1e-12, 1.0e-14));
-            REQUIRE_THAT(split.shared_truncation.discarded_fraction,
-                         WithinAbs((9.0 + 1.1e-12) / (10.0 + 1.1e-12), 1.0e-14));
-            REQUIRE(split.discarded_fractions.front() <= limits.discarded_weight_cutoff);
-        }
-        DYNAMIC_SECTION("zero-weight floor " << static_cast<int>(direction)) {
-            limits.minimum = 3U;
-            limits.maximum = 1000U;
-            const auto split = TwoSiteTensor::split_state_avg(
-                std::span(&root, 1U), std::array{1.0}, direction, limits, 1.0e-12, {}, &density);
-            REQUIRE(split.shared_truncation.bond_dimension == 3U);
-            REQUIRE_THAT(split.shared_truncation.discarded_weight, WithinAbs(9.0, 1.0e-12));
-            REQUIRE(split.shared_truncation.discarded_fraction == 1.0);
-            REQUIRE_THAT(split.shared_truncation.capacity_discarded_weight,
-                         WithinAbs(9.0, 1.0e-12));
-            const TwoSiteTensor restored(split.left.front(), split.right.front());
-            REQUIRE(block_difference(restored.data(), root.data()) < 1.0e-12);
-            REQUIRE_THROWS_WITH(root.zero_like().split_l2r(limits),
-                                Catch::Matchers::StartsWith(
-                                    "vibemaquis two-site truncation removed every multiplet"));
-            REQUIRE_THROWS_WITH(root.zero_like().split_r2l(limits),
-                                Catch::Matchers::StartsWith(
-                                    "vibemaquis two-site truncation removed every multiplet"));
-            const ReducedIndex empty;
-            limits.sector_capacities = &empty;
-            REQUIRE_THROWS_WITH(
-                TwoSiteTensor::split_state_avg(std::span(&root, 1U), std::array{1.0}, direction,
-                                               limits, 1.0e-12, {}, &density),
-                Catch::Matchers::StartsWith("state-averaged split removed every multiplet"));
         }
     }
 }
@@ -1921,47 +1936,6 @@ TEST_CASE("SVD and pair splits report positive weight excluded by capacity",
             REQUIRE_THAT(result->truncation.discarded_weight, WithinAbs(5.0, 1.0e-12));
             REQUIRE_THAT(result->truncation.discarded_fraction, WithinAbs(5.0 / 14.0, 1.0e-12));
         }
-    }
-}
-
-TEST_CASE("vibemaquis density split preserves isometry with nearly dependent projected axes",
-          "[vibemaquis][two-site][state_avg]") {
-    const std::vector<PG> irreps(4U, PG{});
-    const auto sites = initialize_canonical_mps(physical_indices(irreps), ReducedCharge{0, 4, PG{}},
-                                                16U, 1U, 0x1234U);
-    const TwoSiteTensor shape(sites[1], sites[2]);
-    auto root = shape.zero_like();
-    const ReducedCharge charge{0, 2, PG{}};
-    auto* values = root.data().find_block(charge, charge);
-    REQUIRE(values != nullptr);
-    REQUIRE(values->rows() == 3U);
-    REQUIRE(values->cols() == 3U);
-    for (std::size_t i = 0U; i < 3U; ++i)
-        (*values)(i, i) = 1.0 / std::sqrt(3.0);
-    ReducedBlockMatrix density;
-    auto& matrix = density.insert_block(charge, charge, 3U, 3U);
-    // The first two axes project almost parallel in the repeated-eigenvalue subspace.
-    const std::array normal{0.6, 0.8, 1.0e-10};
-    for (std::size_t i = 0U; i < 3U; ++i)
-        for (std::size_t j = 0U; j < 3U; ++j)
-            matrix(i, j) = (i == j ? 1.0 : 0.0) - 0.5 * normal[i] * normal[j];
-    ReducedIndex capacity;
-    capacity.insert(charge, 3U);
-    for (const auto direction : {SplitDirection::left_to_right, SplitDirection::right_to_left}) {
-        const auto split =
-            TwoSiteTensor::split_state_avg(std::span(&root, 1U), std::array{1.0}, direction,
-                                           {.minimum = 3U,
-                                            .maximum = 3U,
-                                            .discarded_weight_cutoff = 0.0,
-                                            .sector_capacities = &capacity},
-                                           1.0e-12, {}, &density);
-        const double error = direction == SplitDirection::left_to_right
-                                 ? split.left.front().left_isometry_error()
-                                 : split.right.front().right_isometry_error();
-        INFO(static_cast<int>(direction));
-        REQUIRE(error <= 2.0e-12);
-        const TwoSiteTensor reconstructed(split.left.front(), split.right.front());
-        REQUIRE(block_difference(reconstructed.data(), root.data()) <= 2.0e-12);
     }
 }
 

@@ -5,7 +5,7 @@
 
 namespace vibemaquis::dmrg_detail {
 
-// Directional sweeps through the last positive White density weight.
+// Directional sweeps through the last positive wavefunction-noise prefactor.
 [[nodiscard]] inline std::size_t noise_sweeps(std::span<const double> noise) noexcept {
     for (std::size_t sweep = noise.size(); sweep > 0U; --sweep)
         if (noise[sweep - 1U] > 0.0)

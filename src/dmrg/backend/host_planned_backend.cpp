@@ -6,13 +6,11 @@
 #include "dmrg/backend/action_counts.hpp"
 #include "dmrg/backend/member_products.hpp"
 #include "dmrg/backend/planned_solve.hpp"
-#include "dmrg/backend/step_density.hpp"
 #include "dmrg/backend/stored_states.hpp"
 #include "dmrg/contraction/batched_action.hpp"
 #include "dmrg/contraction/batched_boundary.hpp"
 #include "dmrg/plan/action_host.hpp"
 #include "dmrg/plan/host_gemm.hpp"
-#include "dmrg/plan/mix_plan.hpp"
 #include "dmrg/plan/step_host.hpp"
 
 #include <algorithm>
@@ -66,7 +64,7 @@ struct HostPlannedBackend::Action {
     struct Share {
         plan::ActionShare share;
         plan::Calls calls;
-        std::vector<double> mix, stage, partial, packed_left, packed_right;
+        std::vector<double> mix, stage, partial;
     };
     PlannedHandle left, right;
     BatchedPairVector vector;
@@ -106,69 +104,6 @@ PlannedStatistics HostPlannedBackend::statistics() const {
     return out;
 }
 
-ReducedBlockMatrix
-HostPlannedBackend::step_density(std::span<const std::vector<std::uint64_t>> words,
-                                 std::span<const std::vector<double>> sites,
-                                 std::span<const double> weights, std::span<const double> bra,
-                                 PlannedHandle source, ReducedBlockMatrix density, double noise) {
-    if (words.size() != devices() || sites.size() != weights.size())
-        throw std::invalid_argument(
-            "step density input counts differ: " + vm::base::text(words.size()) +
-            " word lists for " + vm::base::text(devices()) + " devices, " +
-            vm::base::text(sites.size()) + " sites, " + vm::base::text(weights.size()) +
-            " weights" + vm::base::call_site(std::source_location::current()));
-    action_.reset();
-    StepDensity packed(density);
-    const plan::HostExecution x;
-    for (std::size_t device = 0; device < words.size(); ++device) {
-        const auto& program = words[device];
-        plan::HostArena arena;
-        const auto p =
-            plan::plan_step(x, program.data(), static_cast<plan::Index>(program.size()), 1U,
-                            options_.step_round_elements, arena, options_.step_fold_every_fit);
-        const auto share = plan::step_share(x, p, 0U, arena);
-        const auto grams = step_grams(x, p, packed);
-        const auto base = device == 0U ? base_grams(x, p, packed) : std::vector<StepGram>{};
-        std::vector<double> packs(p.pack_elements), operands(p.operand_elements),
-            temporary(share.temporary_elements), partial(p.round_extent);
-        const auto& from = data_of(*source);
-        std::vector<double> local(share.source_elements);
-        for (plan::Index q = 0; q < p.in.source_slabs.count; ++q) {
-            const auto* sl = p.in.source_slabs.rows + q * 6;
-            const auto* sub = share.source_sub + q * 3;
-            for (plan::Word col = 0; col < sl[3]; ++col)
-                std::copy_n(from.data() + sl[5] + sl[2] * (sub[1] + sl[4] * col), sl[2] * sub[2],
-                            local.data() + sub[0] + sl[2] * sub[2] * col);
-        }
-        const auto calls =
-            plan::step_calls(x, share, packs.data(), operands.data(), local.data(),
-                             temporary.data(), partial.data(), step_batch_cap, arena);
-        for (std::size_t root = 0; root < sites.size(); ++root) {
-            const auto accumulate = [&](const StepGram& g, const double* data, double weight) {
-                const vm::linalg::MatrixView<const double> t(data + g.a, g.transpose ? g.k : g.n,
-                                                             g.transpose ? g.n : g.k, 1U, g.lda);
-                const auto rho =
-                    vm::linalg::column_major_view(packed.values.data() + g.c, g.n, g.n);
-                vm::linalg::gemm(weight * g.weight, g.transpose ? vm::linalg::transpose(t) : t,
-                                 g.transpose ? t : vm::linalg::transpose(t), 1.0, rho);
-            };
-            for (const auto& g : base)
-                accumulate(g, sites[root].data(), weights[root]);
-            plan::step_values_host(p, sites[root].data(), bra.data(), packs.data(),
-                                   operands.data());
-            plan::run_step_host(p, share, calls, local.data(), temporary.data(), partial.data(),
-                                lanes_.get(), [&](plan::Index round, plan::Word, plan::Word) {
-                                    for (const auto& g : grams)
-                                        if (g.round == plan::Word(round)) {
-                                            accumulate(g, partial.data(), weights[root] * noise);
-                                        }
-                                });
-        }
-    }
-    packed.unpack(density);
-    return density;
-}
-
 PlannedHandle HostPlannedBackend::keep(const PlannedValues& values, const BatchedLayout& from,
                                        const BatchedLayout& to) {
     auto stored = std::make_shared<HostValues>(std::vector<double>{});
@@ -177,8 +112,10 @@ PlannedHandle HostPlannedBackend::keep(const PlannedValues& values, const Batche
     return stored;
 }
 
-PlannedHandle HostPlannedBackend::load(std::vector<double> values) {
-    return hold(std::move(values));
+PlannedHandle HostPlannedBackend::load(BatchedState state, std::size_t orbitals) {
+    if (orbitals == 0 || state.cut > orbitals || state.values.size() != state.layout.elements())
+        throw std::invalid_argument("planned host load has inconsistent boundary metadata");
+    return hold(std::move(state.values));
 }
 
 PlannedStepResult HostPlannedBackend::step(std::span<const std::uint64_t> words,
@@ -196,7 +133,10 @@ PlannedStepResult HostPlannedBackend::step(std::span<const std::uint64_t> words,
 }
 
 PlannedHandle HostPlannedBackend::expand(const PlannedValues& stored,
-                                         const BatchedAdjointExpansion& expansion) {
+                                         const BatchedAdjointExpansion& expansion,
+                                         const BatchedLayout& logical) {
+    if (logical.elements() != expansion.full_elements)
+        throw std::invalid_argument("planned host expansion has inconsistent logical geometry");
     const auto& held = static_cast<const HostValues&>(stored);
     if (!held.kept)
         return hold(expand_batched_adjoint(expansion, held.data));
@@ -256,7 +196,6 @@ void HostPlannedBackend::prepare(std::span<const std::uint64_t> words, PlannedHa
     const auto planned =
         plan::plan_action(host, words.data(), static_cast<plan::Index>(words.size()), arena);
     const auto devices = static_cast<plan::Word>(options_.devices);
-    const bool packed = devices > 1U;
     const auto parts = plan::action_parts(host, planned, devices, arena);
     const auto size = action->vector.size();
     action->input.assign(size, 0.0);
@@ -264,78 +203,26 @@ void HostPlannedBackend::prepare(std::span<const std::uint64_t> words, PlannedHa
     std::vector<double> diagonal(size, 0.0);
     const auto& left_values = data_of(*action->left);
     const auto& right_values = data_of(*action->right);
-    // Every device's share (several read packed copies of the member ranges they use, and their
-    // mix columns from the devices holding the columns' source rows: mix_plan.hpp).
     auto& counts = action->counts;
     action->shares.resize(options_.devices);
     const auto arenas_of = [&](Action::Share& s) {
-        return plan::ActionArenas{
-            action->input.data(),
-            action->output.data(),
-            packed ? s.packed_left.data() : const_cast<double*>(left_values.data()),
-            packed ? s.packed_right.data() : const_cast<double*>(right_values.data()),
-            s.partial.data(),
-            s.stage.data(),
-            s.share.weights,
-            s.mix.data()};
+        return plan::ActionArenas{action->input.data(),
+                                  action->output.data(),
+                                  const_cast<double*>(left_values.data()),
+                                  const_cast<double*>(right_values.data()),
+                                  s.partial.data(),
+                                  s.stage.data(),
+                                  s.share.weights,
+                                  s.mix.data()};
     };
     for (plan::Word d = 0U; d < devices; ++d) {
         auto& s = action->shares[d];
-        s.share = plan::action_share(host, planned, parts, d, options_.chunk_elements, packed,
-                                     arena, packed);
+        s.share = plan::action_share(host, planned, parts, d, options_.chunk_elements, false, arena,
+                                     false);
         const auto& share = s.share;
         s.mix.resize(share.mix_elements);
         s.stage.resize(share.stage_elements);
         s.partial.resize(share.partial_elements);
-        s.packed_left.resize(share.packed_elements[0]);
-        s.packed_right.resize(share.packed_elements[1]);
-        plan::pack_operands_host(share, planned, left_values.data(), right_values.data(),
-                                 s.packed_left.data(), s.packed_right.data());
-    }
-    if (packed) {
-        // Each device computes the mixes at the slab columns of its slices; readers copy theirs.
-        auto t = plan::mix_tables(host, planned);
-        for (const auto& s : action->shares) {
-            t.regions.emplace_back(s.share.mix_regions,
-                                   s.share.mix_regions + s.share.mix_region_count * 3);
-            t.region_at.emplace_back(s.share.mix_region_at,
-                                     s.share.mix_region_at + s.share.mix_region_count + 1);
-        }
-        const std::vector<plan::Word> cuts[2] = {
-            plan::column_cuts(t.slabs[0], left_values.size(), devices),
-            plan::column_cuts(t.slabs[1], right_values.size(), devices)};
-        std::vector<std::vector<plan::MixGroup>> mixes;
-        for (plan::Word e = 0U; e < devices; ++e)
-            mixes.push_back(plan::mix_plan(t, cuts, e, options_.chunk_elements));
-        for (std::size_t k = 0U; !mixes.empty() && k < mixes[0].size(); ++k) {
-            std::vector<std::vector<double>> outs(devices);
-            for (plan::Word e = 0U; e < devices; ++e) {
-                const auto& group = mixes[e][k];
-                outs[e].assign(group.out_elements, 0.0);
-                plan::ActionShare rows;
-                rows.gemms[0] = const_cast<plan::Word*>(group.gemms.data());
-                rows.gemm_count[0] =
-                    plan::Index(group.gemms.size() / plan::action_detail::gemm_words);
-                for (auto& f : rows.chunk_first)
-                    f = {0};
-                plan::ActionArenas arenas{};
-                arenas[plan::action_detail::left_arena] =
-                    const_cast<double*>(left_values.data()) + cuts[0][e];
-                arenas[plan::action_detail::right_arena] =
-                    const_cast<double*>(right_values.data()) + cuts[1][e];
-                arenas[plan::action_detail::weights_arena] = planned.weights;
-                arenas[plan::action_detail::mix_arena] = outs[e].data();
-                plan::run_action_calls_host(plan::action_calls(host, rows, arenas, arena), 0U, 0U,
-                                            lanes_.get());
-            }
-            for (plan::Word d = 0U; d < devices; ++d)
-                for (plan::Word e = 0U; e < devices; ++e) {
-                    const auto& pieces = mixes[d][k].receive[e];
-                    for (std::size_t q = 0U; q + 3U <= pieces.size(); q += 3U)
-                        std::copy_n(outs[e].data() + pieces[q], pieces[q + 1U],
-                                    action->shares[d].mix.data() + pieces[q + 2U]);
-                }
-        }
     }
     for (plan::Word d = 0U; d < devices; ++d) {
         auto& s = action->shares[d];

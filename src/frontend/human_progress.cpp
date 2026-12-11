@@ -749,7 +749,7 @@ void HumanProgress::summary(const vibemaquis::DMRGResult& result, const MemoryMe
             phase(3U, "H·v gather, GPU", cuda->apply_gather_seconds);
             phase(3U, "H·v reduce, GPU", cuda->apply_reduce_seconds);
         }
-        worked("White", totals.white, 0.0);
+        worked("Noise", totals.noise, 0.0);
         worked("boundary", totals.boundary, cuda != nullptr ? cuda->step_flops : 0.0);
         phase(2U, "SVD split", totals.split);
         phase(2U, "other", totals.merge + totals.diagonal + totals.gauge + totals.unattributed);

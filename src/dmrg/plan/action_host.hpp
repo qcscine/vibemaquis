@@ -4,7 +4,6 @@
 #include "dmrg/plan/host_gemm.hpp"
 
 #include <algorithm>
-#include <cstring>
 #include <utility>
 #include <vector>
 
@@ -36,23 +35,8 @@ inline void run_action_calls_host(const Calls& calls, Word chunk, Word phase,
         const auto [r, e] = entries[static_cast<std::size_t>(i)];
         const Word* k = calls.keys[r].w;
         host_gemm(k[2] != 0U, k[4], k[5], k[6], calls.a[e], k[7], calls.b[e], k[8], k[3] != 0U,
-                  calls.c[e], k[9]);
+                  calls.c[e], k[9], as_double(k[11]), k[10] != 0U);
     });
-}
-
-// A packed share's packs out of the canonical left and right states.
-inline void pack_operands_host(const ActionShare& share, const ActionPlan& plan, const double* left,
-                               const double* right, double* packed_left, double* packed_right) {
-    for (Index b = 0; b < share.pack_count; ++b) {
-        const Word* x = share.packs + b * 5;
-        const auto d = action_detail::slab_dims(plan, x[0], x[1]);
-        const double* from = x[0] == 0U ? left : right;
-        double* to = x[0] == 0U ? packed_left : packed_right;
-        for (Word c = 0; c < d.cols; ++c)
-            std::memcpy(to + x[4] + d.rows * x[3] * c,
-                        from + d.offset + d.rows * (x[2] + d.members * c),
-                        d.rows * x[3] * sizeof(double));
-    }
 }
 
 // The mixes, then the diagonal terms added to `diagonal` (the vector's layout).

@@ -20,12 +20,6 @@ struct DenseQr {
     DenseMatrix<double> r;
 };
 
-struct DenseEigen {
-    DenseMatrix<double> vectors; // orthonormal columns, eigenvalues ascending
-    std::vector<double> values;
-};
-[[nodiscard]] DenseEigen dense_eigen(DenseMatrix<double> input);
-
 struct DenseSvd {
     DenseMatrix<double> u;
     std::vector<double> singular;
@@ -67,23 +61,6 @@ public:
     [[nodiscard]] virtual bool accepts(std::size_t rows, std::size_t cols) const = 0;
     [[nodiscard]] virtual DenseSvd svd(const DenseMatrix<double>& input) const = 0;
     [[nodiscard]] virtual DenseQr qr(DenseMatrix<double> input) const = 0;
-    [[nodiscard]] virtual DenseEigen eigen(DenseMatrix<double> input) const;
 };
-
-// Select one local device's streams from the engine's interleaved provider list.
-[[nodiscard]] inline std::vector<const DenseFactorizationProvider*>
-factorizations_on_device(std::span<const DenseFactorizationProvider* const> providers,
-                         std::size_t device) {
-    const auto devices = providers.size() / device_factorizations_per_gpu;
-    if (providers.size() % device_factorizations_per_gpu != 0U || device >= devices)
-        throw std::invalid_argument("factorization device " + std::to_string(device) +
-                                    " is invalid for " + std::to_string(providers.size()) +
-                                    " providers");
-    std::vector<const DenseFactorizationProvider*> result;
-    result.reserve(device_factorizations_per_gpu);
-    for (std::size_t lane = 0U; lane < device_factorizations_per_gpu; ++lane)
-        result.push_back(providers[lane * devices + device]);
-    return result;
-}
 
 } // namespace vibemaquis

@@ -34,9 +34,9 @@ VM_PLAN_FN inline void pack_value(const StepValueTables& t, const double* site, 
     const Word rows = block[2], cols = block[3];
     const double* values = site + t.site_at[x[0]];
     double* out = packs + t.pack_offset[p];
-    if (x[3] != 1U) {
+    if (x[3] == 0U) {
         const Word i = q % rows, j = q / rows;
-        out[x[2] + i + t.pack_rows[p] * j] = values[i + rows * (j + x[1])];
+        out[x[2] + i + t.pack_rows[p] * j] = values[i + rows * j];
     } else {
         const Word i = q % cols, j = q / cols;
         out[x[2] + i + t.pack_rows[p] * j] = values[x[1] + j + rows * i];
@@ -69,8 +69,10 @@ VM_PLAN_FN inline void combine_value(const Word* combos, const Word* terms, cons
     const Word* x = combos + c * 6;
     const Word i = q % x[2], j = q / x[2];
     double value = 0.0;
-    for (Word t = x[4]; t < x[5]; ++t)
-        value += as_double(terms[t * 3 + 2]) * in[terms[t * 3] + i + terms[t * 3 + 1] * j];
+    for (Word t = x[4]; t < x[5]; ++t) {
+        const double input = in[terms[t * 3] + i + terms[t * 3 + 1] * j];
+        value += as_double(terms[t * 3 + 2]) * input;
+    }
     double& o = out[x[0] + i + x[1] * j];
     o = accumulate ? o + value : value;
 }

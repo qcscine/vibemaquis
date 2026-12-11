@@ -165,18 +165,14 @@ discarded_weight_cutoff = 1.0e-10
 
 ### Convergence controls
 
-- **White density perturbation:** `noise` weights enrich the kept states during the first
-  sweeps, which helps small bond dimensions avoid local minima.
+- **Random-wavefunction noise:** set `dmrg.sweeps.noise` to early-sweep relative-size
+  prefactors, e.g. `[0.05, 0.05]`; see the [noise rules](input.md#noise-and-stability).
 - **Stability check:** after convergence, an extra sweep probes for lower-energy states
   orthogonal to the current roots; if found, optimization resumes.
 
-```{warning}
-White density perturbation is still in development.
-```
-
 ```toml
 [dmrg.sweeps]
-noise = [1.0e-2, 1.0e-3, 1.0e-4, 1.0e-5]
+noise = [0.05, 0.05, 0.01, 0.0]
 stability_check = true
 ```
 
@@ -389,9 +385,12 @@ print(wf.energy, wf.converged, wf.root)  # the checkpoint's; unconverged roots w
 Python can also try an optional checkpoint and fall back to a fresh start, see
 [`checkpoint_start`](../api/pyscf.md#checkpoints-and-restart-schedules).
 
-### GPUs
+### GPUs and several nodes
 
-A run uses the GPUs of one process on one node. Select them in `[dmrg.execution]`.
+Select CUDA in `[dmrg.execution]`. Build with `-DVM_ENABLE_CUDA=ON -DVM_ENABLE_MPI=ON` and launch one process
+per GPU on one node or across nodes; see the [launch rules](input.md#distributed-split-factorizations).
+Canonical operators stay at fixed GPU homes; readers receive complete pre-sums.
+See the [planner reference](https://github.com/qcscine/vibemaquis/blob/main/tools/dryrun/README.md#gpu-homes-and-complete-pre-sums).
 
 ```toml
 [dmrg.execution]
@@ -399,12 +398,25 @@ backend = "cuda"
 gpu_devices = []  # every visible GPU
 ```
 ```python
+from mpi4py import MPI
+vm.set_communicator(MPI.COMM_WORLD)
 opts = vm.DMRGOpts(execution=vm.Execution(backend="cuda"))  # measurements take it too
+```
+
+Launch with one visible GPU per process:
+
+```sh
+srun --ntasks-per-node=4 --gpus-per-task=1 vibemaquis run.toml
+```
+
+```{warning}
+Running with several MPI processes is experimental.
 ```
 
 ### Memory
 
-`max_memory` is the host-memory budget per process. Set `scratch_dir` to let larger runs write
+`max_memory` is the host-memory budget per process (about node memory divided by processes
+per node). Set `scratch_dir` to let larger runs write
 the excess to disk. Without it, such a run stops with an error. Sizes are MB or strings such as
 `"400GB"`, see the {ref}`units <memory-units>`.
 

@@ -2,8 +2,10 @@
 #include "base/text.hpp"
 #include "dmrg/api/application.hpp"
 #include "dmrg/api/operation_timing.hpp"
+#include "dmrg/run/wavefunction_noise.hpp"
 #include "dmrg/tensor/ci_deas.hpp"
 #include "io/fcidump.hpp"
+#include "io/result_record.hpp"
 #include <numeric>
 
 #include "base/checked_arithmetic.hpp"
@@ -72,7 +74,6 @@ std::vector<std::vector<double>> Su2SingleRootStrategy::retry_initial(const Su2P
     return {std::move(probe)};
 }
 void Su2SingleRootStrategy::solution(const Su2PairCoupledBasis& basis, BatchedSolve& solved) {
-    density_.reset();
     const auto& vector = solved.solved.eigenvectors.front();
     if (!pair_split_) {
         solution_.emplace(pair_->clone());
@@ -84,28 +85,10 @@ void Su2SingleRootStrategy::solution(const Su2PairCoupledBasis& basis, BatchedSo
                                      vm::base::text(basis.scalar_size()));
     }
 }
-void Su2SingleRootStrategy::white(PlannedSweep& sweep, const Su2PairCoupledBasis& basis,
-                                  const BatchedSolve& solved, bool rightward, double weight) {
-    solution_.emplace(pair_->clone());
-    basis.to_sequential(solved.solved.eigenvectors.front(), *solution_);
-    density_.emplace(sweep.density(std::span(&*solution_, 1U), std::array{1.0}, weight, rightward));
-}
 void Su2SingleRootStrategy::split(const Su2PairCoupledBasis& basis, const BatchedSolve& solved,
                                   bool rightward, const TruncationLimits& limits,
-                                  SplitExecution execution, double tolerance) {
-    if (density_) {
-        auto result = TwoSiteTensor::split_state_avg(std::span(&*solution_, 1U), std::array{1.0},
-                                                     rightward ? SplitDirection::left_to_right
-                                                               : SplitDirection::right_to_left,
-                                                     limits, tolerance, execution, &*density_);
-        result.shared_truncation.discarded_weight = result.discarded_weights.front();
-        result.shared_truncation.discarded_fraction = result.discarded_fractions.front();
-        split_.emplace(TwoSiteSplitResult{
-            std::move(result.left.front()), std::move(result.right.front()),
-            std::move(result.shared_truncation),
-            rightward ? SplitDirection::left_to_right : SplitDirection::right_to_left,
-            result.timing});
-    } else if (pair_split_)
+                                  SplitExecution execution, double) {
+    if (pair_split_)
         split_.emplace(pair_->split_pair(basis, solved.solved.eigenvectors.front(),
                                          rightward ? SplitDirection::left_to_right
                                                    : SplitDirection::right_to_left,
@@ -162,7 +145,6 @@ void SweepDriver::run(SweepDriverState& state) {
     const bool ground = publication == SweepPublication::ground;
     const bool averaged = publication == SweepPublication::state_avg;
     const auto nroots = roots.size();
-    const auto capabilities = local.capabilities();
     const auto counts = run_root_counts(opts);
     const auto& capacities = prepared.bond_capacities(warmup ? counts.warmup : counts.sweep);
     const double core_energy = core_energy_of_terms(prepared.terms());
@@ -172,9 +154,7 @@ void SweepDriver::run(SweepDriverState& state) {
     std::vector<CiDeasPath> previous_ci_paths;
     if (ci_deas) {
         const auto physical = prepared.physical();
-        std::vector<double> diagonal(physical.size());
-        for (std::size_t i = 0U; i < physical.size(); ++i)
-            diagonal[i] = prepared.integrals().one_body(i, i);
+        const auto diagonal = prepared.one_body_diagonal();
         reference = ci_deas_reference(physical, diagonal, opts.orbital_order, prepared.target());
         const auto entropies = detail::DMRGFrontendAccess::ci_deas_entropies(opts);
         if (entropies.size() != physical.size())
@@ -195,6 +175,14 @@ void SweepDriver::run(SweepDriverState& state) {
         state.root_energies.resize(nroots);
     if (state.energies.empty())
         state.energies.resize(nroots);
+    std::vector<double> previous_discarded(nroots, 1.0);
+    if (first_sweep > 0U && first_sweep < noise_sweeps(opts.noise)) {
+        if (execution.chkp == nullptr || !execution.chkp->restart)
+            throw std::logic_error("continuing noise needs the checkpoint result record");
+        const auto previous = execution.chkp->restart->summary.previous_discarded_weights;
+        for (std::size_t root = 0U; root < nroots; ++root)
+            previous_discarded[root] = previous.at(roots[root].root_index);
+    }
     for (std::size_t sweep = first_sweep;
          sweep < opts.max_sweeps && (ground || warmup || !state.converged); ++sweep) {
         const auto sweep_started = Clock::now();
@@ -475,28 +463,25 @@ void SweepDriver::run(SweepDriverState& state) {
                 throw LocalConvergenceError(
                     "multi-root Davidson solve did not pass its residual gate" + gate_values());
             }
-            const double noise = !extrapolating && sweep < opts.noise.size() &&
-                                         !route->end_bond(first) && capabilities.noise
-                                     ? opts.noise[sweep]
-                                     : 0.0;
-            if (!ground)
-                local.solution(basis, solved);
+            const double noise =
+                !extrapolating && sweep < opts.noise.size() && !route->end_bond(first)
+                    ? opts.noise[sweep]
+                    : 0.0;
             phases.stop(&ScalarUpdatePhaseWallSeconds::local_solve);
             phases.start();
             segment.emplace(Segment::split);
-            if (ground)
-                local.solution(basis, solved);
             if (noise > 0.0) {
-                local.white(route->sweep(), basis, solved, rightward, noise);
-                phases.stop(&ScalarUpdatePhaseWallSeconds::white);
+                for (std::size_t root = 0U; root < nroots; ++root)
+                    perturb_wavefunction(
+                        solved.solved.eigenvectors[root],
+                        noise_key(execution.seed, sweep, first, roots[root].root_index),
+                        relative_noise_size(noise, previous_discarded[root]),
+                        prepared.executor().get());
+                phases.stop(&ScalarUpdatePhaseWallSeconds::noise);
                 phases.start();
             }
-            auto factorizations = route->factorizations();
-            std::vector<const DenseFactorizationProvider*> density_factorizations;
-            if (noise > 0.0 && !factorizations.empty()) {
-                density_factorizations = factorizations_on_device(factorizations, 0U);
-                factorizations = density_factorizations;
-            }
+            local.solution(basis, solved);
+            const auto factorizations = route->factorizations();
             const SplitExecution split_execution{.executor = prepared.executor().get(),
                                                  .factorizations = factorizations,
                                                  .ranks = vm::execution::world()};
@@ -608,6 +593,7 @@ void SweepDriver::run(SweepDriverState& state) {
             }
             local.finish_update();
         });
+        previous_discarded = maximum_discarded;
         OperationRegion finalize_region(OperationPhase::solve_finalize);
         const auto finalize_started = Clock::now();
         auto measurement = local.measure(*route, core_energy);
@@ -679,11 +665,8 @@ void SweepDriver::run(SweepDriverState& state) {
         }
         const auto delta = state.objectives.round_trip_delta(objective);
         const bool objective_converged =
-            sweep_converged(sweep + 1U,
-                            extrapolating                       ? 0U
-                            : capabilities.converge_after_noise ? converging_sweeps(opts)
-                                                                : 1U,
-                            delta, opts.energy_tol, !rightward);
+            sweep_converged(sweep + 1U, extrapolating ? 0U : converging_sweeps(opts), delta,
+                            opts.energy_tol, !rightward);
         bool residual_accepted = true;
         if (publication == SweepPublication::constrained)
             residual_accepted = local_residual_accepted(true, objective, last_residuals.front(),
@@ -701,7 +684,7 @@ void SweepDriver::run(SweepDriverState& state) {
                 state.converged = false;
             state.stability.verified = stability->instabilities == 0U;
             state.stability.pending = false;
-        } else if (!extrapolating && opts.stability_check && capabilities.stability &&
+        } else if (!extrapolating && opts.stability_check && local.supports_stability() &&
                    state.converged && !state.stability.verified) {
             state.converged = false;
             state.stability.pending = true;

@@ -14,6 +14,7 @@
 #include "dmrg/tensor/mps.hpp"
 #include "dmrg/tensor/reduced_tensor.hpp"
 #include "dmrg/tensor/wf_state.hpp"
+#include "execution/communicator.hpp"
 #include "host_engine.hpp"
 #include "io/checkpoint.hpp"
 #include "io/fcidump.hpp"
@@ -131,6 +132,37 @@ void cleanup(const std::filesystem::path& path) {
     std::filesystem::remove_all(path.string() + ".tmp", ignored);
 }
 
+class HistoryRanks final : public vm::execution::Communicator {
+public:
+    HistoryRanks(std::size_t rank, std::vector<std::vector<std::byte>>& messages)
+        : rank_(rank), messages_(messages) {}
+    std::size_t rank() const noexcept override { return rank_; }
+    std::size_t size() const noexcept override { return 2U; }
+    std::size_t node_rank() const noexcept override { return rank_; }
+    std::size_t node_size() const noexcept override { return 2U; }
+    std::size_t node_root() const noexcept override { return 0U; }
+    void sum(std::span<double>) override { throw std::logic_error("unused history sum"); }
+    void max(std::span<std::uint64_t>) override { throw std::logic_error("unused history max"); }
+    void gather(std::span<const std::byte>, std::span<std::byte>) override {
+        throw std::logic_error("unused history gather");
+    }
+    void barrier() override { throw std::logic_error("unused history barrier"); }
+    void broadcast(std::span<std::byte> bytes, std::size_t root) override {
+        REQUIRE(root == 0U);
+        if (rank_ == root)
+            messages_.emplace_back(bytes.begin(), bytes.end());
+        else {
+            const auto& message = messages_.at(next_++);
+            REQUIRE(message.size() == bytes.size());
+            std::copy(message.begin(), message.end(), bytes.begin());
+        }
+    }
+
+private:
+    std::size_t rank_, next_ = 0U;
+    std::vector<std::vector<std::byte>>& messages_;
+};
+
 std::string bytes(const std::filesystem::path& path) {
     std::ifstream input(path, std::ios::binary);
     return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
@@ -140,7 +172,9 @@ dmrg_detail::RestartState read_state(const DMRGOpts& request, const FcidumpSourc
                                      const std::filesystem::path& path) {
     auto parsed = dmrg_detail::parse_fcidump(std::get<vibemaquis::FcidumpText>(source).value);
     (void)dmrg_detail::normalize_and_validate(request, parsed.integrals);
-    const auto identity = dmrg_detail::chkp_identity(request, parsed.integrals);
+    const auto identity = dmrg_detail::chkp_identity(
+        request, dmrg_detail::chkp_integral_identity(request, parsed.integrals),
+        parsed.integrals.norb);
     return dmrg_detail::read_checkpoint(path.string(), &identity);
 }
 
@@ -871,8 +905,8 @@ TEST_CASE("SU2 checkpoints load exact legal dimensions beyond 64-bit cut totals"
     cleanup(path);
 }
 
-TEST_CASE("White fixed-D splits retain only reachable bond multiplets",
-          "[vibemaquis][chkp][su2][capacity][white]") {
+TEST_CASE("Noisy fixed-D splits retain only reachable bond multiplets",
+          "[vibemaquis][chkp][su2][capacity][noise]") {
     auto [opts, source] = restart_fixture();
     opts.source = source;
     opts.max_bond_dims = {16U};
@@ -882,7 +916,7 @@ TEST_CASE("White fixed-D splits retain only reachable bond multiplets",
     opts.davidson_tol = 1.0e-5;
     opts.davidson_max_iterations = 1000U;
     opts.execution.cpu_threads = 1U;
-    const auto path = temporary("white-reachable-bonds.h5");
+    const auto path = temporary("noise-reachable-bonds.h5");
     for (const auto nroots : {1U, 2U}) {
         opts.nroots = nroots;
         opts.excited_method = MultiRootMethod::state_avg;
@@ -897,7 +931,8 @@ TEST_CASE("White fixed-D splits retain only reachable bond multiplets",
             REQUIRE(result.roots.front().wf);
             auto parsed = dmrg_detail::parse_fcidump(std::get<FcidumpText>(source).value);
             const auto identity = dmrg_detail::chkp_identity(
-                opts, parsed.integrals,
+                opts, dmrg_detail::chkp_integral_identity(opts, parsed.integrals),
+                parsed.integrals.norb,
                 {.method = nroots == 1U ? dmrg_detail::CheckpointMethod::sequential
                                         : dmrg_detail::CheckpointMethod::state_avg,
                  .nroots = nroots,
@@ -2075,9 +2110,9 @@ TEST_CASE("checkpoint preparation reads once and excludes I/O from scalar prepar
         auto prepared_start = prepared.take_checkpoint();
         REQUIRE(prepared_start.has_value());
         cleanup(path);
-        REQUIRE_NOTHROW(dmrg_detail::begin_chkp_session(runtime, request, prepared.integrals(),
-                                                        prepared.irreps(), prepared.target(),
-                                                        &*prepared_start));
+        REQUIRE_NOTHROW(dmrg_detail::begin_chkp_session(
+            runtime, request, prepared.integral_identity(), prepared.irreps(), prepared.target(),
+            &*prepared_start));
         REQUIRE(runtime.restart->kind == RestartKind::started);
     }
     cleanup(path);
@@ -2199,6 +2234,44 @@ TEST_CASE("Fiedler checkpoint order is validated against the current orbital cou
     cleanup(path);
 }
 
+TEST_CASE("distributed checkpoint history stays on the writer and shares restart controls",
+          "[chkp][history]") {
+    auto [request, source] = tiny();
+    const auto path = temporary("writer-history.h5");
+    cleanup(path);
+    request.warmup_roots = 2U;
+    create_chkp({request, source}, path);
+    std::vector<std::vector<std::byte>> messages;
+    HistoryRanks writer(0U, messages), reader(1U, messages);
+    SECTION("nonwriter needs only the compact summary") {
+        const auto saved = dmrg_detail::read_checkpoint(path.string(), nullptr, false, {}, &writer);
+        REQUIRE(saved.result_record);
+        REQUIRE_FALSE(saved.summary.previous_discarded_weights.empty());
+        delete_object(path, "/result_record");
+        const auto other = dmrg_detail::read_checkpoint(path.string(), nullptr, false, {}, &reader);
+        REQUIRE_FALSE(other.result_record);
+        CHECK(other.summary.operation_timing == saved.summary.operation_timing);
+        CHECK(other.summary.earlier_root_energies == saved.summary.earlier_root_energies);
+        CHECK(other.summary.previous_discarded_weights == saved.summary.previous_discarded_weights);
+        CHECK(other.summary.warmup.has_value() == saved.summary.warmup.has_value());
+        REQUIRE(messages.size() == 2U);
+        REQUIRE(saved.summary.warmup);
+        REQUIRE(other.summary.warmup);
+        CHECK(other.summary.warmup->selected_root == saved.summary.warmup->selected_root);
+        CHECK(other.summary.warmup->sweeps.back().energies ==
+              saved.summary.warmup->sweeps.back().energies);
+        CHECK(messages.back().size() < 4096U);
+    }
+    SECTION("writer failure reaches the other rank") {
+        delete_object(path, "/result_record");
+        CHECK_THROWS_AS(dmrg_detail::read_checkpoint(path.string(), nullptr, false, {}, &writer),
+                        dmrg_detail::ValidationError);
+        CHECK_THROWS_AS(dmrg_detail::read_checkpoint(path.string(), nullptr, false, {}, &reader),
+                        dmrg_detail::ValidationError);
+    }
+    cleanup(path);
+}
+
 TEST_CASE("checkpoint continuation uses cached metadata and the same open file", "[chkp][init]") {
     auto [request, source] = tiny();
     const auto path = temporary("cached-continuation.h5");
@@ -2207,7 +2280,9 @@ TEST_CASE("checkpoint continuation uses cached metadata and the same open file",
     request.chkp.restart = path;
     auto input =
         dmrg_detail::prepare_dmrg_input(request, nullptr, dmrg_detail::root_method(request));
-    const auto expected = dmrg_detail::chkp_identity(request, input.input.integrals);
+    const auto expected = dmrg_detail::chkp_identity(
+        request, dmrg_detail::chkp_integral_identity(request, input.input.integrals),
+        input.input.integrals.norb);
     // Change the header after caching it, then unlink: neither metadata parsing nor open may
     // repeat.
     const auto file = H5Fopen(path.c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
@@ -2227,7 +2302,7 @@ TEST_CASE("checkpoint continuation uses cached metadata and the same open file",
     auto runtime = dmrg_detail::make_chkp_runtime(&request.chkp, &request.source);
     cleanup(path);
     runtime.reader = std::move(reader);
-    REQUIRE_NOTHROW(dmrg_detail::begin_chkp_session(runtime, request, prepared.integrals(),
+    REQUIRE_NOTHROW(dmrg_detail::begin_chkp_session(runtime, request, prepared.integral_identity(),
                                                     prepared.irreps(), prepared.target(), nullptr));
     REQUIRE(runtime.restart->kind == RestartKind::continued);
     REQUIRE_FALSE(runtime.reader);
@@ -2286,15 +2361,20 @@ TEST_CASE("resolved checkpoint orbital order is checked before permutation", "[c
                       dmrg_detail::ValidationError);
 }
 
-TEST_CASE("default orbital order does not copy integrals during permutation", "[chkp][init]") {
+TEST_CASE("prepared Hamiltonian retains only integral identity and small sweep fields",
+          "[chkp][init]") {
     auto [request, source] = tiny();
     request.source = source;
     auto input =
         dmrg_detail::prepare_dmrg_input(request, nullptr, dmrg_detail::root_method(request));
-    const auto* values = input.input.integrals.two_body.data.data();
+    const auto identity = dmrg_detail::chkp_integral_identity(request, input.input.integrals);
+    std::vector<double> diagonal;
+    for (std::size_t i = 0U; i < input.input.integrals.norb; ++i)
+        diagonal.push_back(input.input.integrals.one_body(i, i));
     InputSummary summary;
     const auto prepared = dmrg_detail::prepare_su2_dmrg(request, std::move(input), summary);
-    REQUIRE(prepared.integrals().two_body.data.data() == values);
+    REQUIRE(prepared.integral_identity() == identity);
+    REQUIRE(std::ranges::equal(prepared.one_body_diagonal(), diagonal));
 }
 
 TEST_CASE("optional checkpoint corrupted size selects fresh initialization", "[chkp][init]") {
@@ -2332,4 +2412,53 @@ TEST_CASE("optional checkpoint keeps a supplied reason when sequential roots als
     REQUIRE(succeeded(result.status));
     REQUIRE(result.checkpoint_fallback_reason.starts_with("caller reason; "));
     REQUIRE(result.checkpoint_fallback_reason.find("sequential multi-root") != std::string::npos);
+}
+
+TEST_CASE("adaptive random noise continues the same per-root trajectory after checkpointing",
+          "[vibemaquis][chkp][noise][state_avg]") {
+    for (const auto nroots : {1U, 2U}) {
+        const auto path = temporary("noise-continuation.h5");
+        cleanup(path);
+        auto [request, source] = restart_fixture();
+        request.source = source;
+        request.nroots = nroots;
+        request.excited_method = MultiRootMethod::state_avg;
+        request.max_bond_dims = {4U};
+        request.min_bond_dims = {1U};
+        request.max_sweeps = 7U;
+        request.noise = {0.05, 0.05, 0.01, 0.01};
+        request.davidson_tol = 1e-5;
+        request.davidson_max_iterations = 1000U;
+        request.execution.cpu_threads = 2U;
+        const auto complete = run(request);
+        INFO(complete.message);
+        REQUIRE(published(complete.status));
+        request.chkp.output = path.string();
+        std::size_t completed = 0U;
+        request.progress_callback = [&](const auto& event) {
+            if ((progress_stage(event) == ProgressStage::sweep_complete ||
+                 progress_stage(event) == ProgressStage::state_avg_sweep_complete) &&
+                ++completed == 2U)
+                throw std::runtime_error("stop after a complete noisy sweep");
+        };
+        REQUIRE(run(request).status == Status::runtime_failed);
+        request.progress_callback = {};
+        request.chkp = {.restart = path.string(), .output = {}};
+        const auto resumed = run(request);
+        INFO(resumed.message);
+        REQUIRE(published(resumed.status));
+        REQUIRE(resumed.roots.size() == nroots);
+        for (std::size_t root = 0U; root < nroots; ++root)
+            for (const auto& update : resumed.roots[root].updates) {
+                const auto& all = complete.roots[root].updates;
+                const auto found = std::find_if(all.begin(), all.end(), [&](const auto& reference) {
+                    return reference.sweep_index == update.sweep_index &&
+                           reference.bond_index == update.bond_index;
+                });
+                REQUIRE(found != all.end());
+                CHECK(std::abs(update.energy - found->energy) < 1e-10);
+                CHECK(std::abs(update.discarded_weight - found->discarded_weight) < 1e-12);
+            }
+        cleanup(path);
+    }
 }

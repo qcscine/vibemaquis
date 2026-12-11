@@ -4,8 +4,8 @@
 // needs beside the states it holds, against a GPU's memory less explicit cuBLAS workspaces.
 //
 // With --dump DIR it also writes the census: per bond a line of census.jsonl (sizes, FLOPs per
-// phase and device, GEMM shape classes per device, storage traffic), the planner words
-// (a<bond>.bin, s<bond>.bin) and the action's work graph (g<bond>.bin, see write_graph).
+// phase and device, live memory and pre-sum traffic) and the bound planner words
+// (a<bond>.bin and s<bond>.bin).
 //
 // A case never run has no ledger: --bond-dim D replays one rightward sweep whose every bond has
 // the default initial MPS's sector dimensions at cap D (the solver's make_charge_legal_bonds), for
@@ -20,6 +20,8 @@
 #include "dmrg/measurement/rdm_sweep.hpp"
 #include "dmrg/tensor/wf_state.hpp"
 #include <cmath>
+#include <cstdlib>
+#include <iomanip>
 #include <yaml-cpp/yaml.h>
 
 using namespace vibemaquis;
@@ -51,7 +53,7 @@ std::string option(int argc, char** argv, const std::string& name, const std::st
 
 } // namespace
 
-int main(int argc, char** argv) try {
+int replay(int argc, char** argv) try {
     const auto fcidump = option(argc, argv, "--fcidump", "");
     const auto ledger = option(argc, argv, "--ledger", "");
     const auto restart = option(argc, argv, "--restart", "");
@@ -192,21 +194,28 @@ int main(int argc, char** argv) try {
     std::cerr << "dryrun: " << lines.size() << " bonds, " << terms.size() << " terms\n";
     // A chunk's scratch is a sixteenth of a GPU (the GPU backend's rule).
     const auto chunk = gpu_bytes / sizeof(double) / 16U;
-    // One node: each GPU's store keeps its share of the host budget in memory.
+    // One physical node: all simulated GPU stores share --host-gb.
     auto owned =
         std::make_unique<PlanningBackend>(devices, chunk, std::size_t(host / double(devices)));
     auto& backend = *owned;
+    backend.replay = true;
+    backend.capacity = gpu_bytes > PlanningBackend::lane_residents
+                           ? gpu_bytes - PlanningBackend::lane_residents
+                           : 0;
     backend.dump = dump;
     std::ofstream census;
-    if (!dump.empty())
+    if (!dump.empty()) {
         census.open(dump + "/census.jsonl");
+        if (!census)
+            throw std::runtime_error("cannot open census output directory: " + dump);
+    }
     PlannedSweep sweep(coefficients, irreps, terms, sites, *owned, lines.front().rightward,
                        executor);
     sweep.start_sweep(sites, lines.front().rightward);
     // A GPU less its explicitly allocated cuBLAS lane workspaces (33 x 32 MiB).
     const double room = double(gpu_bytes) - double(PlanningBackend::lane_residents);
     std::printf("bond | action + solve need per GPU (GB) + states | step live per GPU | "
-                "worst fit (GB spare) | packed L, packed R, mix + group out, transient on the "
+                "worst fit (GB spare) | unused pack fields, owned mixes, planner transient on the "
                 "worst GPU | live stored, in host memory, in files (GB)\n");
     double tightest = room, host_most = 0.0, disk_most = 0.0;
     for (std::size_t i = 0U; i < lines.size(); ++i) {
@@ -222,18 +231,14 @@ int main(int argc, char** argv) try {
         backend.fields.str("");
         backend.stored_now = backend.expanded_from = backend.expanded_to = 0U;
         sweep.prepare(first, line.rightward, basis);
-        // Also size a positive White step, before the ordinary step releases the prepared action.
-        if (selected && (line.rightward ? first + 2U < physical.size() : first > 0U)) {
-            const TwoSiteTensor psi(sites[first], sites[first + 1U]);
-            (void)sweep.density(std::span(&psi, 1U), std::array{1.0}, 1.0, line.rightward);
-        }
-        // The action's GPUs hold their segments of both states beside its share.
-        const double states = double(backend.left + backend.right) * sizeof(double) / devices;
+        const double states =
+            double(*std::max_element(backend.action_states.begin(), backend.action_states.end()));
         std::size_t worst = 0U;
-        for (Word d = 1U; d < devices; ++d)
-            if (backend.action_need[d] > backend.action_need[worst])
+        for (Word d = 1; d < devices; ++d)
+            if (backend.action_peak[d] > backend.action_peak[worst])
                 worst = d;
-        const double action_spare = room - states - double(backend.action_need[worst]);
+        const double action_spare =
+            room - double(backend.action_states[worst]) - double(backend.action_need[worst]);
         // The step after the split: its isometry's shape is the next bond's.
         const auto& next = i + 1U < lines.size() ? lines[i + 1U] : line;
         sites[first] = site_of(next, first);
@@ -259,7 +264,11 @@ int main(int argc, char** argv) try {
                    << ",\"stored_read\":" << backend.expanded_from
                    << ",\"expanded\":" << backend.expanded_to << ",\"live_stored\":" << live
                    << ",\"stored_in_memory\":" << held.memory
-                   << ",\"stored_in_files\":" << held.files << backend.fields.str() << "}\n";
+                   << ",\"stored_in_files\":" << held.files << backend.fields.str()
+                   << ",\"step_pool_peak_per_device\":[";
+            for (Word d = 0; d < devices; ++d)
+                census << (d ? "," : "") << backend.step_peak[d];
+            census << "]}\n";
             census.flush();
         }
         const double on_host = double(held.memory), on_disk = double(held.files);
@@ -281,8 +290,29 @@ int main(int argc, char** argv) try {
                 "all; at most %.1f GB in host memory (of %.0f GB) and %.1f GB in files\n",
                 tightest * gb, census_bonds.empty() ? "" : " over the --census-bonds bonds only",
                 backend.stored * gb, host_most * gb, host * gb, disk_most * gb);
+    std::cout << "{\"pool_peak_bytes_per_gpu\":" << json_list(backend.peak);
+    {
+        std::cout << ",\"peak_snapshots\":[";
+        for (Word d = 0; d < devices; ++d) {
+            const auto& snapshot = backend.peak_snapshots.at(d);
+            std::cout << (d ? "," : "") << "{\"bond\":" << snapshot.bond
+                      << ",\"phase\":" << std::quoted(snapshot.phase) << ",\"components\":{";
+            bool first = true;
+            for (const auto& [name, values] : snapshot.components) {
+                std::cout << (first ? "" : ",") << std::quoted(name) << ':' << json_list(values);
+                first = false;
+            }
+            std::cout << "}}";
+        }
+        std::cout << ']';
+    }
+    std::cout << "}\n";
     return tightest < 0.0 ? 1 : 0;
 } catch (const std::exception& e) {
     std::cerr << "dryrun: " << e.what() << "\n";
     return 2;
+}
+
+int main(int argc, char** argv) {
+    return replay(argc, argv);
 }

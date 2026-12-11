@@ -19,12 +19,12 @@
   dmrg.bond_dims.discarded_weight_cutoff  float          1e-10                 Maximum cumulative discarded Schmidt-weight fraction.
   dmrg.davidson.max_iterations            integer        1000                  Maximum cumulative Davidson iterations per local solve.
   dmrg.davidson.tol                       float          1e-05                 Absolute normalized Davidson residual tolerance.
-  dmrg.sweeps.noise                       float array    []                    White density weight a, one entry per leading directional sweep.
+  dmrg.sweeps.noise                       float array    []                    Relative random-wavefunction noise prefactor, one entry per leading directional sweep.
   dmrg.sweeps.stability_check             boolean        false                 Probe every bond for a lower state after the sweeps converge.
   dmrg.execution.cpu_threads              integer        0                     Total CPU worker count.
   dmrg.execution.backend                  string         "cpu"                 Execution backend.
   dmrg.execution.gpu_devices              integer array  []                    GPU device indices.
-  dmrg.execution.max_memory               integer        4000                  MB of host memory one process may use, as PySCF's max_memory.
+  dmrg.execution.max_memory               integer        4000                  MB of host memory one process may use, as PySCF's max_memory; the CUDA driver's own memory is not counted.
   dmrg.execution.scratch_dir              string         absent                Directory for stored boundaries beyond max_memory.
   dmrg.roots.count                        integer        1                     Number of requested roots.
   dmrg.roots.method                       string         "state_avg"           Multi-root optimization method.

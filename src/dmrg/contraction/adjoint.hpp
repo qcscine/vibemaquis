@@ -58,14 +58,22 @@ struct AdjointKey {
 // (-1)^(t-s+k) sqrt(d_s/d_t) X(s->t) for left storage (L), X = sqrt(d_t/d_s) RME.
 // Arguments name the STORED block; the closed form is checked against the
 // generated reference for every doubled spin up to 32.
-[[nodiscard]] inline double adjoint_factor(int two_rank, ReducedCharge source, ReducedCharge target,
-                                           bool right) {
-    const int twice_exponent = target.spin_twice - source.spin_twice + two_rank;
+#if defined(__CUDACC__)
+__host__ __device__
+#endif
+    inline double reduced_adjoint_factor(int two_rank, int source_spin, int target_spin,
+                                         bool right) {
+    const int twice_exponent = target_spin - source_spin + two_rank;
     // physics-literal: (2.6') phase, test against adjoint_factor_reference.inc
     const double phase = ((twice_exponent / 2) & 1) == 0 ? 1.0 : -1.0;
     const double ratio =
-        static_cast<double>(target.spin_twice + 1) / static_cast<double>(source.spin_twice + 1);
+        static_cast<double>(target_spin + 1) / static_cast<double>(source_spin + 1);
     return phase * std::sqrt(right ? ratio : 1.0 / ratio);
+}
+
+[[nodiscard]] inline double adjoint_factor(int two_rank, ReducedCharge source, ReducedCharge target,
+                                           bool right) {
+    return reduced_adjoint_factor(two_rank, source.spin_twice, target.spin_twice, right);
 }
 
 } // namespace vibemaquis

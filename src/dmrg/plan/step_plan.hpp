@@ -14,7 +14,6 @@
 
 #include <algorithm>
 #include <cstring>
-#include <map>
 #include <stdexcept>
 #include <vector>
 
@@ -27,10 +26,10 @@
 //   entries    each task with its local factor: slab key, pack row, operand, destination block;
 //   packs      per (sector, depth) the site rows a stage 1 multiplies, by sector;
 //   operands   alpha op(B) per distinct (block, first row, alpha, k, n), by key;
-//   owners     the source members and temporary members of each source block, in storage order, to
+//   homes     the source members and temporary members of each source block, in storage order, to
 //              devices by equal FLOP shares; a device owning a temporary member needs its source
 //              block;
-//   products   per slab key and member range (scratch cap, cut where the owner or the phase-A item
+//   products   per slab key and member range (scratch cap, cut where the home or the phase-A item
 //              changes): T = P S;
 //   GEMMs      one per (entry, member): D(f) += T(m) B, within its destination round;
 //   folds      a dense phase-A item whose products cost less as T = (P S') W (stage 1 on the item's
@@ -51,7 +50,6 @@ constexpr Index route_words = 7, task_words = 10, entry_words = 14, product_word
 struct StepInputs {
     Word right = 0U, site = 0U, scratch_cap = 0U, finals_count = 0U, kinds = 0U, spins = 0U,
          trimmed = 0U, crossover = 0U;
-    bool identity_bra = false;
     Table groups, pairs, shape_only, finals, full_classes, dest_classes, phase_a, a_rows, a_terms,
         phase_c, c_rows, c_terms, weights;
     Table source_classes, source_blocks, source_slabs, site_blocks, basis, left_index, right_index,
@@ -87,17 +85,6 @@ VM_PLAN_FN inline void route_row(Index i, const StepInputs& in, Word* routes,
     const Index block = site_block_of(in, e[2]);
     if (block < 0)
         return;
-    if (in.identity_bra && in.right != 0U) {
-        r[0] = e[0];
-        r[1] = e[1];
-        r[2] = e[2];
-        r[3] = in.site_blocks.rows[block * 4 + 2];
-        r[4] = static_cast<Word>(block);
-        r[5] = e[3];
-        r[6] = static_cast<Word>(block);
-        valid[i] = 1;
-        return;
-    }
     const Table& index = in.right != 0U ? in.left_index : in.right_index;
     const Index x = index_of(index, in.right != 0U ? e[1] : e[2]);
     if (x < 0)
@@ -345,19 +332,6 @@ VM_PLAN_FN inline void make_entry(Index i, const StepInputs& in, const Word* rou
 VM_PLAN_FN inline void pack_rows(Index p, const StepInputs& in, const Word* sector,
                                  const Word* depth, Word* rows, Word* slices) {
     Word r = 0U, n = 0U;
-    if (in.identity_bra && in.right != 0U) {
-        for (Index j = 0; j < in.basis.count; ++j) {
-            const Word* e = in.basis.rows + j * 5;
-            const Index b = site_block_of(in, e[2]);
-            if (b >= 0 && e[1] == sector[p]) {
-                r += in.site_blocks.rows[b * 4 + 2];
-                ++n;
-            }
-        }
-        rows[p] = r;
-        slices[p] = n;
-        return;
-    }
     for (Index b = 0; b < in.site_blocks.count; ++b) {
         const Word* block = in.site_blocks.rows + b * 4;
         if (in.right != 0U) {
@@ -382,21 +356,6 @@ VM_PLAN_FN inline void pack_rows(Index p, const StepInputs& in, const Word* sect
 VM_PLAN_FN inline void pack_slices(Index p, const StepInputs& in, const Word* sector,
                                    const Word* depth, const Word* slice_base, Word* slices) {
     Word r = 0U, n = slice_base[p];
-    if (in.identity_bra && in.right != 0U) {
-        for (Index j = 0; j < in.basis.count; ++j) {
-            const Word* e = in.basis.rows + j * 5;
-            const Index b = site_block_of(in, e[2]);
-            if (b >= 0 && e[1] == sector[p]) {
-                Word* s = slices + n++ * 4;
-                s[0] = static_cast<Word>(b);
-                s[1] = e[3];
-                s[2] = r;
-                s[3] = 2U; // native right product: a contiguous column range
-                r += in.site_blocks.rows[b * 4 + 2];
-            }
-        }
-        return;
-    }
     for (Index b = 0; b < in.site_blocks.count; ++b) {
         const Word* block = in.site_blocks.rows + b * 4;
         if (in.right != 0U) {
@@ -640,7 +599,6 @@ struct OwnedGemm { // a GEMM (by product) whose product runs on `device`
 // scratch) B (k x n at b among the operands, ld k).
 struct StepGemm {
     Word a, b, c, ldc, m, n, k;
-    Word alpha = 0U;
 };
 
 // A phase's lists: combinations, terms and dense entries.
@@ -702,6 +660,10 @@ PhaseLists phase_lists(const Execution& execution, const step_detail::Phase& ph,
 // the round and range tables on the host.
 struct StepPlan {
     step_detail::StepInputs in;
+    Table source_identities, final_identities; // class/member order; original final order
+    Table full_quantum; // rank, particle delta, point-group flux, including zero-block classes
+    Table crossover_bare, crossover_terms; // renormalised AB keys/nodes; final/bare/coefficient
+    Table crossover_words; // companion AB renormalisation program; runs before source release
     Word devices = 1U;
     LayoutTables full, destination, temporaries;
     step_detail::Layout source_layout, temporary_layout, destination_layout;
@@ -720,8 +682,8 @@ struct StepPlan {
     const double* product_flops = nullptr;
     // Per source / temporary slab member: its device, the devices needing it for phase A (a range,
     // first << 32 | end), the slabs' bases.
-    const Word *source_owner = nullptr, *source_need = nullptr, *source_member_base = nullptr,
-               *temporary_owner = nullptr, *temporary_member_base = nullptr;
+    const Word *source_home = nullptr, *source_need = nullptr, *source_member_base = nullptr,
+               *temporary_home = nullptr, *temporary_member_base = nullptr;
     Index source_members = 0, temporary_members = 0, folded_items = 0;
     Index rounds = 0;
     Word round_extent = 0U;
@@ -736,43 +698,42 @@ struct StepPlan {
          source_elements = 0U;
 };
 
-// The step whose input words are `words` (host memory, `count` words), for `devices` devices with
-// destination rounds of `round_cap` elements; tables come from `arena`. `fold_every_fit` folds
-// every dense item whose fold fits, whatever it costs (small cases reach the fold path).
 template <class Execution, class Arena>
-StepPlan plan_step(const Execution& execution, const Word* words, Index count, Word devices,
-                   Word round_cap, Arena& arena, bool fold_every_fit = false) {
-    using namespace step_detail;
-    if (devices == 0U || devices >= (Word{1} << 32U))
-        throw std::invalid_argument("a step plan spans 1 to 2^32 - 1 devices: got " +
-                                    vm::base::text(devices)); // need ranges
-    const auto policy = execution.policy();
+StepPlan decode_step_sections(const Execution& execution, std::span<const Word> words,
+                              Arena& arena) {
+    if (words.empty())
+        throw std::invalid_argument("empty step program");
+    auto* uploaded = arena.template get<Word>(Index(words.size()));
+    execution.copy(uploaded, words.data(), Index(words.size_bytes()));
+    std::array<Table, 36> sections{};
+    const Word* header = nullptr;
+    for (Word at = 1; at < words.size();) {
+        if (words.size() - at < 3)
+            throw std::invalid_argument("truncated step section");
+        const Word tag = words[at], rows = words[at + 1], width = words[at + 2];
+        if (!width || rows > (words.size() - at - 3) / width)
+            throw std::invalid_argument("step section extent exceeds its words");
+        if (tag < sections.size())
+            sections[tag] = {uploaded + at + 3, Index(rows), Index(width)};
+        if (tag == 1) {
+            if (rows * width < 8)
+                throw std::invalid_argument("step header is incomplete");
+            header = words.data() + at + 3;
+        }
+        at += 3 + rows * width;
+    }
+    if (!header)
+        throw std::invalid_argument("step header is absent");
     StepPlan out;
-    out.devices = devices;
-    const Word G = devices;
-    Word* uploaded = arena.template get<Word>(count);
-    execution.copy(uploaded, words, count * static_cast<Index>(sizeof(Word)));
-    std::map<Word, Table> sections;
-    std::map<Word, Index> at;
-    for (Index i = 1; i < count;) {
-        const auto rows = static_cast<Index>(words[i + 1]),
-                   width = static_cast<Index>(words[i + 2]);
-        sections[words[i]] = {uploaded + i + 3, rows, width};
-        at[words[i]] = i + 3;
-        i += 3 + rows * width;
-    }
-    StepInputs in;
-    {
-        const Word* s = words + at[1];
-        in.right = s[0];
-        in.site = s[1];
-        in.scratch_cap = s[2];
-        in.finals_count = s[3];
-        in.kinds = s[4];
-        in.spins = s[5];
-        in.trimmed = s[6];
-        in.crossover = s[7];
-    }
+    auto& in = out.in;
+    in.right = header[0];
+    in.site = header[1];
+    in.scratch_cap = header[2];
+    in.finals_count = header[3];
+    in.kinds = header[4];
+    in.spins = header[5];
+    in.trimmed = header[6];
+    in.crossover = header[7];
     in.groups = sections[2];
     in.pairs = sections[3];
     in.shape_only = sections[4];
@@ -796,14 +757,39 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
     in.local_ops = sections[22];
     in.local_blocks = sections[23];
     in.recoupling = sections[24];
-    in.identity_bra = sections.contains(29U);
-    const bool rectangular = sections.contains(25U);
-    in.bra_blocks = rectangular ? sections[25] : in.site_blocks;
-    in.bra_basis = rectangular ? sections[26] : in.basis;
-    in.bra_left = rectangular ? sections[27] : in.left_index;
-    in.bra_right = rectangular ? sections[28] : in.right_index;
+    in.bra_blocks = sections[25].rows ? sections[25] : in.site_blocks;
+    in.bra_basis = sections[25].rows ? sections[26] : in.basis;
+    in.bra_left = sections[25].rows ? sections[27] : in.left_index;
+    in.bra_right = sections[25].rows ? sections[28] : in.right_index;
+    out.source_identities = sections[30];
+    out.final_identities = sections[31];
+    out.crossover_bare = sections[32];
+    out.crossover_terms = sections[33];
+    out.crossover_words = sections[34];
+    out.full_quantum = sections[35];
+    return out;
+}
+
+// The step whose input words are `words` (host memory, `count` words), for `devices` devices with
+// destination rounds of `round_cap` elements; tables come from `arena`. `fold_every_fit` folds
+// every dense item whose fold fits, whatever it costs (small cases reach the fold path).
+template <class Execution, class Arena>
+StepPlan plan_step(const Execution& execution, const Word* words, Index count, Word devices,
+                   Word round_cap, Arena& arena, bool fold_every_fit = false) {
+    using namespace step_detail;
+    if (devices == 0U || devices >= (Word{1} << 32U))
+        throw std::invalid_argument("a step plan spans 1 to 2^32 - 1 devices: got " +
+                                    vm::base::text(devices)); // need ranges
+    const auto policy = execution.policy();
+    if (count < 0)
+        throw std::invalid_argument("step word count is negative");
+    auto out = decode_step_sections(execution, std::span(words, std::size_t(count)), arena);
+    out.devices = devices;
+    const Word G = devices;
+    StepInputs in = out.in;
+    const bool rectangular = in.bra_blocks.rows != in.site_blocks.rows;
     const auto read = [&](const Word* p) { return execution.read(p); };
-    // Ket and bra may have different retained bonds (an identity bra leaves a product basis open).
+    // Ket and bra may have different retained bonds.
     const auto make_routes = [&](const StepInputs& input) {
         const Index basis = input.basis.count;
         Word* route_rows = arena.template get<Word>(basis * route_words);
@@ -827,10 +813,8 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
     bra_input.basis = in.bra_basis;
     bra_input.left_index = in.bra_left;
     bra_input.right_index = in.bra_right;
-    const auto [bra_routes, bra_count] = in.identity_bra
-                                             ? std::pair{sections[29].rows, sections[29].count}
-                                         : rectangular ? make_routes(bra_input)
-                                                       : std::pair{routes, routes_count};
+    const auto [bra_routes, bra_count] =
+        rectangular ? make_routes(bra_input) : std::pair{routes, routes_count};
     // 2. Kernels and their tasks.
     const Index kernel_count = in.groups.count + in.shape_only.count;
     auto* kernels = arena.template get<Kernel>(kernel_count);
@@ -1044,16 +1028,15 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
     const Index operands =
         thrust::unique(policy, operand_sorted, operand_sorted + lives, SameKey{operand_key}) -
         operand_sorted;
-    out.operands = in.identity_bra ? 0 : operands;
+    out.operands = operands;
     Word* operand_size = arena.template get<Word>(operands + 1);
     Word* operand_offset = arena.template get<Word>(operands + 1);
     Word* operand_rows = arena.template get<Word>(operands * 7);
     Word* entry_operand = arena.template get<Word>(tasks_count);
     execution.zero(operand_size + operands, sizeof(Word));
     each(execution, operands, [=] VM_PLAN_FN(Index o) {
-        operand_size[o] = in.identity_bra ? 0U
-                                          : operand_key[operand_sorted[o] * 5 + 3] *
-                                                operand_key[operand_sorted[o] * 5 + 4];
+        operand_size[o] =
+            operand_key[operand_sorted[o] * 5 + 3] * operand_key[operand_sorted[o] * 5 + 4];
     });
     thrust::exclusive_scan(policy, operand_size, operand_size + operands + 1, operand_offset);
     out.operand_elements = read(operand_offset + operands);
@@ -1090,12 +1073,12 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
         const Word slab = key & ~(Word{1} << 63U);
         return ((key >> 63U) != 0U ? temps.slabs : in.source_slabs.rows) + slab * 6;
     };
-    // 7a. Owners: per source class block (in storage order) its source members, then its temporary
-    // blocks' members, each to the device holding its FLOP midpoint (stage 1 and the GEMMs on it).
-    // A device owning a temporary member needs the whole source block for phase A. Slabs are split
-    // per size class (FLOPs per member, by factors of 16): every device gets its share of each
-    // class, so small GEMMs, slow beyond their FLOPs on any device, spread evenly (coarse classes:
-    // fewer cuts through blocks, less source replication).
+    // 7a. GpuHomes: per source class block (in storage order) its source members, then its
+    // temporary blocks' members, each to the device holding its FLOP midpoint (stage 1 and the
+    // GEMMs on it). A device owning a temporary member needs the whole source block for phase A.
+    // Slabs are split per size class (FLOPs per member, by factors of 16): every device gets its
+    // share of each class, so small GEMMs, slow beyond their FLOPs on any device, spread evenly
+    // (coarse classes: fewer cuts through blocks, less source replication).
     const Index source_blocks = in.source_blocks.count, source_slabs = in.source_slabs.count;
     const auto member_base = [&](const Word* slabs, Index n) {
         Word* members = arena.template get<Word>(n + 1);
@@ -1222,11 +1205,11 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
     each(execution, source_blocks, [=] VM_PLAN_FN(Index j) {
         block_start[block_order[j]] = weight_scan[j] - ordered_weight[j];
     });
-    Word* source_owner = arena.template get<Word>(source_members);
-    Word* temporary_owner = arena.template get<Word>(temporary_members);
+    Word* source_home = arena.template get<Word>(source_members);
+    Word* temporary_home = arena.template get<Word>(temporary_members);
     Word* source_need = arena.template get<Word>(source_members);
-    thrust::fill(policy, source_owner, source_owner + source_members, none);
-    thrust::fill(policy, temporary_owner, temporary_owner + temporary_members, none);
+    thrust::fill(policy, source_home, source_home + source_members, none);
+    thrust::fill(policy, temporary_home, temporary_home + temporary_members, none);
     each(execution, source_blocks, [=] VM_PLAN_FN(Index b) {
         const Word c = block_class[b], members = in.source_classes.rows[c * 4 + 1];
         const double weight = class_total[slab_class[in.source_blocks.rows[b * 2]]];
@@ -1239,7 +1222,7 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
             return d < G ? d : G - 1U;
         };
         for (Word m = 0; m < members; ++m)
-            source_owner[block_member(b, m)] = device(source_flops[block_member(b, m)]);
+            source_home[block_member(b, m)] = device(source_flops[block_member(b, m)]);
         for (Index a = 0; a < a_items; ++a) {
             if (in.phase_a.rows[a * 7] != c)
                 continue;
@@ -1250,7 +1233,7 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
             for (Word m = 0; m < temps.classes[a * 3]; ++m) {
                 const Word i = temporary_member_base[block[0]] + block[1] + m;
                 const Word d = device(temporary_flops[i]);
-                temporary_owner[i] = d;
+                temporary_home[i] = d;
                 need_first = d < need_first ? d : need_first; // devices rise along the items
                 need_end = d + 1U;
             }
@@ -1278,10 +1261,10 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
                     atomic_max(last + at, m + 1U);
                     atomic_add(held + at, Word{1});
                 };
-                if (source_owner[i] != none)
-                    hold(source_owner[i]);
+                if (source_home[i] != none)
+                    hold(source_home[i]);
                 for (Word d = source_need[i] >> 32U; d < (source_need[i] & 0xffffffffU); ++d)
-                    if (d != source_owner[i])
+                    if (d != source_home[i])
                         hold(d);
             }
         });
@@ -1303,16 +1286,16 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
         out.source_range_first = first;
         out.source_range_count = held;
     }
-    // 7. Products: per slab key and member range at the scratch cap, cut where the owner or the
+    // 7. Products: per slab key and member range at the scratch cap, cut where the home or the
     // item changes.
     Word* key_products = arena.template get<Word>(key_count + 1);
     Word* key_product_base = arena.template get<Word>(key_count + 1);
     Word* key_range = arena.template get<Word>(key_count);
     execution.zero(key_products + key_count, sizeof(Word));
-    const auto member_owner = [=] VM_PLAN_FN(Word key) {
+    const auto member_home = [=] VM_PLAN_FN(Word key) {
         const Word slab = key & ~(Word{1} << 63U);
-        return (key >> 63U) != 0U ? temporary_owner + temporary_member_base[slab]
-                                  : source_owner + source_member_base[slab];
+        return (key >> 63U) != 0U ? temporary_home + temporary_member_base[slab]
+                                  : source_home + source_member_base[slab];
     };
     const auto member_item = [=] VM_PLAN_FN(Word key) -> const Word* {
         return (key >> 63U) != 0U ? temporary_item + temporary_member_base[key & ~(Word{1} << 63U)]
@@ -1321,7 +1304,7 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
     const Word cap = in.scratch_cap;
     each(execution, key_count, [=] VM_PLAN_FN(Index q) {
         const Word* slab = key_slab(keys[q]);
-        const Word* owners = member_owner(keys[q]);
+        const Word* owners = member_home(keys[q]);
         const Word* items = member_item(keys[q]);
         const Word per = pack_rows_of[key_pack[q]] * slab[3];
         Word range = cap / (per != 0U ? per : 1U);
@@ -1343,7 +1326,7 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
     each(execution, key_count, [=] VM_PLAN_FN(Index q) {
         const Word slab_index = keys[q] & ~(Word{1} << 63U);
         const Word* slab = key_slab(keys[q]);
-        const Word* owners = member_owner(keys[q]);
+        const Word* owners = member_home(keys[q]);
         const Word* items = member_item(keys[q]);
         Word j = key_product_base[q];
         for (Word first = 0; first < slab[4];) {
@@ -1389,8 +1372,8 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
         const Word* d = dest.slabs + e[4] * 6;
         const Index key = key_index(entry_key[j]);
         const Word pack = entry_pack[live[j]], rows = pack_rows_of[pack];
-        const Word row = pack_row(slices, slice_base[pack], slice_base[pack + 1], e[6], e[7],
-                                  in.right != 0U && !in.identity_bra);
+        const Word row =
+            pack_row(slices, slice_base[pack], slice_base[pack + 1], e[6], e[7], in.right != 0U);
         const Word* g = in.groups.rows + e[0] * 7;
         for (Word q = 0; q < g[6]; ++q) {
             const Word* pair = in.pairs.rows + (g[5] + q) * 2;
@@ -1414,15 +1397,6 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
             x.m = d[2];
             x.n = d[3];
             x.k = slab[3];
-            x.alpha = as_word(1.0);
-            if (in.identity_bra) {
-                x.a = row;
-                x.b = (member - first) * products[a * product_words + 10];
-                x.c += x.ldc * e[9];
-                x.n = slab[3];
-                x.k = slab[2];
-                x.alpha = e[10];
-            }
             gemm_rows[gemm_base[j] + q] = x;
             gemm_product[gemm_base[j] + q] = a;
             gemm_round[gemm_base[j] + q] = r;
@@ -1432,11 +1406,9 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
     auto* product_flops = arena.template get<double>(products_count);
     each(execution, products_count, [=] VM_PLAN_FN(Index p) {
         const Word* x = products + p * product_words;
-        product_flops[p] = in.identity_bra
-                               ? 0.0
-                               : flops_per_multiply_add * static_cast<double>(x[3]) *
-                                     static_cast<double>(x[4]) * static_cast<double>(x[8]) *
-                                     static_cast<double>(x[5]);
+        product_flops[p] = flops_per_multiply_add * static_cast<double>(x[3]) *
+                           static_cast<double>(x[4]) * static_cast<double>(x[8]) *
+                           static_cast<double>(x[5]);
     });
     each(execution, gemms, [=] VM_PLAN_FN(Index i) {
         atomic_add(product_flops + gemm_product[i],
@@ -1449,7 +1421,7 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
     // a fold, cols sources (rows + n). A dense item folds when that is cheaper over its products
     // and each product's fold scratch (pack rows x cols x sources) fits the scratch cap.
     Index folded_items = 0;
-    if (gemms > 0 && a_items > 0 && !in.identity_bra) {
+    if (gemms > 0 && a_items > 0) {
         auto* piece_rows = arena.template get<double>(products_count);
         execution.zero(piece_rows, products_count * static_cast<Index>(sizeof(double)));
         Index* order = arena.template get<Index>(gemms);
@@ -1525,11 +1497,11 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
         });
         thrust::exclusive_scan(policy, fold, fold + a_items + 1, fold_count);
         folded_items = static_cast<Index>(read(fold_count + a_items));
-        // Folded items keep no temporaries (no owner: no phase A, no storage); their products
+        // Folded items keep no temporaries (no home: no phase A, no storage); their products
         // read the item's sources and weights.
         each(execution, temporary_members, [=] VM_PLAN_FN(Index i) {
             if (fold[temporary_item[i]] != 0U)
-                temporary_owner[i] = none;
+                temporary_home[i] = none;
         });
         const Word* source_classes = in.source_classes.rows;
         const Word* source_blocks = in.source_blocks.rows;
@@ -1571,8 +1543,6 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
     out.bra_at = rectangular ? block_offsets(in.bra_blocks, out.bra_elements) : site_at;
     if (!rectangular)
         out.bra_elements = out.site_elements;
-    if (in.identity_bra)
-        out.bra_elements = 0U;
     out.source_elements = thrust::transform_reduce(
         policy, thrust::counting_iterator<Index>(0), thrust::counting_iterator<Index>(source_slabs),
         SlabEnd{in.source_slabs.rows}, Word{0}, cuda::maximum<Word>());
@@ -1667,10 +1637,10 @@ StepPlan plan_step(const Execution& execution, const Word* words, Index count, W
     out.gemm_product = gemm_key;
     out.gemm_round = sorted_rounds;
     out.product_flops = product_flops;
-    out.source_owner = source_owner;
+    out.source_home = source_home;
     out.source_need = source_need;
     out.source_member_base = source_member_base;
-    out.temporary_owner = temporary_owner;
+    out.temporary_home = temporary_home;
     out.folded_items = folded_items;
     out.temporary_member_base = temporary_member_base;
     out.source_members = source_members;

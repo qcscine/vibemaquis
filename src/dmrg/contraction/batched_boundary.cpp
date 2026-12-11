@@ -5,7 +5,6 @@
 #include "dmrg/contraction/batched_action.hpp"
 #include "dmrg/contraction/recoupling.hpp"
 #include "dmrg/tensor/index_identity.hpp"
-#include "dmrg/tensor/two_site.hpp"
 #include "execution/task_executor.hpp"
 
 #include "linalg/host.hpp"
@@ -28,7 +27,6 @@
 #include <stdexcept>
 #include <string>
 #include <tuple>
-#include <type_traits>
 #include <unordered_map>
 
 namespace vibemaquis {
@@ -431,15 +429,39 @@ BatchedSweep::BatchedSweep(std::shared_ptr<const BoundaryCoefficientPlan> plan,
 
 // The step planner's input words: sections [tag, rows, width, words] (doubles and ints as their
 // bits; a charge as spin | (particles + 32768) << 16 | irrep << 32).
+std::uint64_t batched_charge_word(ReducedCharge c) {
+    return std::uint64_t(std::uint16_t(c.spin_twice)) |
+           (std::uint64_t(std::uint16_t(c.particle_number + 32768)) << 16U) |
+           (std::uint64_t(c.point_group.irrep) << 32U);
+}
+ReducedCharge batched_charge_from_word(std::uint64_t word) {
+    return {int(word & 0xffffU), int((word >> 16U) & 0xffffU) - 32768, PG{unsigned(word >> 32U)}};
+}
+BatchedLayoutWords batched_layout_words(const BatchedLayout& layout) {
+    BatchedLayoutWords out;
+    for (const auto& cls : layout.classes()) {
+        out.classes.insert(out.classes.end(),
+                           {std::uint64_t(std::int64_t(cls.quantum.two_rank)),
+                            out.blocks.size() / 2, cls.blocks.size(), cls.members.size()});
+        for (const auto& block : cls.blocks)
+            out.blocks.insert(out.blocks.end(), {block.slab, block.run});
+        for (const auto& id : cls.members)
+            out.identities.insert(out.identities.end(),
+                                  {std::uint64_t(id.family), id.first, id.second,
+                                   std::uint64_t(std::int64_t(id.two_rank)),
+                                   std::uint64_t(std::int64_t(id.external_particle_delta))});
+        out.class_begin.push_back(out.identities.size() / 5);
+    }
+    for (const auto& slab : layout.slabs())
+        out.slabs.insert(out.slabs.end(),
+                         {batched_charge_word(slab.source), batched_charge_word(slab.target),
+                          slab.rows, slab.cols, slab.members, slab.offset});
+    return out;
+}
+
 namespace step_words {
 using RC = ReducedCharge;
 using Words = std::vector<std::uint64_t>;
-std::uint64_t charge(RC c) {
-    return static_cast<std::uint64_t>(static_cast<std::uint16_t>(c.spin_twice)) |
-           static_cast<std::uint64_t>(static_cast<std::uint16_t>(c.particle_number + 32768))
-               << 16U |
-           static_cast<std::uint64_t>(c.point_group.irrep) << 32U;
-}
 std::uint64_t bits(double x) {
     return std::bit_cast<std::uint64_t>(x);
 }
@@ -655,6 +677,40 @@ BatchedStepSymbolicWords symbolic_words(const RecordedStep& step,
     w.section(14U, 1U);
     for (const auto x : weights)
         w.row({x});
+    // GpuHome dispatch needs identities, not the slab's old contiguous-column placement.
+    const auto identity = [&](const OperatorIdentity& key) {
+        w.row({static_cast<std::uint64_t>(key.family), key.first, key.second,
+               static_cast<std::uint64_t>(key.two_rank),
+               static_cast<std::uint64_t>(key.external_particle_delta)});
+    };
+    w.section(30U, 5U);
+    for (const auto& cls : source.classes())
+        for (const auto& key : cls.members)
+            identity(key);
+    w.section(31U, 5U);
+    for (const auto& final : step.finals)
+        identity(final.first.identity);
+    w.section(35U, 3U); // full destination quantum classes, including classes with no blocks
+    for (const auto& cls : skeleton.classes)
+        w.row({static_cast<std::uint64_t>(cls.first.two_rank),
+               static_cast<std::uint64_t>(cls.first.particle_delta),
+               cls.first.point_group_flux.irrep});
+    w.section(32U, 6U); // renormalised bare identity and graph node
+    for (const auto& [member, node] : step.pair_conversion.bare) {
+        const auto& key = member.identity;
+        w.row({static_cast<std::uint64_t>(key.family), key.first, key.second,
+               static_cast<std::uint64_t>(key.two_rank),
+               static_cast<std::uint64_t>(key.external_particle_delta), node});
+    }
+    w.section(33U, 3U); // original final, bare ordinal, coefficient bits (original row order)
+    std::map<OperatorIdentity, std::uint64_t> final_of;
+    for (std::size_t i = 0; i < step.finals.size(); ++i)
+        final_of.emplace(step.finals[i].first.identity, i);
+    for (const auto& row : step.pair_conversion.rows)
+        if (const auto target = final_of.find(row.target);
+            target != final_of.end() && skeleton.keep[target->second] != 0)
+            for (const auto& [bare, coefficient] : row.terms)
+                w.row({target->second, bare, bits(coefficient)});
     BatchedStepSymbolicWords out;
     out.skeleton = std::move(w.out);
     w.out.clear();
@@ -674,17 +730,17 @@ BatchedStepSymbolicWords symbolic_words(const RecordedStep& step,
                                        vm::base::text(k) + " has a " +
                                        vm::base::text(b.values.rows()) + "x" +
                                        vm::base::text(b.values.cols()) + " block");
-            w.row({charge(b.source), charge(b.target), bits(b.values(0U, 0U))});
+            w.row({batched_charge_word(b.source), batched_charge_word(b.target),
+                   bits(b.values(0U, 0U))});
         }
     out.algebra = std::move(w.out);
     return out;
 }
 // The step planner's input words (src/dmrg/plan/step_plan.hpp): the skeleton, the source layout,
 // the kept site, the local algebra and the one-site recouplings.
-template <class Tensor>
 Words planner_words(const RecordedStep& step, const BatchedStepSkeleton& skeleton,
                     const BatchedStepSymbolicWords& symbolic, const BatchedLayout& source,
-                    const Tensor& site, const LocalAlgebra& algebra, bool right,
+                    const MpsTensor& site, const LocalAlgebra& algebra, bool right,
                     std::size_t site_index, std::size_t scratch_cap, const MpsTensor* bra) {
     Writer w;
     const auto nfinals = step.finals.size();
@@ -721,56 +777,25 @@ Words planner_words(const RecordedStep& step, const BatchedStepSkeleton& skeleto
             w.row({b.slab, b.run});
     w.section(17U, 6U);
     for (const auto& s : source.slabs())
-        w.row({charge(s.source), charge(s.target), s.rows, s.cols, s.members, s.offset});
+        w.row({batched_charge_word(s.source), batched_charge_word(s.target), s.rows, s.cols,
+               s.members, s.offset});
     const auto site_sections = [&](const MpsTensor& tensor, std::uint64_t tag) {
         w.section(tag, 4U);
         for (const auto& b : tensor.data().blocks())
-            w.row({charge(b.source), charge(b.target), b.values.rows(), b.values.cols()});
+            w.row({batched_charge_word(b.source), batched_charge_word(b.target), b.values.rows(),
+                   b.values.cols()});
         w.section(tag + 1U, 5U);
         for (const auto& e : tensor.left_product_basis().entries())
-            w.row({charge(e.left), charge(e.right), charge(e.result), e.offset, e.extent});
+            w.row({batched_charge_word(e.left), batched_charge_word(e.right),
+                   batched_charge_word(e.result), e.offset, e.extent});
         for (std::uint64_t side = 0U; side < 2U; ++side) {
             w.section(tag + 2U + side, 2U);
             for (const auto& s :
                  (side == 0U ? tensor.left_index() : tensor.right_index()).sectors())
-                w.row({charge(s.charge), s.reduced_dimension});
+                w.row({batched_charge_word(s.charge), s.reduced_dimension});
         }
     };
-    if constexpr (std::is_same_v<Tensor, TwoSiteTensor>) {
-        const auto& grown = right ? site.right_product_basis() : site.left_product_basis();
-        w.section(18U, 4U);
-        for (const auto& b : site.data().blocks())
-            w.row({charge(b.source), charge(b.target), b.values.rows(), b.values.cols()});
-        w.section(19U, 5U);
-        for (const auto& e : grown.entries())
-            w.row({charge(e.left), charge(e.right), charge(e.result), e.offset, e.extent});
-        for (std::uint64_t side = 0U; side < 2U; ++side) {
-            w.section(20U + side, 2U);
-            if ((side == 0U) == right) {
-                for (const auto& b : site.data().blocks())
-                    w.row({charge(b.source), right ? b.values.rows() : b.values.cols()});
-            } else {
-                for (const auto& s : (right ? site.right_index() : site.left_index()).sectors())
-                    w.row({charge(s.charge), s.reduced_dimension});
-            }
-        }
-        std::vector<std::array<std::uint64_t, 7>> routes;
-        for (const auto& e : grown.entries()) {
-            const auto order =
-                std::size_t(grown.index().find(e.result) - grown.index().sectors().data());
-            routes.push_back({charge(e.left), charge(e.right), charge(e.result),
-                              grown.index().find(e.result)->reduced_dimension, 0U, e.offset,
-                              order});
-        }
-        std::sort(routes.begin(), routes.end(), [](const auto& a, const auto& b) {
-            return std::tie(a[0], a[1], a[6]) < std::tie(b[0], b[1], b[6]);
-        });
-        w.section(29U, 7U); // identity bra: routes only, no tensor values or bra GEMMs
-        for (const auto& r : routes)
-            w.row({r[0], r[1], r[2], r[3], r[4], r[5], r[6]});
-    } else {
-        site_sections(site, 18U);
-    }
+    site_sections(site, 18U);
     if (bra != nullptr)
         site_sections(*bra, 25U);
     w.out.insert(w.out.end(), symbolic.algebra.begin(), symbolic.algebra.end());
@@ -779,6 +804,26 @@ Words planner_words(const RecordedStep& step, const BatchedStepSkeleton& skeleto
     for (int a = 0; a <= spins; ++a)
         for (const auto x : recoupling_rows(a))
             w.row({x});
+    const bool needs_complements =
+        std::any_of(step.finals.begin(), step.finals.end(), [](const auto& final) {
+            return final.first.identity.family == OperatorFamily::pair_complement;
+        });
+    if (step.ownership_crossover && needs_complements) {
+        const auto bare = crossover_bare_step(step);
+        const auto groups = [&] {
+            if (bra == nullptr)
+                return compile_batched_step_skeleton(
+                    bare, source, right,
+                    [](const OperatorIdentity& identity) { return adjoint_key(identity).stored; });
+            return compile_batched_step_skeleton(bare, source, right);
+        }();
+        const auto recorded = symbolic_words(bare, groups, source, algebra);
+        const auto words = planner_words(bare, groups, recorded, source, site, algebra, right,
+                                         site_index, scratch_cap, bra);
+        w.section(34U, 1U); // AB program shared by sweep and transition consumers
+        for (const auto word : words)
+            w.row({word});
+    }
     return w.out;
 }
 } // namespace step_words
@@ -788,15 +833,6 @@ BatchedStepSymbolicWords batched_step_symbolic_words(const RecordedStep& step,
                                                      const BatchedLayout& source,
                                                      const LocalAlgebra& algebra) {
     return step_words::symbolic_words(step, skeleton, source, algebra);
-}
-
-std::vector<std::uint64_t>
-batched_step_planner_words(const RecordedStep& step, const BatchedStepSkeleton& skeleton,
-                           const BatchedStepSymbolicWords& symbolic, const BatchedLayout& source,
-                           const TwoSiteTensor& site, const LocalAlgebra& algebra, bool right,
-                           std::size_t site_index, std::size_t scratch_cap) {
-    return step_words::planner_words(step, skeleton, symbolic, source, site, algebra, right,
-                                     site_index, scratch_cap, nullptr);
 }
 
 std::vector<std::uint64_t>
@@ -892,11 +928,6 @@ BatchedLayout batched_step_destination(const RecordedStep& step,
         throw std::logic_error("planned step destination classes differ from its skeleton: " +
                                vm::base::text(classes.size()) + " classes, expected " +
                                vm::base::text(3U * skeleton.classes.size()));
-    const auto charge = [](std::uint64_t word) {
-        return ReducedCharge{static_cast<int>(word & 0xffffU),
-                             static_cast<int>((word >> 16U) & 0xffffU) - 32768,
-                             PG{static_cast<unsigned>(word >> 32U)}};
-    };
     std::vector<BatchedLayout::ClassShape> shapes;
     for (std::size_t c = 0U; c < skeleton.classes.size(); ++c) {
         BatchedLayout::ClassShape shape;
@@ -906,7 +937,8 @@ BatchedLayout batched_step_destination(const RecordedStep& step,
         for (std::uint64_t b = classes[3U * c + 1U];
              b < classes[3U * c + 1U] + classes[3U * c + 2U]; ++b) {
             const auto* slab = slabs.data() + 6U * blocks[2U * b];
-            shape.blocks.push_back({charge(slab[0]), charge(slab[1]), slab[2], slab[3]});
+            shape.blocks.push_back({batched_charge_from_word(slab[0]),
+                                    batched_charge_from_word(slab[1]), slab[2], slab[3]});
         }
         shapes.push_back(std::move(shape));
     }

@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-// Every Davidson vector leases one row segment per owner from the configured solve arena.
+// Every Davidson vector leases one row segment per home from the configured solve arena.
 namespace vibemaquis::cuda_detail {
 
 // Terms one combination pass takes by value.

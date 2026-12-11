@@ -719,7 +719,7 @@ def test_chkp_load_and_measurement_use_wf(input_path: Path, tmp_path: Path) -> N
         vm.load_wf(tmp_path / "missing.vmchk")
 
 
-def test_measurement_validation_and_owner_independent_buffers(input_path: Path) -> None:
+def test_measurement_validation_and_gpu_home_independent_buffers(input_path: Path) -> None:
     source = input_path.with_name("tiny.fcidump")
     retained: list[tuple[list[np.ndarray], list[np.ndarray]]] = []
     for sector, symmetry, convention in (

@@ -772,7 +772,7 @@ vibemaquis::DMRGResult run_on_cuda_devices(vibemaquis::DMRGOpts opts,
 } // namespace
 
 // One process of two GPUs (a rank each) runs the distributed sweep (boundaries in slices, NCCL
-// exchanges), repeats it bitwise, and agrees with one GPU.
+// exchanges), repeats it to 1e-9, and agrees with one GPU.
 TEST_CASE("one process of two CUDA devices runs the distributed sweep",
           "[.][vibemaquis][cuda][distributed]") {
     namespace api = vibemaquis;
@@ -805,7 +805,12 @@ TEST_CASE("one process of two CUDA devices runs the distributed sweep",
     REQUIRE(two_timing.batched_gpu.has_value());
     REQUIRE(two_timing.batched_gpu->devices == 2U); // boundaries in segments, shared actions
     REQUIRE(one_timing.batched_gpu->devices == 1U);
-    REQUIRE(two == again);
+    REQUIRE(two.size() == again.size());
+    for (std::size_t update = 0U; update < two.size(); ++update) {
+        CAPTURE(update);
+        // Repeats need not be bitwise: concurrent boundary scatters add in arrival order.
+        REQUIRE_THAT(again[update], WithinAbs(two[update], 1.0e-9));
+    }
     REQUIRE(two.size() == one.size());
     for (std::size_t update = 0U; update < one.size(); ++update) {
         CAPTURE(update);

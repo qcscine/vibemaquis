@@ -646,8 +646,8 @@ void register_dmrg_options_bindings(nb::module_& module) {
         "Absolute normalized local Davidson residual tolerance.");
     opts.def_prop_ro(
         "noise", [](const PythonDMRGOpts& value) { return tuple_copy(value.opts.noise); },
-        "White density weight a of each leading directional sweep; finite, nonnegative; empty "
-        "disables.");
+        "Relative random-wavefunction noise prefactor per leading directional sweep; finite, "
+        "nonnegative; empty disables.");
     opts.def_prop_ro(
         "stability_check", [](const PythonDMRGOpts& value) { return value.opts.stability_check; },
         "Whether converged sweeps are followed by a stability check of every bond.");

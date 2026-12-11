@@ -51,6 +51,12 @@ Result YAML represents each entry as `{kind: max_sweeps, message: ...}`.
 .. autoapifunction:: vibemaquis.load_wf
 ```
 
+## Several nodes
+
+```{eval-rst}
+.. autoapifunction:: vibemaquis.set_communicator
+```
+
 ## Errors
 
 ```{eval-rst}

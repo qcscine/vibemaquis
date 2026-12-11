@@ -11,39 +11,31 @@
 
 namespace vibemaquis {
 
-// The planned work on the GPUs of every process of a run: one thread per local GPU, NCCL between
-// all ranks' GPUs (a rank is a GPU); every rank plans each step and action from the sweep's words
-// and runs its share with cuBLAS. Boundaries lie over the ranks in slices cut at slab-column
-// starts; stored states go to host memory, then files in the scratch directory; the local solve
-// runs in device Davidson over the ranks' row segments.
+// Canonical operators stay at their GPU homes. Readers receive complete pre-sums and cache
+// nonpair operands. Processes drive equally many exclusive GPUs, with NCCL between all GPU ranks.
+// Stored states use this process's host budget, then files under scratch_dir. Davidson uses
+// distributed row segments.
 class GpuPlannedBackend final : public PlannedBackend {
 public:
-    // `devices`: this process's CUDA ordinals (distinct; every process drives as many). `ranks`:
-    // the run's processes (none: this process alone). `host_budget`: host bytes of stored states,
-    // the rest in files in `scratch_dir` (empty: none, the run ends instead). `chunk_elements`:
-    // an action chunk's scratch (zero: a sixteenth of a GPU). `step_fold_every_fit`: steps fold
-    // every dense phase-A item that fits (small cases).
+    // `devices`: the selected CUDA ordinals (distinct). `ranks`:
+    // the run's processes (none: this process alone). `host_budget`: this process's host bytes of
+    // stored states, divided over its GPUs, the rest in `scratch_dir` (empty: the run stops).
+    // `chunk_elements`: an action chunk's scratch (zero: a sixteenth of a GPU).
     GpuPlannedBackend(const std::vector<std::size_t>& devices, vm::execution::Communicator* ranks,
                       std::size_t host_budget = std::numeric_limits<std::size_t>::max(),
-                      std::size_t chunk_elements = 0U, bool step_fold_every_fit = false,
-                      std::filesystem::path scratch_dir = {});
+                      std::size_t chunk_elements = 0U, std::filesystem::path scratch_dir = {});
     ~GpuPlannedBackend() override;
+    [[nodiscard]] bool gpu_homes() const override { return true; }
     GpuPlannedBackend(const GpuPlannedBackend&) = delete;
     GpuPlannedBackend& operator=(const GpuPlannedBackend&) = delete;
 
-    PlannedHandle load(std::vector<double> values) override;
+    PlannedHandle load(BatchedState state, std::size_t orbitals) override;
     PlannedStepResult step(std::span<const std::uint64_t> words, std::span<const double> site,
                            PlannedHandle source, std::span<const double> bra) override;
-    [[nodiscard]] ReducedBlockMatrix step_density(std::span<const std::vector<std::uint64_t>> words,
-                                                  std::span<const std::vector<double>> sites,
-                                                  std::span<const double> weights,
-                                                  std::span<const double> bra, PlannedHandle source,
-                                                  ReducedBlockMatrix density,
-                                                  double noise) override;
     PlannedHandle keep(const PlannedValues& values, const BatchedLayout& from,
                        const BatchedLayout& to) override;
-    PlannedHandle expand(const PlannedValues& stored,
-                         const BatchedAdjointExpansion& expansion) override;
+    PlannedHandle expand(const PlannedValues& stored, const BatchedAdjointExpansion& expansion,
+                         const BatchedLayout& logical) override;
     std::vector<double> inner_products(const PlannedValues& left, const BatchedLayout& left_layout,
                                        const PlannedValues& right,
                                        const BatchedLayout& right_layout,

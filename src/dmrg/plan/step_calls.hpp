@@ -27,7 +27,6 @@ namespace vibemaquis::plan {
 
 // The calls, keyed (round, batch, stage, wave, m, n, k, lda, ldb, ldc).
 inline constexpr Word step_accumulate = 2U; // the stage of D += T B
-inline constexpr Word step_open = 3U;       // identity bra: D += alpha P S directly
 struct StepCalls : Calls {
     Index batches = 0, stage1_calls = 0, stage2_calls = 0, waves = 0, entries = 0;
     double stage1_flops = 0.0;
@@ -118,34 +117,6 @@ StepCalls step_calls(const Execution& execution, const StepShare& share, const d
     const StepGemm* rows = share.gemms;
     const Word* gemm_product = share.gemm_product;
     const Word* gemm_round = share.gemm_round;
-    if (share.identity_bra) {
-        // No bra product or T scratch: the usual batch key groups equal scalar weights instead.
-        auto* keys = arena.template get<CallKey>(gemms);
-        auto* written = arena.template get<Word>(gemms);
-        auto** a = arena.template get<const double*>(gemms);
-        auto** b = arena.template get<const double*>(gemms);
-        auto** c = arena.template get<double*>(gemms);
-        each(execution, gemms, [=] VM_PLAN_FN(Index j) {
-            const auto& g = rows[j];
-            const auto* p = products + gemm_product[j] * product_words;
-            keys[j] =
-                CallKey{{gemm_round[j], g.alpha, step_open, 0U, g.m, g.n, g.k, p[3], p[11], g.ldc}};
-            written[j] = g.c;
-            a[j] = packs + p[2] + g.a;
-            b[j] = (p[0] != 0U ? temporaries : source) + p[1] + g.b;
-            c[j] = partial + g.c;
-        });
-        assign_waves(execution, keys, written, 0, gemms, arena);
-        list_calls(execution, keys, a, b, c, gemms, out, arena, false);
-        out.entries = gemms;
-        out.stage1_calls = static_cast<Index>(out.keys.size());
-        for (std::size_t r = 0; r < out.keys.size(); ++r) {
-            const auto* k = out.keys[r].w;
-            out.stage1_flops += flops_per_multiply_add * double(k[4]) * double(k[5]) *
-                                double(k[6]) * double(out.count[r]);
-        }
-        return out;
-    }
     // 1. Pieces: per (round, product) the unions of its GEMMs' pack row slices [a mod pack rows, +
     // m).
     Index* order = arena.template get<Index>(gemms);
@@ -238,8 +209,8 @@ StepCalls step_calls(const Execution& execution, const StepShare& share, const d
                 for (Word r = 0; r < blocks; ++r) {
                     const Word e = column_base[q] + j * blocks + r, top = r * block_rows;
                     const Word rows_r = m - top < block_rows ? m - top : block_rows;
-                    keys[e] = CallKey{
-                        {piece_round[q], batch[q], 0U, 0U, rows_r, x[8], x[4], x[3], x[10], m}};
+                    keys[e] = CallKey{{piece_round[q], batch[q], 0U, 0U, rows_r, x[8], x[4], x[3],
+                                       x[10], m, 0U, as_word(1.0)}};
                     a[e] = packs + x[2] + row_begin[q] + top;
                     b[e] = (x[0] != 0U ? temporaries : source) + x[1] + x[11] * j;
                     c[e] = scratch + at[q] + m * x[8] * j + top;
@@ -252,12 +223,13 @@ StepCalls step_calls(const Execution& execution, const StepShare& share, const d
             for (Word r = 0; r < blocks; ++r) {
                 const Word e = column_base[q] + 2U * (j * blocks + r), top = r * block_rows;
                 const Word rows_r = m - top < block_rows ? m - top : block_rows;
-                keys[e] =
-                    CallKey{{piece_round[q], batch[q], 0U, 0U, rows_r, u, x[4], x[3], x[10], m}};
+                keys[e] = CallKey{{piece_round[q], batch[q], 0U, 0U, rows_r, u, x[4], x[3], x[10],
+                                   m, 0U, as_word(1.0)}};
                 a[e] = packs + x[2] + row_begin[q] + top;
                 b[e] = source + x[1] + x[11] * j;
                 c[e] = folded + m * u * j + top;
-                keys[e + 1] = CallKey{{piece_round[q], batch[q], 1U, 0U, rows_r, x[8], u, m, u, m}};
+                keys[e + 1] = CallKey{
+                    {piece_round[q], batch[q], 1U, 0U, rows_r, x[8], u, m, u, m, 0U, as_word(1.0)}};
                 a[e + 1] = folded + m * u * j + top;
                 b[e + 1] = weights + x[13];
                 c[e + 1] = scratch + at[q] + m * x[8] * j + top;
@@ -269,9 +241,9 @@ StepCalls step_calls(const Execution& execution, const StepShare& share, const d
         const Word q = piece[j] - 1U, m = row_end[q] - row_begin[q];
         const Word pack_rows = products[piece_product[q] * product_words + 3];
         const Word member = (g.a - row[order[j]]) / pack_rows;
-        keys[stage1 + j] =
-            CallKey{{piece_round[q], batch[q], step_accumulate, 0U, g.m, g.n, g.k,
-                     m * products[piece_product[q] * product_words + 8], g.k, g.ldc}};
+        keys[stage1 + j] = CallKey{{piece_round[q], batch[q], step_accumulate, 0U, g.m, g.n, g.k,
+                                    m * products[piece_product[q] * product_words + 8], g.k, g.ldc,
+                                    0U, as_word(1.0)}};
         written[stage1 + j] = g.c;
         a[stage1 + j] = scratch + at[q] + (row[order[j]] - row_begin[q]) + m * member;
         b[stage1 + j] = operands + g.b;

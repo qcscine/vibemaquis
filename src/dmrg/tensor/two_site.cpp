@@ -58,7 +58,7 @@ struct CandidateSelection {
 CandidateSelection select_singular_candidates(std::span<const BlockSvd> decompositions,
                                               const TruncationLimits& limits,
                                               const char* invalid_message,
-                                              const char* empty_message, bool density) {
+                                              const char* empty_message) {
     CandidateSelection result;
     for (const auto& decomposition : decompositions) {
         const auto* capacity = limits.sector_capacities == nullptr
@@ -120,7 +120,7 @@ CandidateSelection select_singular_candidates(std::span<const BlockSvd> decompos
     result.nselected = std::min({std::max(required, limits.minimum),
                                  static_cast<std::size_t>(eligible_end - result.candidates.begin()),
                                  limits.maximum});
-    if (result.nselected == 0U || (!density && required == 0U))
+    if (result.nselected == 0U || required == 0U)
         throw std::runtime_error(
             std::string(empty_message) + ": " + vm::base::text(result.candidates.size()) +
             " candidate multiplets, " + vm::base::text(required) +
@@ -172,8 +172,8 @@ TruncationResults truncation_results(const CandidateSelection& selection) {
     return result;
 }
 
-void canonicalize_density_vectors(DenseSvd& factorization, SplitDirection direction,
-                                  std::size_t block) {
+void canonicalize_shared_vectors(DenseSvd& factorization, SplitDirection direction,
+                                 std::size_t block) {
     constexpr double factor = 64.0 * std::numeric_limits<double>::epsilon();
     const auto rank = factorization.singular.size();
     const auto extent = direction == SplitDirection::left_to_right ? factorization.u.rows()
@@ -210,7 +210,7 @@ void canonicalize_density_vectors(DenseSvd& factorization, SplitDirection direct
                     : vm::linalg::transpose(vm::linalg::submatrix(
                           vm::linalg::view(factorization.vt), begin, 0U, cluster, extent));
             const auto canonical =
-                canonical_eigenspace(vectors, "White / state-averaged density block", begin, block);
+                canonical_eigenspace(vectors, "state-averaged block", begin, block);
             for (std::size_t k = 0U; k < cluster; ++k)
                 for (std::size_t coordinate = 0U; coordinate < extent; ++coordinate) {
                     const double value = canonical(coordinate, k);
@@ -226,9 +226,8 @@ void canonicalize_density_vectors(DenseSvd& factorization, SplitDirection direct
 
 } // namespace
 
-double detail::state_avg_singular_value(double singular, double tolerance,
-                                        bool preserve_positive_roundoff) {
-    if (singular <= 0.0 || (!preserve_positive_roundoff && singular <= tolerance))
+double detail::state_avg_singular_value(double singular, double tolerance) {
+    if (singular <= 0.0 || singular <= tolerance)
         return 0.0;
     return singular;
 }
@@ -324,6 +323,12 @@ TwoSiteTensor TwoSiteTensor::shape_for(const MpsTensor& left, const MpsTensor& r
                          right.right_index());
 }
 
+TwoSiteTensor TwoSiteTensor::shape_for(ReducedIndex physical_left, ReducedIndex physical_right,
+                                       ReducedIndex left, ReducedIndex right) {
+    return TwoSiteTensor(std::move(physical_left), std::move(physical_right), std::move(left),
+                         std::move(right));
+}
+
 TwoSiteTensor TwoSiteTensor::clone() const {
     TwoSiteTensor output(physical_left_, physical_right_, left_, right_);
     output.data_ = data_.clone();
@@ -400,30 +405,71 @@ TwoSiteSplitResult TwoSiteTensor::split(SplitDirection direction, const Truncati
     using dmrg_detail::Segment;
     std::optional<dmrg_detail::Timeline::Scope> segment(std::in_place, Segment::svd);
     const auto shapes = split_shapes(1U, direction == SplitDirection::left_to_right);
+    const auto identity_started = Clock::now();
+    std::uint64_t pair_digest = vm::base::fnv_offset;
+    if (pair_basis != nullptr && execution.ranks != nullptr) {
+        pair_digest = detail::split_input_digest(pair_values);
+        for (const auto* index : {&physical_left_, &physical_right_, &left_, &right_}) {
+            vm::base::fnv1a(pair_digest, index->size());
+            for (const auto& sector : index->sectors()) {
+                vm::base::fnv1a(pair_digest, std::uint64_t(sector.charge.particle_number));
+                vm::base::fnv1a(pair_digest, std::uint64_t(sector.charge.spin_twice));
+                vm::base::fnv1a(pair_digest, sector.charge.point_group.irrep);
+                vm::base::fnv1a(pair_digest, sector.reduced_dimension);
+            }
+        }
+    }
+    const auto digest = [&](std::size_t block) {
+        const auto& b = blocks[block];
+        auto hash = pair_basis != nullptr
+                        ? pair_digest
+                        : detail::split_input_digest({b.values.data(), b.values.size()});
+        vm::base::fnv1a(hash, std::uint64_t(b.source.particle_number));
+        vm::base::fnv1a(hash, std::uint64_t(b.source.spin_twice));
+        vm::base::fnv1a(hash, b.source.point_group.irrep);
+        return hash;
+    };
+    const double identity_seconds = execution.ranks != nullptr ? since(identity_started) : 0.0;
+    CandidateSelection selection;
+    std::map<ReducedCharge, std::vector<std::size_t>> retained_ordinals;
+    ReducedIndex bond;
     const auto shared = detail::factorize_split(
-        factors, execution, [&](std::size_t block) { return shapes[block]; }, input,
+        factors, execution, [&](std::size_t block) { return shapes[block]; }, digest, input,
         [](std::size_t, const DenseMatrix<double>& values,
            const DenseFactorizationProvider* provider) {
             return provider != nullptr ? provider->svd(values) : dense_svd(values);
         },
-        true, &timing);
+        [&](std::span<DenseSvd> spectra) {
+            const auto stage_started = Clock::now();
+            segment.emplace(Segment::truncate);
+            std::vector<BlockSvd> values(blocks.size());
+            for (std::size_t block = 0U; block < blocks.size(); ++block) {
+                values[block].charge = blocks[block].source;
+                values[block].factorization.singular = spectra[block].singular;
+            }
+            selection = select_singular_candidates(
+                values, limits, "vibemaquis two-site SVD returned an invalid value",
+                "vibemaquis two-site truncation removed every multiplet");
+            retained_ordinals = retained_by_charge(selection);
+            for (const auto& [charge, ordinals] : retained_ordinals)
+                bond.insert(charge, ordinals.size());
+            std::vector<std::vector<std::size_t>> retained(blocks.size());
+            for (std::size_t block = 0U; block < blocks.size(); ++block)
+                if (const auto found = retained_ordinals.find(blocks[block].source);
+                    found != retained_ordinals.end())
+                    retained[block] = found->second;
+            timing.selection_seconds = since(stage_started);
+            segment.emplace(Segment::svd);
+            return retained;
+        },
+        &timing);
+    timing.input_agreement_seconds += identity_seconds;
     timing.device_svd_seconds = shared.device_seconds;
     timing.host_svd_seconds = shared.host_seconds;
     std::vector<BlockSvd> decompositions(blocks.size());
     for (std::size_t block = 0U; block < blocks.size(); ++block)
         decompositions[block] = {blocks[block].source, std::move(factors[block])};
-    auto stage_started = Clock::now();
-    segment.emplace(Segment::truncate);
-
-    const auto selection = select_singular_candidates(
-        decompositions, limits, "vibemaquis two-site SVD returned an invalid value",
-        "vibemaquis two-site truncation removed every multiplet", false);
-    auto retained_ordinals = retained_by_charge(selection);
-    ReducedIndex bond;
-    for (const auto& [charge, ordinals] : retained_ordinals)
-        bond.insert(charge, ordinals.size());
-    timing.selection_seconds = since(stage_started);
-    stage_started = Clock::now();
+    const auto stage_started = Clock::now();
     segment.emplace(Segment::assemble);
 
     MpsTensor left_tensor = MpsTensor::from_exact_bonds(physical_left_, left_, bond);
@@ -451,7 +497,7 @@ TwoSiteSplitResult TwoSiteTensor::split(SplitDirection direction, const Truncati
                 const double scale =
                     direction == SplitDirection::right_to_left ? factors.singular[ordinal] : 1.0;
                 for (std::size_t row = 0; row < extent; ++row)
-                    first[row + kept * rows] = factors.u(path.offset + row, ordinal) * scale;
+                    first[row + kept * rows] = factors.u(path.offset + row, kept) * scale;
             }
         }
         for (const auto& path : right_product_.entries()) {
@@ -469,7 +515,7 @@ TwoSiteSplitResult TwoSiteTensor::split(SplitDirection direction, const Truncati
                 for (std::size_t r = 0; r < outside->reduced_dimension; ++r)
                     for (std::size_t p = 0; p < physical->reduced_dimension; ++p)
                         first[p * ordinals.size() + kept + r * rows] =
-                            factors.vt(ordinal, path.offset + p * outside->reduced_dimension + r) *
+                            factors.vt(kept, path.offset + p * outside->reduced_dimension + r) *
                             scale;
             }
         }
@@ -498,11 +544,9 @@ std::vector<std::pair<std::size_t, std::size_t>> TwoSiteTensor::split_shapes(std
     return shapes;
 }
 
-StateAvgSplitResult
-TwoSiteTensor::split_state_avg(std::span<const TwoSiteTensor> roots,
-                               std::span<const double> weights, SplitDirection direction,
-                               const TruncationLimits& limits, double gram_tolerance,
-                               const SplitExecution& execution, const ReducedBlockMatrix* density) {
+StateAvgSplitResult TwoSiteTensor::split_state_avg(
+    std::span<const TwoSiteTensor> roots, std::span<const double> weights, SplitDirection direction,
+    const TruncationLimits& limits, double gram_tolerance, const SplitExecution& execution) {
     if (roots.empty() || roots.size() != weights.size() || !valid_limits(limits) ||
         !std::isfinite(gram_tolerance) || gram_tolerance <= 0.0)
         throw std::invalid_argument(
@@ -511,8 +555,6 @@ TwoSiteTensor::split_state_avg(std::span<const TwoSiteTensor> roots,
             vm::base::text(limits.minimum) + " maximum " + vm::base::text(limits.maximum) +
             " cutoff " + vm::base::text(limits.discarded_weight_cutoff) + ", gram tolerance " +
             vm::base::text(gram_tolerance));
-    if (density != nullptr && limits.sector_capacities == nullptr)
-        throw std::logic_error("density split requires exact full-chain sector capacities");
     std::vector<double> normalized_weights;
     try {
         normalized_weights = dmrg_detail::normalize_weights(weights, roots.size(),
@@ -541,12 +583,6 @@ TwoSiteTensor::split_state_avg(std::span<const TwoSiteTensor> roots,
         throw std::invalid_argument("state-averaged split weight normalization overflowed: " +
                                     weights_text());
     }
-    const double small_weight_guard =
-        64.0 * std::numeric_limits<double>::epsilon() * static_cast<double>(roots.size());
-    const bool preserve_positive_roundoff =
-        density != nullptr &&
-        std::any_of(normalized_weights.begin(), normalized_weights.end(),
-                    [&](double weight) { return weight <= small_weight_guard; });
     const auto& layout = roots.front();
     for (const auto& root : roots) {
         if (!detail::same_index(root.physical_left_, layout.physical_left_) ||
@@ -590,39 +626,15 @@ TwoSiteTensor::split_state_avg(std::span<const TwoSiteTensor> roots,
     using Clock = std::chrono::steady_clock;
     const bool rightward = direction == SplitDirection::left_to_right;
     const auto nroots = roots.size();
-    const auto nblocks = density != nullptr ? density->size() : original_blocks;
-    auto shapes = layout.split_shapes(nroots, rightward);
-    std::vector<DenseMatrix<double>> absent(nblocks);
-    if (density != nullptr) {
-        shapes.clear();
-        for (const auto& b : density->blocks()) {
-            const auto n = rightward ? layout.left_product_.size(b.source)
-                                     : layout.right_product_.size(b.source);
-            if (b.source != b.target || b.values.rows() != n || b.values.cols() != n || n == 0U)
-                throw std::invalid_argument(
-                    "split density has an invalid grown sector: density block is " +
-                    vm::base::text(b.values.rows()) + "x" + vm::base::text(b.values.cols()) +
-                    ", grown sector size " + vm::base::text(n));
-            shapes.emplace_back(n, n);
-        }
-    }
-    const auto charge = [&](std::size_t b) {
-        return density != nullptr ? density->blocks()[b].source : layout.data_.blocks()[b].source;
-    };
+    const auto nblocks = original_blocks;
+    const auto shapes = layout.split_shapes(nroots, rightward);
+    const auto charge = [&](std::size_t b) { return layout.data_.blocks()[b].source; };
     const auto source_block = [&](std::size_t root, std::size_t b) -> const DenseMatrix<double>& {
-        if (const auto* c = roots[root].data_.find_block(charge(b), charge(b)))
-            return *c;
-        absent[b] = DenseMatrix<double>(layout.left_product_.size(charge(b)),
-                                        layout.right_product_.size(charge(b)));
-        return absent[b];
+        return roots[root].data_.blocks()[b].values;
     };
     const auto stacked_shape = [&](std::size_t block_index) { return shapes[block_index]; };
     std::vector<DenseSvd> factors(nblocks);
     const auto input = [&](std::size_t block_index, const auto& use) {
-        if (density != nullptr) {
-            use(density->blocks()[block_index].values);
-            return;
-        }
         const auto [rows, cols] = stacked_shape(block_index);
         DenseMatrix<double> stacked(rows, cols);
         for (std::size_t root = 0U; root < nroots; ++root) {
@@ -639,111 +651,85 @@ TwoSiteTensor::split_state_avg(std::span<const TwoSiteTensor> roots,
         }
         use(stacked);
     };
-    SplitTiming split_timing;
+    StateAvgSplitResult result;
+    CandidateSelection selection;
+    std::map<ReducedCharge, std::vector<std::size_t>> retained_ordinals;
+    ReducedIndex bond;
+    const auto digest = [&](std::size_t block) {
+        auto hash = vm::base::fnv_offset;
+        vm::base::fnv1a(hash, rightward);
+        for (std::size_t root = 0U; root < nroots; ++root) {
+            vm::base::fnv1a(hash, std::bit_cast<std::uint64_t>(normalized_weights[root]));
+            const auto& source = source_block(root, block);
+            hash = detail::split_input_digest({source.data(), source.size()}, hash);
+        }
+        const auto q = charge(block);
+        vm::base::fnv1a(hash, std::uint64_t(q.particle_number));
+        vm::base::fnv1a(hash, std::uint64_t(q.spin_twice));
+        vm::base::fnv1a(hash, q.point_group.irrep);
+        return hash;
+    };
     const auto shared = detail::factorize_split(
-        factors, execution, stacked_shape, input,
-        [&](std::size_t block, const DenseMatrix<double>& stacked,
+        factors, execution, stacked_shape, digest, input,
+        [&](std::size_t, const DenseMatrix<double>& stacked,
             const DenseFactorizationProvider* provider) {
-            if (density != nullptr) {
-                if (limits.sector_capacities->find(charge(block)) == nullptr) {
-                    double weight = 0.0;
-                    for (std::size_t i = 0U; i < stacked.size(); ++i)
-                        if (!std::isfinite(stacked.data()[i]))
-                            throw std::runtime_error("excluded density sector is nonfinite");
-                    for (std::size_t i = 0U; i < stacked.rows(); ++i)
-                        weight += stacked(i, i);
-                    const double tolerance = 64.0 * std::numeric_limits<double>::epsilon() *
-                                             std::max(1.0, std::abs(weight));
-                    if (!std::isfinite(weight) || weight < -tolerance)
-                        throw std::runtime_error("excluded density sector has invalid trace");
-                    return DenseSvd{{}, {std::sqrt(std::max(0.0, weight))}, {}};
-                }
-                DenseMatrix<double> matrix(stacked.rows(), stacked.cols());
-                std::copy_n(stacked.data(), stacked.size(), matrix.data());
-                auto eigen = provider != nullptr ? provider->eigen(std::move(matrix))
-                                                 : dense_eigen(std::move(matrix));
-                const auto n = eigen.values.size();
-                DenseSvd f{DenseMatrix<double>(n, n), std::vector<double>(n), {}};
-                const double tolerance = 64.0 * std::numeric_limits<double>::epsilon() *
-                                         std::max(1.0, std::abs(eigen.values.back()));
-                for (std::size_t j = 0; j < n; ++j) {
-                    const double value = eigen.values[n - 1U - j];
-                    if (!std::isfinite(value) || value < -tolerance)
-                        throw std::runtime_error(
-                            "density eigensolve returned an invalid eigenvalue: value " +
-                            vm::base::text(value) + " at index " + vm::base::text(j) + " of " +
-                            vm::base::text(n) + ", tolerance " + vm::base::text(tolerance));
-                    f.singular[j] = std::sqrt(std::max(0.0, value));
-                    std::copy_n(eigen.vectors.data() + (n - 1U - j) * n, n, f.u.data() + j * n);
-                }
-                if (!rightward) {
-                    f.vt = dense_transpose_copy(f.u);
-                    f.u = {};
-                }
-                return f;
-            }
             auto factorization = provider != nullptr ? provider->svd(stacked) : dense_svd(stacked);
-            // Only the shared side is kept.
             (rightward ? factorization.vt : factorization.u) = DenseMatrix<double>{};
             return factorization;
         },
-        density == nullptr, &split_timing);
-
-    StateAvgSplitResult result;
-    result.timing = split_timing;
+        [&](std::span<DenseSvd> spectra) {
+            const auto stage_started = Clock::now();
+            double global_singular_scale = 0.0;
+            for (const auto& factorization : spectra)
+                for (const double value : factorization.singular)
+                    global_singular_scale = std::max(global_singular_scale, value);
+            std::vector<BlockSvd> values(nblocks);
+            for (std::size_t block = 0U; block < nblocks; ++block) {
+                auto& factorization = spectra[block];
+                for (const double value : factorization.singular)
+                    if (!std::isfinite(value) || value < 0.0)
+                        throw std::runtime_error(
+                            "state-averaged split SVD returned an invalid value: block " +
+                            vm::base::text(block) + ", value " + vm::base::text(value));
+                const auto [rows, cols] = stacked_shape(block);
+                const double roundoff = static_cast<double>(std::max(rows, cols)) *
+                                        std::numeric_limits<double>::epsilon() *
+                                        global_singular_scale;
+                for (double& value : factorization.singular)
+                    value = detail::state_avg_singular_value(value, roundoff);
+                // Only the owner has vectors, including full degenerate clusters before truncation.
+                if (factorization.u.size() || factorization.vt.size())
+                    canonicalize_shared_vectors(factorization, direction, block);
+                values[block].charge = charge(block);
+                values[block].factorization.singular = factorization.singular;
+            }
+            selection = select_singular_candidates(
+                values, limits, "state-averaged split SVD returned an invalid value",
+                "state-averaged split removed every multiplet");
+            retained_ordinals = retained_by_charge(selection);
+            for (const auto& [q, ordinals] : retained_ordinals) {
+                for (std::size_t kept = 0U; kept < ordinals.size(); ++kept)
+                    if (ordinals[kept] != kept)
+                        throw std::logic_error("state-averaged retained ordinals are not a prefix");
+                bond.insert(q, ordinals.size());
+            }
+            std::vector<std::vector<std::size_t>> retained(nblocks);
+            for (std::size_t block = 0U; block < nblocks; ++block)
+                if (const auto found = retained_ordinals.find(charge(block));
+                    found != retained_ordinals.end())
+                    retained[block] = found->second;
+            result.timing.selection_seconds =
+                std::chrono::duration<double>(Clock::now() - stage_started).count();
+            return retained;
+        },
+        &result.timing);
     result.timing.device_svd_seconds = shared.device_seconds;
     result.timing.host_svd_seconds = shared.host_seconds;
-    auto stage_started = Clock::now();
     std::vector<BlockSvd> decompositions;
     decompositions.reserve(nblocks);
-    double global_singular_scale = 0.0;
-    for (const auto& factorization : factors)
-        for (const double value : factorization.singular)
-            global_singular_scale = std::max(global_singular_scale, value);
-    for (std::size_t block_index = 0U; block_index < nblocks; ++block_index) {
-        auto& factorization = factors[block_index];
-        double singular_scale = 0.0;
-        for (const double value : factorization.singular) {
-            if (!std::isfinite(value) || value < 0.0)
-                throw std::runtime_error(
-                    "state-averaged split SVD returned an invalid value: block " +
-                    vm::base::text(block_index) + ", value " + vm::base::text(value));
-            singular_scale = std::max(singular_scale, value);
-        }
-        // Direct SVD resolves singular values; explicit densities resolve their squares.
-        const auto [rows, cols] = stacked_shape(block_index);
-        const double roundoff =
-            density != nullptr ? std::sqrt(64.0 * std::numeric_limits<double>::epsilon()) *
-                                     std::max(1.0, singular_scale)
-                               : static_cast<double>(std::max(rows, cols)) *
-                                     std::numeric_limits<double>::epsilon() * global_singular_scale;
-        for (double& value : factorization.singular)
-            value = detail::state_avg_singular_value(value, roundoff, preserve_positive_roundoff);
-        if (density == nullptr || limits.sector_capacities->find(charge(block_index)) != nullptr)
-            canonicalize_density_vectors(factorization, direction, block_index);
-        decompositions.push_back({charge(block_index), std::move(factorization)});
-    }
-
-    const auto selection = select_singular_candidates(
-        decompositions, limits, "state-averaged split SVD returned an invalid value",
-        "state-averaged split removed every multiplet", density != nullptr);
-    auto retained_ordinals = retained_by_charge(selection);
-    ReducedIndex bond;
-    for (const auto& [charge, ordinals] : retained_ordinals) {
-        for (std::size_t kept = 0U; kept < ordinals.size(); ++kept)
-            if (ordinals[kept] != kept)
-                throw std::logic_error(
-                    "state-averaged retained ordinals are not a prefix: charge (N " +
-                    vm::base::text(charge.particle_number) + ", twice spin " +
-                    vm::base::text(charge.spin_twice) + ", irrep " +
-                    vm::base::text(charge.point_group.irrep) + "), position " +
-                    vm::base::text(kept) + " holds ordinal " + vm::base::text(ordinals[kept]));
-        bond.insert(charge, ordinals.size());
-    }
-
-    result.timing.selection_seconds =
-        std::chrono::duration<double>(Clock::now() - stage_started).count();
-    stage_started = Clock::now();
+    for (std::size_t block = 0U; block < nblocks; ++block)
+        decompositions.push_back({charge(block), std::move(factors[block])});
+    auto stage_started = Clock::now();
     result.left.reserve(roots.size());
     result.right.reserve(roots.size());
     result.discarded_weights.assign(roots.size(), 0.0);

@@ -2,6 +2,7 @@
 #include "base/text.hpp"
 
 #include "dmrg/contraction/batched_action.hpp"
+#include "dmrg/plan/gpu_home_ahead.hpp"
 #include "dmrg/tensor/two_site.hpp"
 
 #include <map>
@@ -31,11 +32,13 @@ Su2RootProjections::Su2RootProjections(PlannedBackend& engine,
         left_[r][0].emplace(load_state(
             engine_,
             string_vacuum(union_index(current.front().left_index(), reference.front().left_index()),
-                          0U, false)));
+                          0U, false),
+            k));
         right_[r][k].emplace(load_state(
             engine_,
             string_vacuum(union_index(current.back().right_index(), reference.back().right_index()),
-                          k, true)));
+                          k, true),
+            k));
         if (first_rightward)
             for (std::size_t site = k; site-- > 2U;)
                 step_right(r, site, current);
@@ -107,10 +110,16 @@ std::vector<std::vector<double>> Su2RootProjections::vectors(std::size_t first,
         padded.join(pad(reference[first], outer_left, centre),
                     pad(reference[first + 1U], centre, outer_right), x);
         const auto member = string_identity(root_string);
+        const std::array canonical{plan::gpu_home_canonical_layout(left->layout),
+                                   plan::gpu_home_canonical_layout(right->layout)};
+        const std::array<const BatchedLayout*, 2> stored =
+            engine_.gpu_homes() ? std::array{&canonical[0], &canonical[1]}
+                                : std::array<const BatchedLayout*, 2>{};
         engine_.prepare(batched_action_planner_words(
-                            plan_identity_action_templates(left->layout, right->layout, member),
+                            plan_identity_action_templates(left->layout, right->layout, member,
+                                                           engine_.gpu_homes()),
                             left->layout, right->layout, padded, irreps_, first,
-                            engine_.chunk_elements(), engine_.devices()),
+                            engine_.chunk_elements(), engine_.devices(), stored),
                         left->values, right->values, padded);
         engine_.apply(x, y);
         // The current basis's part: every tile's leading rows and columns (padding appends).

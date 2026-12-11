@@ -145,7 +145,7 @@ Communicator* attach_world(std::optional<int> fortran_handle) {
         instance() = std::make_unique<MpiCommunicator>(ranks);
     return world();
 #else
-    throw std::runtime_error("this build has no MPI support; a communicator is not accepted");
+    throw std::runtime_error("an MPI communicator needs a build with VM_ENABLE_MPI");
 #endif
 }
 

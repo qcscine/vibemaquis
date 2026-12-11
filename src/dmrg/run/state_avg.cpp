@@ -79,7 +79,7 @@ public:
         : common_(common), centers_(centers), initial_pairs_(initial_pairs), weights_(weights),
           algebra_(algebra), restarted_(restarted), sweep_origin_(sweep_origin),
           endpoint_energies_(weights.size()) {}
-    dmrg_detail::SweepCapabilities capabilities() const override { return {true, true, true}; }
+    bool supports_stability() const override { return true; }
     const TwoSiteTensor& merge(std::size_t sweep, std::size_t first, bool rightward) override {
         pairs_.clear();
         pairs_.reserve(weights_.size());
@@ -116,21 +116,16 @@ public:
         return from_sequential(basis, vectors);
     }
     void solution(const Su2PairCoupledBasis& basis, BatchedSolve& solved) override {
-        density_.reset();
         solutions_ = to_sequential(basis, solved.solved.eigenvectors);
-    }
-    void white(PlannedSweep& sweep, const Su2PairCoupledBasis&, const BatchedSolve&, bool rightward,
-               double weight) override {
-        density_.emplace(sweep.density(solutions_, weights_, weight, rightward));
     }
     void split(const Su2PairCoupledBasis&, const BatchedSolve&, bool rightward,
                const TruncationLimits& limits, SplitExecution execution,
                double tolerance) override {
         try {
-            split_ = TwoSiteTensor::split_state_avg(
-                solutions_, weights_,
-                rightward ? SplitDirection::left_to_right : SplitDirection::right_to_left, limits,
-                tolerance, execution, density_ ? &*density_ : nullptr);
+            split_ = TwoSiteTensor::split_state_avg(solutions_, weights_,
+                                                    rightward ? SplitDirection::left_to_right
+                                                              : SplitDirection::right_to_left,
+                                                    limits, tolerance, execution);
         } catch (const std::invalid_argument& error) {
             throw ValidationError(error.what());
         }
@@ -229,7 +224,6 @@ private:
     std::vector<double> endpoint_energies_;
     std::vector<TwoSiteTensor> pairs_, solutions_;
     StateAvgSplitResult split_;
-    std::optional<ReducedBlockMatrix> density_;
 };
 
 } // namespace
@@ -250,8 +244,9 @@ void dmrg_detail::solve_state_avg(const Su2PreparedDMRG& prepared, const DMRGOpt
         throw ValidationError("state-averaged optimization requires at least two sites: " +
                               vm::base::text(prepared.physical().size()) + " given");
     if (runtime.options != nullptr || runtime.result_commit || opts.init_method == InitMethod::chkp)
-        dmrg_detail::begin_chkp_session(runtime, opts, prepared.integrals(), prepared.irreps(),
-                                        prepared.target(), execution.initial_checkpoint,
+        dmrg_detail::begin_chkp_session(runtime, opts, prepared.integral_identity(),
+                                        prepared.irreps(), prepared.target(),
+                                        execution.initial_checkpoint,
                                         {.method = dmrg_detail::CheckpointMethod::state_avg,
                                          .nroots = nroots,
                                          .weights = weights});
@@ -352,7 +347,7 @@ void dmrg_detail::solve_state_avg(const Su2PreparedDMRG& prepared, const DMRGOpt
         sweep_state.objectives.previous = restart->previous_energy;
         sweep_state.objectives.earlier = restart->earlier_energy;
         sweep_state.energies = restart->roots->energies;
-        const auto earlier = vm::io::earlier_root_energies(restart->result_record);
+        const auto earlier = restart->summary.earlier_root_energies;
         for (std::size_t root = 0U; root < nroots; ++root) {
             sweep_state.root_energies[root].previous = sweep_state.energies[root];
             if (root < earlier.size())

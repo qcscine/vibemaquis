@@ -130,6 +130,8 @@ std::optional<ScalarGpuActionUpdateRecord> Su2SweepRoute::finish_update() {
     update.spill_seconds = std::move(report.spill_seconds);
     update.spill_bytes = std::move(report.spill_bytes);
     update.spill_counts = std::move(report.spill_counts);
+    update.graph_counts = std::move(report.graph_counts);
+    update.matrix_work = std::move(report.matrix_work);
     reported_ = now;
     publish();
     return update;

@@ -12,12 +12,13 @@
 #include <thrust/sort.h>
 
 #include <algorithm>
+#include <limits>
 #include <vector>
 
 // A planned action shared among devices and emitted as GEMM rows: the compiler's bind and emission
 // (BatchedActionProgram) where the planner runs. Each device owns a contiguous range of storage
 // positions (left members by flat ordinal, then right ones), cut at equal shares of an integer
-// work prefix; a run splits into parts where its stage-side members change owner. A device's parts
+// work prefix; a run splits into parts where its stage-side members change home. A device's parts
 // fall into input groups (the record's group key) whose merged stage rows are the segments; groups
 // into chunks by their scratch prefix (a chunk holds the groups starting in one cap window); its
 // mix columns, merged per mix block, are combined once at preparation. Rows follow BatchedGemm,
@@ -220,7 +221,7 @@ ActionParts action_parts(const Execution& execution, const ActionPlan& plan, Wor
         }
         device_of[p] = d < devices ? d : devices - 1U;
     });
-    // Parts: a run split where its stage-side members change owner.
+    // Parts: a run split where its stage-side members change home.
     Word* count = arena.template get<Word>(runs + 1);
     Word* first = arena.template get<Word>(runs + 1);
     execution.zero(count + runs, Index(sizeof(Word)));
@@ -278,6 +279,7 @@ ActionParts action_parts(const Execution& execution, const ActionPlan& plan, Wor
 struct ActionShare {
     Word* gemms[4] = {};
     Index gemm_count[4] = {};
+    const Word* call_labels = nullptr; // Optional (chunk, phase) labels per GEMM row.
     std::vector<Index> chunk_first[3];
     Index chunks = 0;
     double* weights = nullptr;
@@ -299,9 +301,8 @@ struct ActionShare {
     Index mix_region_count = 0;
 };
 
-// distributed_mixes: the mix arena is filled from outside (mix_plan.hpp: each mix column computed
-// by the device holding its source rows), so the share has no mix rows and packs no mix sources.
-// shortcut: local mixes remain for the current GPU backend; the switch goes with that backend.
+// External mixes are reduced to their readers before applications, so this share has no
+// mix-construction rows or packed mix sources. Host execution can form its mixes in place.
 template <class Execution, class Arena>
 ActionShare action_share(const Execution& execution, const ActionPlan& plan, const ActionParts& all,
                          Word device, Word chunk_cap, bool pack, Arena& arena,
@@ -464,7 +465,9 @@ ActionShare action_share(const Execution& execution, const ActionPlan& plan, con
     thrust::exclusive_scan(policy, weight_size, weight_size + finals + 1, weight_at);
     // The mixes' weights first, when this share runs its mixes (distributed ones read the plan's).
     const Index mix_weight_count = distributed_mixes ? 0 : plan.weights_count;
-    share.weights_count = mix_weight_count + Index(execution.read(weight_at + finals));
+    if (n && P.transition_stride > (std::numeric_limits<Index>::max() - mix_weight_count) / n)
+        throw std::overflow_error("action weight upper bound exceeds the index range");
+    share.weights_count = mix_weight_count + n * P.transition_stride;
     share.weights = reinterpret_cast<double*>(arena.template get<Word>(share.weights_count));
     execution.zero(share.weights, share.weights_count * Index(sizeof(double)));
     execution.copy(share.weights, plan.weights, mix_weight_count * Index(sizeof(double)));
@@ -522,24 +525,26 @@ ActionShare action_share(const Execution& execution, const ActionPlan& plan, con
         region_size[r] = s.rows * (region[r * 3 + 2] - region[r * 3 + 1]) * s.cols;
     });
     thrust::exclusive_scan(policy, region_size, region_size + regions + 1, region_at);
-    share.mix_elements = execution.read(region_at + regions);
     share.mix_regions = region;
     share.mix_region_at = region_at;
     share.mix_region_count = regions;
     // 6. The arenas: the largest chunk's stage and partials.
     {
-        const auto chunk_stage = execution.read(chunk_segment, chunks + 1);
-        const auto chunk_parts = execution.read(chunk_partial, chunks + 1);
-        const auto stage_bases = execution.read(stage_at, segments + 1);
-        const auto partial_bases = execution.read(partial_at, n + 1);
-        for (Index c = 0; c < chunks; ++c) {
-            const auto u = std::size_t(c);
-            share.stage_elements = std::max(share.stage_elements, stage_bases[chunk_stage[u + 1]] -
-                                                                      stage_bases[chunk_stage[u]]);
-            share.partial_elements =
-                std::max(share.partial_elements,
-                         partial_bases[chunk_parts[u + 1]] - partial_bases[chunk_parts[u]]);
-        }
+        auto* sizes = arena.template get<Word>(4);
+        execution.zero(sizes, 4 * Index(sizeof(Word)));
+        each(execution, chunks, [=] VM_PLAN_FN(Index c) {
+            atomic_max(sizes, stage_at[chunk_segment[c + 1]] - stage_at[chunk_segment[c]]);
+            atomic_max(sizes + 1, partial_at[chunk_partial[c + 1]] - partial_at[chunk_partial[c]]);
+        });
+        each(execution, 1, [=] VM_PLAN_FN(Index) {
+            sizes[2] = weight_at[finals];
+            sizes[3] = region_at[regions];
+        });
+        const auto maxima = execution.read(sizes, 4);
+        share.stage_elements = maxima[0];
+        share.partial_elements = maxima[1];
+        share.weights_count = mix_weight_count + Index(maxima[2]);
+        share.mix_elements = maxima[3];
     }
     // The combined members a mix region reads: rows [run + low, run + high] of its block's slab.
     const auto region_members = [=] VM_PLAN_FN(Index r, Word * low, Word * high) {
@@ -701,7 +706,10 @@ ActionShare action_share(const Execution& execution, const ActionPlan& plan, con
     each(execution, segments,
          [=] VM_PLAN_FN(Index s) { stage_count[s] = record_view(P, segment[s * 4 + 3]).in.tiles; });
     thrust::exclusive_scan(policy, stage_count, stage_count + segments + 1, stage_first);
-    share.gemm_count[1] = Index(execution.read(stage_first + segments));
+    if (std::max(segments, n) && P.transition_stride > std::numeric_limits<Index>::max() /
+                                                           gemm_words / std::max(segments, n))
+        throw std::overflow_error("action GEMM upper bound exceeds the index range");
+    share.gemm_count[1] = segments * P.transition_stride;
     share.gemms[1] = arena.template get<Word>(share.gemm_count[1] * gemm_words);
     {
         Word* rows = share.gemms[1];
@@ -732,7 +740,7 @@ ActionShare action_share(const Execution& execution, const ActionPlan& plan, con
         second_count[i] = v.valid() ? tile_ranges(P.tiles, v.record) : 0U;
     });
     thrust::exclusive_scan(policy, second_count, second_count + n + 1, second_first);
-    share.gemm_count[2] = Index(execution.read(second_first + n));
+    share.gemm_count[2] = n * P.transition_stride;
     share.gemms[2] = arena.template get<Word>(share.gemm_count[2] * gemm_words);
     {
         Word* rows = share.gemms[2];
@@ -840,6 +848,7 @@ ActionShare action_share(const Execution& execution, const ActionPlan& plan, con
             }
         });
     }
+    auto* diagonal_sizes = arena.template get<Word>(2);
     { // Ordered by output tile (stable: each tile sums its terms in one order).
         const Index terms = share.diagonal_count;
         Word* output = arena.template get<Word>(terms);
@@ -895,8 +904,10 @@ ActionShare action_share(const Execution& execution, const ActionPlan& plan, con
         });
         thrust::exclusive_scan(policy, a_size, a_size + tiles + 1, a_at);
         thrust::exclusive_scan(policy, b_size, b_size + tiles + 1, b_at);
-        share.diagonal_scratch[0] = execution.read(a_at + tiles);
-        share.diagonal_scratch[1] = execution.read(b_at + tiles);
+        each(execution, 1, [=] VM_PLAN_FN(Index) {
+            diagonal_sizes[0] = a_at[tiles];
+            diagonal_sizes[1] = b_at[tiles];
+        });
         share.diagonal_gather = arena.template get<Word>(terms * 4);
         Word* gather = share.diagonal_gather;
         each(execution, terms, [=] VM_PLAN_FN(Index t) {
@@ -916,17 +927,26 @@ ActionShare action_share(const Execution& execution, const ActionPlan& plan, con
     }
     // Per chunk its first rows of stage 1, stage 2 and finals.
     {
-        const auto chunk_stage = execution.read(chunk_segment, chunks + 1);
-        const auto chunk_parts = execution.read(chunk_partial, chunks + 1);
-        const auto chunk_finals = execution.read(chunk_final, chunks + 1);
-        const auto stage_rows = execution.read(stage_first, segments + 1);
-        const auto second_rows = execution.read(second_first, n + 1);
-        for (Index c = 0; c <= chunks; ++c) {
-            const auto u = std::size_t(c);
-            share.chunk_first[0].push_back(Index(stage_rows[chunk_stage[u]]));
-            share.chunk_first[1].push_back(Index(second_rows[chunk_parts[u]]));
-            share.chunk_first[2].push_back(Index(chunk_finals[u]));
-        }
+        auto* first = arena.template get<Word>(4 + 3 * (chunks + 1));
+        each(execution, 1, [=] VM_PLAN_FN(Index) {
+            first[0] = stage_first[segments];
+            first[1] = second_first[n];
+            first[2] = diagonal_sizes[0];
+            first[3] = diagonal_sizes[1];
+        });
+        each(execution, chunks + 1, [=] VM_PLAN_FN(Index c) {
+            first[4 + c] = stage_first[chunk_segment[c]];
+            first[4 + chunks + 1 + c] = second_first[chunk_partial[c]];
+            first[4 + 2 * (chunks + 1) + c] = chunk_final[c];
+        });
+        const auto rows = execution.read(first, 4 + 3 * (chunks + 1));
+        share.gemm_count[1] = Index(rows[0]);
+        share.gemm_count[2] = Index(rows[1]);
+        share.diagonal_scratch[0] = rows[2];
+        share.diagonal_scratch[1] = rows[3];
+        for (Index phase = 0; phase < 3; ++phase)
+            share.chunk_first[phase].assign(rows.begin() + 4 + phase * (chunks + 1),
+                                            rows.begin() + 4 + (phase + 1) * (chunks + 1));
     }
     return share;
 }

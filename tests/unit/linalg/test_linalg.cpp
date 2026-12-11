@@ -383,12 +383,12 @@ TEST_CASE("linalg GEMM infers NN TN and NT layouts including beta", "[linalg][ge
     std::array<double, 20> sliced_a_storage{};
     std::array<double, 20> sliced_b_storage{};
     std::array<double, 20> sliced_c_storage{};
-    MatrixView<double> sliced_a_owner(sliced_a_storage.data(), 5U, 3U, 1U, 6U);
-    MatrixView<double> sliced_b_owner(sliced_b_storage.data(), 4U, 3U, 1U, 6U);
-    MatrixView<double> sliced_c_owner(sliced_c_storage.data(), 5U, 2U, 1U, 7U);
-    auto sliced_a = vm::linalg::submatrix(sliced_a_owner, 1U, 0U, 2U, 3U);
-    auto sliced_b = vm::linalg::submatrix(sliced_b_owner, 1U, 0U, 3U, 2U);
-    auto sliced_c = vm::linalg::submatrix(sliced_c_owner, 2U, 0U, 2U, 2U);
+    MatrixView<double> sliced_a_home(sliced_a_storage.data(), 5U, 3U, 1U, 6U);
+    MatrixView<double> sliced_b_home(sliced_b_storage.data(), 4U, 3U, 1U, 6U);
+    MatrixView<double> sliced_c_home(sliced_c_storage.data(), 5U, 2U, 1U, 7U);
+    auto sliced_a = vm::linalg::submatrix(sliced_a_home, 1U, 0U, 2U, 3U);
+    auto sliced_b = vm::linalg::submatrix(sliced_b_home, 1U, 0U, 3U, 2U);
+    auto sliced_c = vm::linalg::submatrix(sliced_c_home, 2U, 0U, 2U, 2U);
     for (std::size_t column = 0; column < sliced_a.cols(); ++column)
         for (std::size_t row = 0; row < sliced_a.rows(); ++row)
             sliced_a.data()[row + column * sliced_a.col_stride()] = a_values[row + column * 2U];

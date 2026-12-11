@@ -53,13 +53,17 @@ Calls action_calls(const Execution& execution, const ActionShare& share, const A
     each(execution, rows,
          [=] VM_PLAN_FN(Index r) { count[r] = singles(row_table + r * gemm_words); });
     thrust::exclusive_scan(policy, count, count + rows + 1, first);
-    const auto entries = Index(execution.read(first + rows));
+    const Word total = execution.read(first + rows);
+    if (total > Word(std::numeric_limits<Index>::max()))
+        throw std::overflow_error("action call entries exceed the index range");
+    const auto entries = Index(total);
     auto* keys = arena.template get<CallKey>(entries);
     auto** a = reinterpret_cast<const double**>(arena.template get<Word>(entries));
     auto** b = reinterpret_cast<const double**>(arena.template get<Word>(entries));
     auto** c = reinterpret_cast<double**>(arena.template get<Word>(entries));
     const Index base1 = phase_base[1], base2 = phase_base[2], base3 = phase_base[3];
     const ActionArenas at = arenas;
+    const Word* labels = share.call_labels;
     each(execution, rows, [=] VM_PLAN_FN(Index r) {
         const Word* g = row_table + r * gemm_words;
         const Word phase = r < base1 ? 0U : r < base2 ? 1U : r < base3 ? 2U : 3U;
@@ -93,7 +97,12 @@ Calls action_calls(const Execution& execution, const ActionShare& share, const A
                 be += e * g[19];
                 ce += e * split * g[15];
             }
-            keys[x] = CallKey{{chunk, phase, g[0], g[4], g[1], sn, g[3], g[7], ldb, ldc}};
+            keys[x] = CallKey{
+                {chunk, phase, g[0], g[4], g[1], sn, g[3], g[7], ldb, ldc, 0U, as_word(1.0)}};
+            if (labels) {
+                keys[x].w[0] = labels[2 * r];
+                keys[x].w[1] = labels[2 * r + 1];
+            }
             a[x] = ae;
             b[x] = be;
             c[x] = ce;
@@ -118,24 +127,6 @@ Calls diagonal_calls(const Execution& execution, const ActionShare& share, doubl
     arenas[action_detail::left_arena] = b;
     arenas[action_detail::right_arena] = a;
     return action_calls(execution, tiles, arenas, arena);
-}
-
-// A mix group's GEMMs (`count` rows of gemm_words at `gemms`, mix_plan.hpp) over this device's
-// slices of the states, the plan's weights and the group's out arena.
-template <class Execution, class Arena>
-Calls mix_group_calls(const Execution& execution, Word* gemms, Index count, double* left,
-                      double* right, double* weights, double* out, Arena& arena) {
-    ActionShare rows;
-    rows.gemms[0] = gemms;
-    rows.gemm_count[0] = count;
-    for (auto& f : rows.chunk_first)
-        f = {0};
-    ActionArenas arenas{};
-    arenas[action_detail::left_arena] = left;
-    arenas[action_detail::right_arena] = right;
-    arenas[action_detail::weights_arena] = weights;
-    arenas[action_detail::mix_arena] = out;
-    return action_calls(execution, rows, arenas, arena);
 }
 
 } // namespace vibemaquis::plan

@@ -44,9 +44,6 @@ public:
     void start_sweep(std::span<const MpsTensor> sites, bool rightward);
     // Plans and prepares the action of bond (first, first + 1) in `basis`.
     void prepare(std::size_t first, bool rightward, const Su2PairCoupledBasis& basis);
-    [[nodiscard]] ReducedBlockMatrix density(std::span<const TwoSiteTensor> roots,
-                                             std::span<const double> weights, double noise,
-                                             bool rightward);
     [[nodiscard]] PlannedBackend& engine() noexcept { return backend_; }
     // Moves the boundary past bond `first` (its isometry is in `sites`), storing the state it
     // leaves for the next sweep.
@@ -84,6 +81,8 @@ private:
         bool rightward = false;
         std::optional<BatchedActionTemplates> templates;
         std::optional<BatchedLayout> moving;
+        std::optional<std::array<std::vector<OperatorIdentity>, 2>> operand_members;
+        double action_plan_seconds = 0.0;
     };
     void join(); // the planning ahead, into ready_
     [[nodiscard]] std::pair<BatchedLayout, BatchedAdjointExpansion>
@@ -105,6 +104,7 @@ private:
     // also serves work overlapping the step (the split's gauge propagation).
     std::shared_ptr<vm::execution::TaskExecutor> planning_;
     double storage_plan_seconds_ = 0.0;
+    double action_plan_seconds_ = 0.0;
     Ahead ready_;
     std::future<Ahead> ahead_; // last: joined before the members it reads go
 };

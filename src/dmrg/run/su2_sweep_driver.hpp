@@ -14,12 +14,6 @@ namespace vibemaquis::dmrg_detail {
 // The three public trace/progress forms describe the same sweep execution.
 enum class SweepPublication { ground, constrained, state_avg };
 
-struct SweepCapabilities {
-    bool noise = false;
-    bool stability = false;
-    bool converge_after_noise = false;
-};
-
 struct SweepTruncation {
     std::size_t bond_dimension = 0U;
     double discarded_weight = 0.0;
@@ -66,7 +60,7 @@ struct SweepExtrapolation {
 class Su2LocalStrategy {
 public:
     virtual ~Su2LocalStrategy() = default;
-    virtual SweepCapabilities capabilities() const = 0;
+    virtual bool supports_stability() const = 0;
     virtual const TwoSiteTensor& merge(std::size_t sweep, std::size_t first, bool rightward) = 0;
     virtual std::vector<std::vector<double>> initial(const Su2PairCoupledBasis& basis) = 0;
     virtual std::vector<std::vector<double>> constraints(const Su2PairCoupledBasis&) { return {}; }
@@ -76,8 +70,6 @@ public:
                                                            const BatchedSolve& solved,
                                                            std::vector<double> probe) = 0;
     virtual void solution(const Su2PairCoupledBasis& basis, BatchedSolve& solved) = 0;
-    virtual void white(PlannedSweep& sweep, const Su2PairCoupledBasis& basis,
-                       const BatchedSolve& solved, bool rightward, double weight) = 0;
     virtual void split(const Su2PairCoupledBasis& basis, const BatchedSolve& solved, bool rightward,
                        const TruncationLimits& limits, SplitExecution execution,
                        double tolerance) = 0;
@@ -105,9 +97,7 @@ public:
     Su2SingleRootStrategy(std::span<MpsTensor> sites, std::span<const LocalAlgebra> algebra,
                           bool pair_split)
         : sites_(sites), algebra_(algebra), pair_split_(pair_split) {}
-    SweepCapabilities capabilities() const override {
-        return {pair_split_, pair_split_, pair_split_};
-    }
+    bool supports_stability() const override { return pair_split_; }
     std::vector<std::vector<double>> initial(const Su2PairCoupledBasis& basis) override;
     std::vector<double> probe_initial(const Su2PairCoupledBasis& basis, std::uint64_t seed,
                                       std::size_t sweep, std::size_t first) override;
@@ -115,8 +105,6 @@ public:
                                                    const BatchedSolve& solved,
                                                    std::vector<double> probe) override;
     void solution(const Su2PairCoupledBasis& basis, BatchedSolve& solved) override;
-    void white(PlannedSweep& sweep, const Su2PairCoupledBasis& basis, const BatchedSolve& solved,
-               bool rightward, double weight) override;
     void split(const Su2PairCoupledBasis& basis, const BatchedSolve& solved, bool rightward,
                const TruncationLimits& limits, SplitExecution execution, double tolerance) override;
     const SplitTiming& split_timing() const override { return split_->timing; }
@@ -140,7 +128,6 @@ protected:
 private:
     bool pair_split_;
     std::optional<TwoSiteTensor> solution_;
-    std::optional<ReducedBlockMatrix> density_;
     std::optional<TwoSiteSplitResult> split_;
     std::unique_ptr<SplitCommit> commit_;
 };

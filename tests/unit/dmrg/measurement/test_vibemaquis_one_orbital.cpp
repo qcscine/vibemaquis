@@ -157,7 +157,9 @@ TEST_CASE("one-orbital checkpoints load and restart at the converged exact curso
 
     auto parsed = api::dmrg_detail::parse_fcidump(std::get<api::FcidumpText>(source).value);
     (void)api::dmrg_detail::normalize_and_validate(request, parsed.integrals);
-    const auto identity = api::dmrg_detail::chkp_identity(request, parsed.integrals);
+    const auto identity = api::dmrg_detail::chkp_identity(
+        request, api::dmrg_detail::chkp_integral_identity(request, parsed.integrals),
+        parsed.integrals.norb);
     const auto cursor = api::dmrg_detail::read_checkpoint(path.string(), &identity);
     REQUIRE(cursor.next_sweep == 0U);
     REQUIRE(cursor.converged);

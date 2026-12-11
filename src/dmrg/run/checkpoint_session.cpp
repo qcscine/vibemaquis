@@ -9,6 +9,7 @@
 #include "dmrg/tensor/mps.hpp"
 #include "dmrg/tensor/reduced_tensor.hpp"
 #include "dmrg/tensor/wf_state.hpp"
+#include "execution/communicator.hpp"
 #include "io/checkpoint.hpp"
 #include "io/integral_identity.hpp"
 #include "io/result_record.hpp"
@@ -64,7 +65,7 @@ void initialize_result_session(ChkpRuntime& runtime, ScalarPhaseTiming* timing,
 }
 
 void record_sweep(ChkpRuntime& runtime, std::span<const RootResult> roots) {
-    if (runtime.options == nullptr && !runtime.result_commit)
+    if ((runtime.options == nullptr || !runtime.options->output) && !runtime.result_commit)
         return;
     {
 
@@ -97,21 +98,24 @@ void commit_sweep_result(ChkpRuntime& runtime) {
     }
 }
 
-RestartIdentity chkp_identity(const ::vibemaquis::DMRGOpts& opts, const FcidumpData& integrals,
-                              const ChkpRoots& roots) {
+std::string chkp_integral_identity(const ::vibemaquis::DMRGOpts& opts,
+                                   const FcidumpData& integrals) {
+    const auto encoding = point_group_encoding(integrals);
+    return integral_identity(integrals,
+                             encoding == PointGroupEncoding::c1 ? "c1" : "fcidump_orbsym",
+                             *opts.sector.spin_twice, opts.sector.irrep);
+}
+
+RestartIdentity chkp_identity(const ::vibemaquis::DMRGOpts& opts, const std::string& integrals,
+                              std::size_t nsites, const ChkpRoots& roots) {
     RestartIdentity out;
     out.method = roots.method;
     out.nroots = roots.nroots;
     out.weights = roots.weights;
-    const auto encoding = point_group_encoding(integrals);
-    // The FCIDUMP integer irrep labels 1..8 of D2h and its subgroups (Molpro order).
-    out.integral_identity =
-        integral_identity(integrals, encoding == PointGroupEncoding::c1 ? "c1" : "fcidump_orbsym",
-                          *opts.sector.spin_twice, opts.sector.irrep);
+    out.integral_identity = integrals;
     if (opts.orbital_order.empty()) {
-        out.orbital_order.reserve(integrals.norb);
-        for (std::size_t i = 0; i < integrals.norb; ++i)
-            out.orbital_order.push_back(i);
+        for (std::size_t site = 0U; site < nsites; ++site)
+            out.orbital_order.push_back(site);
     } else {
         out.orbital_order.assign(opts.orbital_order.begin(), opts.orbital_order.end());
     }
@@ -130,14 +134,14 @@ RestartIdentity chkp_identity(const ::vibemaquis::DMRGOpts& opts, const FcidumpD
 }
 
 void begin_chkp_session(ChkpRuntime& runtime, const ::vibemaquis::DMRGOpts& opts,
-                        const FcidumpData& integrals, std::span<const PG> irreps,
+                        const std::string& integrals, std::span<const PG> irreps,
                         ReducedCharge target, RestartState* prepared_start,
                         const ChkpRoots& roots) {
     if (roots.nroots > 1U)
         runtime.roots.emplace();
     {
         OperationRegion identity_region(OperationPhase::restart_identity);
-        runtime.identity.emplace(chkp_identity(opts, integrals, roots));
+        runtime.identity.emplace(chkp_identity(opts, integrals, irreps.size(), roots));
     }
     runtime.record.excited_method = roots.method == CheckpointMethod::state_avg
                                         ? MultiRootMethod::state_avg
@@ -150,9 +154,11 @@ void begin_chkp_session(ChkpRuntime& runtime, const ::vibemaquis::DMRGOpts& opts
     const auto path = start ? opts.init_chkp : runtime.options->restart->string();
     if (start && prepared_start == nullptr)
         throw ValidationError("checkpoint initialization requires an explicit prepared state");
-    auto restart = start            ? std::move(*prepared_start)
-                   : runtime.reader ? runtime.reader->read(&*runtime.identity)
-                                    : read_checkpoint(path, &*runtime.identity);
+    auto restart =
+        start ? std::move(*prepared_start)
+        : runtime.reader
+            ? runtime.reader->read(&*runtime.identity, false, {}, vm::execution::world())
+            : read_checkpoint(path, &*runtime.identity, false, {}, vm::execution::world());
     runtime.reader.reset();
     std::optional<OperationRegion> validation_detail(std::in_place,
                                                      OperationDetail::checkpoint_validation);
@@ -162,13 +168,13 @@ void begin_chkp_session(ChkpRuntime& runtime, const ::vibemaquis::DMRGOpts& opts
     }
     // A continued history merges the stored record's operation timing: older records stop here,
     // not after the sweeps.
-    if (!start && !vm::io::has_operation_timing(restart.result_record))
+    if (!start && !restart.summary.operation_timing)
         throw ValidationError("checkpoint predates the operation-timing result record; its "
                               "history cannot be continued (start a new run): " +
                               path);
     runtime.sweep_origin = restart.sweep_origin;
     runtime.record.restart = restart.kind;
-    runtime.record.warmup = vm::io::warmup_from_record(restart.result_record);
+    runtime.record.warmup = restart.summary.warmup;
     if (runtime.timing != nullptr)
         runtime.timing->restart_record = restart.result_record;
     // What the restart does that the options do not show.

@@ -44,28 +44,6 @@ std::size_t qr_workspace(std::size_t rows, std::size_t cols) {
 #endif
 }
 
-std::size_t eigen_workspace(std::size_t n) {
-#ifdef VM_ENABLE_CUDA
-    cusolverDnHandle_t raw = nullptr;
-    if (const auto created = cusolverDnCreate(&raw); created != CUSOLVER_STATUS_SUCCESS)
-        throw std::runtime_error("dry run: cannot create a cuSOLVER handle: status " +
-                                 vm::base::text(static_cast<int>(created)));
-    const auto destroy = [](cusolverDnHandle_t h) { (void)cusolverDnDestroy(h); };
-    const std::unique_ptr<std::remove_pointer_t<cusolverDnHandle_t>, decltype(destroy)> handle(
-        raw, destroy);
-    int lwork = 0;
-    if (cusolverDnDsyevd_bufferSize(handle.get(), CUSOLVER_EIG_MODE_VECTOR, CUBLAS_FILL_MODE_UPPER,
-                                    int(n), nullptr, int(n), nullptr,
-                                    &lwork) != CUSOLVER_STATUS_SUCCESS)
-        throw std::runtime_error("dry run: cuSOLVER symmetric eigen workspace query failed: size " +
-                                 vm::base::text(n));
-    return std::size_t(std::max(lwork, 1));
-#else
-    throw std::runtime_error("dry run: density eigensolve of size " + std::to_string(n) +
-                             " needs cuSOLVER's workspace query: use the CUDA build's dryrun");
-#endif
-}
-
 void normalize_shapes(MpsTensor& site, MpsTensor& adjacent, bool left,
                       vm::execution::TaskExecutor* executor,
                       std::span<const DenseFactorizationProvider* const> providers) {

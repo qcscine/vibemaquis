@@ -124,25 +124,24 @@ TEST_CASE("checkpoint norm children are included once and ignore cleanup detail"
                 .margin(1e-12));
 }
 
-TEST_CASE("runtime transfer telemetry counts planned batches by physical node",
+TEST_CASE("runtime transfer telemetry counts directed payload by physical node",
           "[telemetry][exchange]") {
     using namespace vibemaquis;
-    // Interleaved ranks, asymmetric pieces, a self copy and three cap-limited batches.
-    const std::vector<std::vector<plan::Word>> send{{0, 99, 0}, {0, 9, 0}, {0, 3, 0}, {}};
-    const std::vector<std::vector<plan::Word>> recv{{0, 99, 0}, {0, 2, 0}, {}, {0, 6, 0}};
-    copy_plan::ExchangePlan plan;
-    plan.plan(0, 4, send, recv, 4);
     for (const auto& nodes :
          {std::vector<std::uint64_t>{0, 1, 0, 1}, std::vector<std::uint64_t>{0, 0, 0, 0},
           std::vector<std::uint64_t>{0, 1, 2, 3}}) {
         TransferCounters counter;
-        counter.exchange(plan, 0, nodes, 5);
+        counter.peer(0, 0, nodes, 99 * 8, 99 * 8); // self traffic is excluded
+        counter.peer(0, 1, nodes, 4 * 8, 2 * 8);
+        counter.peer(0, 1, nodes, 4 * 8, 0);
+        counter.peer(0, 1, nodes, 1 * 8, 0);
+        counter.peer(0, 2, nodes, 3 * 8, 0);
+        counter.peer(0, 3, nodes, 0, 4 * 8);
+        counter.peer(0, 3, nodes, 0, 2 * 8);
         REQUIRE(counter.bytes[0] + counter.bytes[2] == 12U * 8U);
         REQUIRE(counter.bytes[1] + counter.bytes[3] == 8U * 8U);
         REQUIRE(counter.messages[0] + counter.messages[2] == 4U);
         REQUIRE(counter.messages[1] + counter.messages[3] == 3U);
-        REQUIRE(counter.batches == 3U);
-        REQUIRE(counter.scheduled_batches == 5U);
         if (nodes[1] == 0U) {
             REQUIRE(counter.bytes[2] == 0U);
             REQUIRE(counter.bytes[3] == 0U);

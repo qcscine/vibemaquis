@@ -399,8 +399,12 @@ The weighted families take their integrals once, when the boundary recurrence ad
 second second-quantized operator of a pair. After that they are only transported
 [Wou14, Eq. (2.35)]. A three-operator complement is formed from the two-operator complements
 when its third operator is added [Wou14, text after Eq. (2.35)]. A block holds the weighted
-pairs (`pair_complement`) while it has more sites than the other side. The other side then
-holds the bare pairs.
+pairs (`pair_complement`) on the left at cuts $c\ge\lfloor K/2\rfloor$ and on the right at
+cuts $c\le\lfloor K/2\rfloor+1$. Thus every two-site centre has one complementary
+environment and one bare-pair environment, including the middle and odd $K$. On crossing
+these thresholds, the recurrence renormalises the bare pairs before converting them once
+to complements; subsequent steps transport and inject complements. Only centre-labelled
+pair sums are expanded in the action, never a missing middle two-block complement.
 
 ### 3.2 One recurrence step
 
@@ -647,6 +651,34 @@ Code: `src/dmrg/contraction/operator_boundary.cpp` `pair_coefficients_have_adjoi
 The check reads $\sigma$ from the adjoint scale table for the external pair and for the
 internal pair, including the same-orbital rows. It uses a $10^{-12}$ relative tolerance.
 Storage is shared only when (3.12) holds.
+
+### 3.5 GPU homes
+
+Distribution does not change the boundary recurrences above. Each canonical operator member
+has one home GPU. Its adjoint is a transpose/scale view of that same block. Raw pair matrices
+are never communicated. Each home forms its weighted contribution to a complete pre-sum along
+the GEMM contraction dimension. Local contributions write directly to the reader's final sum,
+and remote contributions write compact sparse packets. NCCL delivers these packets and a
+segmented receive kernel adds them into the complete sum before the two-site action uses it.
+Single-index operators are cached at readers once per prepared bond and combined there.
+
+Memory consists of canonical home blocks, reader pre-sums and nonpair caches, action vectors
+and contraction scratch. Formation uses bounded packing/send/receive buffers, released before
+Davidson. Boundary steps share source transforms and reduce complete operators to their homes.
+For each global boundary frame, all local GPUs join after submitting its computation, then
+join after submitting its reduction; ranks skip frames in which they do not participate.
+Before any worker enters a possibly blocking CUDA call, every NCCL operation that a peer's
+already launched NCCL kernel can wait on has been submitted on all local devices. Timing
+events are created before the exchange starts. These host joins retain adjacent-frame
+compute/communication overlap through the two buffer slots, without device synchronization.
+The distribution trades extra local contraction work for fewer stored copies and bounded
+preparation memory. Traffic counts directed payload, excluding self copies and transport
+protocol overhead. A device-side guard bounds pre-sum payload by the sparse reduction schedule.
+
+The ahead thread compiles member/label structure. Current sector keys bind dimensions and the
+GPU resolves exact calls. The shape-only planner uses these same programs to count explicit
+allocation lifetimes. It excludes uncalibrated driver/library memory and pool reservation.
+See the [planner reference](https://github.com/qcscine/vibemaquis/blob/main/tools/dryrun/README.md#gpu-homes-and-complete-pre-sums).
 
 ## 4. Two-site action and diagonal
 
@@ -1063,8 +1095,7 @@ currently share one target, so $K S$ is the sum of their compatible suffix count
 $K=1$ gives the single-root rule. Multiply before the minimum and before saturating
 counts at `SIZE_MAX`; multiplying the single-root minimum is not this bound.
 Absent sectors contribute none. The grown-side product basis also bounds the candidate
-count. These full-chain capacities do not cap enrichment at the current two-site
-matrix's rank: White can add directions absent from the opposite truncated basis.
+count. Thin SVD also limits candidates to the local factorization shape.
 Zero-weight virtual states fill the scheduled floor only within these capacities.
 Equal minimum and maximum request fixed D wherever the capacity permits it.
 One topology is built per prepared problem and supplies sector dimension, legal initial
@@ -1072,37 +1103,25 @@ bonds, every root seed, and capacities for all needed root counts. Preparation a
 orchestration use the same root-count helper. The derived tables are reused by all
 sweep drivers, including sequential excited roots. Each cut computes
 both directional bounds in one pass; a single-root problem stores only the prefix
-table because its suffix bound is identical. Density eigensplits require an explicit capacity at their shared entry
-point; thin SVD callers are intrinsically limited by the local factorization shape.
+table because its suffix bound is identical.
 The checkpoint loader builds the topology once too. State-averaged checkpoints must
 have their center at a sweep endpoint (0 or L-1); an interior center is rejected. It
 uses prefix bounds to the left of the center and suffix bounds to its right. The update is flagged `maximum_limited` when $n_\varepsilon>D_{\max}$, and the actual $\delta$ is reported. The sums are formed in units of $\sigma_1$ to avoid overflow. A left-to-right split keeps $U$ on the left and moves $\Sigma V^{\mathsf T}$ right. A right-to-left split keeps $V^{\mathsf T}$ and moves $U\Sigma$ left.
 
-With White perturbation (§11), (6.12) selects multiplets using the corrected density's
-eigenweights. Reported `discarded_weight` and `discarded_fraction` instead measure the solved
-state's projection loss (6.15), before normalization: $W=\|\Psi\|^2-\|P\Psi\|^2$ and
-$\delta=W/\|\Psi\|^2$, where $P$ projects onto the kept grown-side basis. These are distinct
-from the corrected density's discarded eigenweights; `maximum_limited` still describes
-selection by that density. The endpoint Rayleigh check uses the state's reported $W$. The
-selection cutoff uses only eligible candidates: with eligible weight $T_e$ and
+The selection cutoff uses only eligible candidates: with eligible weight $T_e$ and
 eligible discarded weight $W_e$, it budgets $W_e/T_e$ (zero for $T_e=0$).
-Capacity-excluded weight $C$ does not consume that budget. Corrected-density split
-diagnostics still cover the entire density: discarded weight $W_e+C$ and fraction
-$(W_e+C)/(T_e+C)$, or zero if the full total is zero. Thus the reported density fraction
-can exceed the selection cutoff because of mandatory capacity exclusions. Eligible
-zero-weight slots fill the scheduled floor even when all positive weights are excluded;
-density selection fails only if no eligible slot exists. Non-density SVD splits retain
-the early failure when no positive eligible value remains. Retained-root Gram validation still
-rejects a physically zero or rank-deficient root set.
+Capacity-excluded weight $C$ does not consume that budget. Split diagnostics cover
+all squared singular values, including excluded weight. The reported fraction can
+therefore exceed the selection cutoff because of mandatory capacity exclusions.
+Selection fails when no positive eligible value remains. Retained-root Gram
+validation also rejects a physically zero or rank-deficient root set.
 
 The separate per-update `capacity_discarded_weight` records $C$. For SVD and pair
 splits it sums excluded squared singular values; it can be nonzero without noise,
 for example when starting from a shared-root checkpoint whose local rank exceeds the
 single-root capacity. In a noise-free single-root sweep with orthonormal environments,
 the local rank is bounded by the two-sided capacity, so excluded weight is at most
-roundoff. Density sectors with zero capacity contribute their trace to the excluded
-weight without an eigensolve. For retained density sectors, it sums excluded
-eigenweights. Shared roots
+roundoff. Shared roots
 report the same ensemble value. It does not replace physical projection loss in the
 Rayleigh check. `maximum_limited` continues to describe the scheduled D maximum only.
 
@@ -1115,24 +1134,22 @@ $$X_q=\bigl[\sqrt{\hat w_1}\,\Psi_{1,q}\ \big|\ \cdots\ \big|\ \sqrt{\hat w_K}\,
 $$W_k=\|\Psi_k\|^2-\|U_{\rm kept}^{\mathsf T}\Psi_k\|^2,\qquad \delta_k=W_k/\|\Psi_k\|^2 . \tag{6.15}$$
 
 Source: derived in §6.8.\
-Code: `src/dmrg/tensor/two_site.cpp` `TwoSiteTensor::split_state_avg`, `detail::state_avg_singular_value`, `detail::checked_projection_loss`, `canonicalize_density_vectors`
+Code: `src/dmrg/tensor/two_site.cpp` `TwoSiteTensor::split_state_avg`, `detail::state_avg_singular_value`, `detail::checked_projection_loss`, `canonicalize_shared_vectors`
 
 For an $m\times n$ stacked block, the numerical rank threshold is
 $\max(m,n)\epsilon_{\rm mach}\sigma_{\max}$ in singular values, where $\sigma_{\max}$
 is the global largest singular value across all stacked blocks. This clips sectors
 containing only roundoff relative to the full operator. The discarded-weight
-cutoff (6.12) then decides physical truncation. Explicit density splits instead use
-the eigenvalue floor in §12.2. If any normalized root weight is at most
-$64K\epsilon_{\rm mach}$, positive values are preserved only on the density path so a tiny
-whole-root weight does not itself erase that root there. Direct SVD always applies
-the global rank threshold.
+cutoff (6.12) then decides physical truncation. Tiny normalized root weights can
+fall below the shared SVD rank threshold; the retained-root Gram check rejects
+a split that has lost an entire root.
 
-Source: FP64 rank convention; direct SVD resolves singular values rather than density eigenvalues.\
+Source: FP64 rank convention.\
 Code: `src/dmrg/tensor/two_site.cpp` `TwoSiteTensor::split_state_avg`, `detail::state_avg_singular_value`
 
 Singular values form a degenerate cluster only when their separation is at most
 $64\epsilon_{\rm mach}$ times the cluster's largest singular value; there is no unit-scale
-floor for small spectra. Within a degenerate cluster, White and state-averaged density vectors use the same
+floor for small spectra. Within a degenerate cluster, state-averaged singular vectors use the same
 construction as the Davidson projected problem (§7.1). For an orthonormal cluster
 $V\in\mathbb R^{n\times k}$, column-pivoted Householder QR (`DGEQP3`) gives
 $V^{\mathsf T}\Pi=QR$. `DORGQR` forms $Q$ and the replacement basis is $VQ$.
@@ -1146,14 +1163,13 @@ promise identical vectors across floating-point reduction orders.
 Source: pivoted Householder QR identity above; LAPACK `DGEQP3`, `DORGQR`; project sign convention.\
 Code: `src/linalg/dense_factorization.cpp` `canonical_eigenspace`;
 `src/linalg/orientation.hpp` `orient_positive`;
-`src/dmrg/tensor/two_site.cpp` `canonicalize_density_vectors`;
+`src/dmrg/tensor/two_site.cpp` `canonicalize_shared_vectors`;
 `src/solver/davidson.hpp` `davidson_detail::canonicalize_clusters`
 
 ### 6.9 Noise
 
-Let $a_s$ be `dmrg.sweeps.noise[s]` and $s$ the directional sweep. After each local solve with
-$a_s>0$, except the sweep's last bond, White density perturbation (§11) enriches the kept
-basis. The original solved state is projected into that basis; no random vector is added.
+Positive `dmrg.sweeps.noise[s]` applies the random-wavefunction correction in §11
+before the ordinary split. Every root follows the same host-vector path.
 
 The independent stability probe (§7.6) starts from Gaussian entries in the reduced pair basis,
 which keep $(N,S,\Gamma)$ exact, with $g_i\sim\mathcal N(0,1)$:
@@ -1165,7 +1181,7 @@ Code: `src/dmrg/run/su2_sweep_driver.cpp` `normal_vector`;
 `src/dmrg/run/su2_sweep_support.hpp` `bond_engine`;
 `src/dmrg/run/su2_sweep_route.hpp` `Su2SweepRoute::end_bond`
 
-Sweep convergence (7.9) is tested only on sweeps after the last positive $a_s$.
+Sweep convergence (7.9) is tested only on sweeps after the last positive prefactor.
 Code: `src/dmrg/run/noise_schedule.hpp` `noise_sweeps`, `converging_sweeps_after_noise`
 
 ### 6.10 CI-DEAS
@@ -1258,7 +1274,8 @@ Before `merge`, join outstanding planning, discard obsolete right states/templat
 and reconstruct the current right operator boundary from the vacuum through the
 ordinary symbolic/planned steps and backend `step/keep/expand` machinery. Preserve the
 moving left state and previously stored left boundaries. CPU and CUDA execute the
-same sequence. The existing prepare/solve/split/gauge/advance follows.
+same sequence; MPI ranks build the same deterministic path space and issue backend
+operations in identical order. The existing prepare/solve/split/gauge/advance follows.
 Reverse and subsequent sweeps use the ordinary boundaries without replacement.
 
 Source: project integration of [LS03]/[BLMR11] with this engine\
@@ -1303,7 +1320,7 @@ work/result and tau arrays, the native pivot permutation, and the larger queried
 Source: shared QR construction in §6.8; live-buffer upper bound and LAPACK workspace queries.\
 Code: `src/linalg/dense_factorization.cpp` `canonical_eigenspace`;
 `src/solver/davidson.hpp` `davidson_detail::canonicalize_clusters`;
-`src/dmrg/tensor/two_site.cpp` `canonicalize_density_vectors`;
+`src/dmrg/tensor/two_site.cpp` `canonicalize_shared_vectors`;
 `src/solver/eigensolver.hpp` `davidson_projected_host_bytes`;
 `src/linalg/host_backend.cpp` `pivoted_qr_workspace_bytes`
 
@@ -1896,55 +1913,63 @@ $\bar\rho_{ij}$ has $\bar\rho_i$ and $\bar\rho_j$ as marginals (checked above). 
 value can therefore only come from rounding. The code throws below $-5\cdot10^{-7}$ and
 clamps the rest to 0.
 
-## 11. White density perturbation
+## 11. Random-wavefunction noise
 
-Let G be the moving block and its kept centre site, E the other site and environment, and
-C_s the solved sequential matrix in sector s (transposed leftward). The reduced density is
-D_s = C_s C_sᵀ, representing the spin-averaged magnetic density
-ρ = ⊕_s (D_s/d_s) ⊗ I_{d_s}, with d_s = 2S_s+1 and the normalized right dual basis of §1.5.
+Wouters et al. [WPA14], §§2.6 and 4.2, and the CheMPS2 manual §6.2 describe
+random noise added to the reduced two-site tensor before decomposition, bounded
+by half a noise prefactor times the preceding sweep's maximum discarded weight.
+We retain the random two-site correction and discarded-weight scaling, but
+normalize the random direction so its size does not grow with the tensor.
+For root k and directional sweep s, use
 
-We use White's prescription [Whi05], Eqs. (1)–(4), (12):
+$$\eta_{s,k}=\tfrac12\gamma_s w_{s-1,k}^{\max},\qquad
+ R_i=2u_i-1,\quad u_i\in[0,1),\qquad
+ \psi'=\psi+\eta_{s,k}\|\psi\|_2 R/\|R\|_2,\qquad
+ \widetilde\psi=\psi'/\|\psi'\|_2.$$
 
-$$\rho' = \rho + a\sum_{k,q} O_{kq}\rho O_{kq}^{\dagger},\qquad
-D'_t = D_t + a\sum_{k,s}\frac{d_t}{d_s} M^k_{ts}D_s(M^k_{ts})^{\mathsf T},\quad
-M^k_{ts}=\langle t\Vert O_k\Vert s\rangle.$$
+Thus $\|\psi'-\psi\|_2/\|\psi\|_2=\eta_{s,k}$ at every tensor dimension.
+This norm-relative convention is ours; [WPA14]/the manual prescribe a per-entry
+bound. The ordinary Schmidt SVD and existing truncation/capacity rules act on
+$\widetilde\psi$. All allowed coefficients of the reduced pair-coupled tensor
+are sampled, including zero and near-zero tiles. No new symmetry block or absent
+outer index is created.
 
-Here O_k is a **complete recorded next-boundary member** with a nonzero Hamiltonian partner
-across the grown/environment cut. Selection uses the accepted Hamiltonian product enumeration,
-combines identical coefficient entries and discards exact zeros. Identity, the block-Hamiltonian
-scalar complement and normal operators without a nonzero cross-cut partner are excluded. For a
-disconnected cut H=H_G⊗I+I⊗H_E the correction is exactly zero.
+For a shared state average, each root receives an independent perturbation before
+the existing weighted stacked SVD and retained-root Gram repair. Sequential
+excited roots use the same correction between constrained solves.
 
-A complementary member C=Σ_j c_j A_j is one coherent operator: CρC† includes the cross terms
-c_i c_j A_iρA_j†. This differs from the earlier native-product variant, which squared distinct
-pre-combination tensors separately. Integral coefficients already inside a complementary member
-remain there. External product coefficients determine whether a partner is nonzero and are not
-squared into a second weight. No tensor norm or correction-trace normalization is applied.
+**Initialization convention.** Before a completed sweep, set $w_{-1,k}^{\max}=1$,
+the largest possible discarded weight of a normalized state. The first kick is
+therefore $\gamma_s/2$ in relative norm, independent of tensor dimension, so the
+existing bootstrap remains appropriate. This bootstrap is our choice; the cited
+sources do not specify their first-sweep bootstrap. Later sweeps use the measured
+preceding maximum, including zero, with no noise floor. Normalization keeps these weights in unit-norm units.
+Continuing checkpoints already contain each root's maximum discarded weight in
+the canonical result record; the driver reads that existing field, without
+changing the checkpoint format. Starting a new trajectory initializes to one.
 
-The shared boundary-step recurrence supplies the operator, local-site factors and one-sided
-SU(2) recoupling. Its ket is the solved two-site vector, with environment multiplicities on the
-retained bond; its bra is the full grown product-basis identity. Source and target sectors may
-differ in spin or charge, and targets without an original environment partner are retained.
-For rightward growth, the ordinary left-step coefficient (3.2) already gives
-√(d_t/d_s) M_{ts}. For leftward growth, the normalized right-dual coefficient is the ordinary
-right-step coefficient times √((2k+1)d_t/d_s), where k is the operator spin rank. All paths of a
-recorded member are summed before its Gram. The component sum is isotropic.
+The existing endpoint policy leaves the final bond of each directional sweep
+unperturbed, allowing the Rayleigh and constrained-root overlap checks to compare
+solved states. Extrapolation uses no noise. Sweep convergence still requires a
+noise-free round trip after the final scheduled positive prefactor.
 
-Each device owns complete recorded members, consumes each step round before scratch reuse and
-forms its density contribution with BLAS. One packed NCCL reduction per bond sums the devices'
-densities to device zero. Eigenvectors of D′ select the multiplets using the existing truncation
-policy. Only the original C_s are projected into the retained basis. Negative eigenvalues within
-floating-point roundoff are clipped; larger negatives fail. Density eigenspaces use
-the shared eigenspace canonicalization of §6.8. Shared selection uses D′'s eigenweights; single-root and
-StateAvg per-root truncation telemetry report the original solved states' projection losses
-and fractions (6.15), before the retained states are normalized. The shared split's density
-weights still determine its basis, cutoff and `maximum_limited` flag.
-At a=0 the existing SVD path is used directly.
+**Deterministic execution.** A counter-based SplitMix64-family permutation maps
+the existing run seed, global sweep, bond, root and coefficient index to each
+53-bit uniform sample. Device rank is not part of the key: disjoint global
+coefficient ranges have disjoint counters, independent of how a vector is
+partitioned. Generation acts on the host vectors the solve already returns,
+using the existing executor; no extra full-size host vector or GPU arena is
+allocated. Fixed 4096-element reduction chunks define normalization order,
+independent of lane count. First measure the input and random norms, then regenerate
+the same counter values while adding the scaled direction in place, and finally normalize. Scratch is two
+partial norms per chunk. Different H.v/SVD reduction orders may still change solved states across backends.
 
-For state averaging, replace D_s by Σ_i w_i C_{i,s}C_{i,s}ᵀ in both terms, with normalized
-positive root weights. `dmrg.sweeps.noise` supplies the finite nonnegative linear weight a for
-each leading directional sweep. White adds no random vector and cannot escape a symmetry
-conserved by H; the independent stability check supplies those probes.
+Source: [WPA14], §§2.6, 4.2;
+[CheMPS2 manual §6.2](https://sebwouters.github.io/CheMPS2/inoutput.html#chemps2-convergencescheme);
+SplitMix-family mixer: [Steele, Lea and Flood, OOPSLA 2014](https://gee.cs.oswego.edu/dl/papers/oopsla14.pdf).
+No CheMPS2 or block2 implementation source was used.
+Code: `src/dmrg/run/wavefunction_noise.hpp`, `SweepDriver::run`;
+`vm::io::previous_root_discarded_weights`.
 
 ## 12. Finite-precision limits
 
@@ -1960,23 +1985,9 @@ This concerns multiplets; magnetic components of one SU(2) multiplet remain toge
 Compare physical observables and convergence as the cap increases, rather than tensor entries.
 
 Source: nonuniqueness of the truncated SVD at a repeated singular value, (6.11)–(6.13).\
-Code: `src/dmrg/tensor/two_site.cpp` `select_singular_candidates`, `canonicalize_density_vectors`
+Code: `src/dmrg/tensor/two_site.cpp` `select_singular_candidates`, `canonicalize_shared_vectors`
 
-### 12.2 Explicit White densities
-
-Forming a density squares the singular-value conditioning. An eigenvalue below the
-entrywise formation error cannot be recovered reliably even by a stable eigensolver;
-a rotated density with entries near $0.5$ can lose a positive $10^{-18}$ eigenvalue.
-White splits clip eigenweights at
-$64\epsilon_{\rm mach}\max(1,|\lambda_{\max}|)$, except for the tiny-root rule (§6.8),
-and reject eigenvalues below the negative of that bound. Preserving a positive
-computed value does not recover information lost during formation. This density floor
-does not apply to a direct stacked SVD.
-
-Source: rounding in explicitly formed Gram matrices; density construction in §11.\
-Code: `src/dmrg/tensor/two_site.cpp` `TwoSiteTensor::split_state_avg`
-
-### 12.3 Small derived observables
+### 12.2 Small derived observables
 
 Spin density, mutual information and Fock-contracted RDMs subtract quantities that
 may be much larger than the result. Their absolute errors include upstream RDM,
@@ -1992,7 +2003,7 @@ Code: `python/vibemaquis/pyscf.py` `DMRGCI.make_rdm1s`;
 `src/dmrg/measurement/orb_q_info.cpp` `orb_q_info`;
 `src/dmrg/measurement/rdm3.cpp` `measure_set`
 
-### 12.4 Constant energy offsets
+### 12.3 Constant energy offsets
 
 The supported regime is normally normalized states and chemical energies, with total
 energy magnitudes up to about $10^5$ hartree for the default $10^{-8}$ hartree sweep
@@ -2008,7 +2019,7 @@ Source: binary64 spacing $2^{\lfloor\log_2|E|\rfloor-52}$ and convergence subtra
 Code: `src/dmrg/run/su2_sweep_driver.cpp` `SweepDriver::run`;
 `src/dmrg/run/scalar_solver.hpp` `round_trip_delta`, `sweep_converged`
 
-### 12.5 Dimension-dependent constraint tolerances
+### 12.4 Dimension-dependent constraint tolerances
 
 Constraint rank and basis-verification tolerances grow with the ambient scalar dimension
 (§7.5). At sufficiently large dimensions, nearly parallel independent constraints can
@@ -2024,9 +2035,9 @@ gates; revisit the thresholds when an actual constraint spectrum approaches them
 Code: `src/solver/vector_projection.hpp` `OrthonormalConstraintProjector`, `verify_basis`;
 `src/dmrg/run/su2_orthogonal_root.cpp` `ConstrainedLocalStrategy::assess`
 
-### 12.6 Projection-loss subtraction
+### 12.5 Projection-loss subtraction
 
-State-averaged per-root projection losses (6.15), also used by White splits, subtract
+State-averaged per-root projection losses (6.15) subtract
 accumulated squared norms. Measured absolute errors against explicit long-double
 residual norms reached $6.32\times10^{-14}$ in real H₁₆ state-average splits and
 $1.35\times10^{-13}$ (about $1.4\times10^{-13}$) in a saved N₂ D1024 one-root replay.
@@ -2041,7 +2052,7 @@ the cancellation.
 
 Code: `src/dmrg/tensor/two_site.cpp` `TwoSiteTensor::split_state_avg`, `detail::checked_projection_loss`
 
-### 12.7 LP64 factorization workspaces
+### 12.6 LP64 factorization workspaces
 
 LAPACK and cuSOLVER LP64 workspace counts are limited to 2,147,483,647 elements;
 representable input dimensions alone do not guarantee representable workspace.
@@ -2059,7 +2070,7 @@ or root stacks, query the actual provider and validate the workspace independent
 input dimensions; a successful query with a zero or implausibly small count is insufficient.
 
 Code: `src/linalg/host_backend.cpp` `svd_thin`, `symmetric_eigenvectors_upper`, `qr_factor`, `qr_form_thin_q`;
-`src/dmrg/backend/cuda/gpu_factorization.cu` `GpuFactorization::svd`, `GpuFactorization::eigen`, `GpuFactorization::qr`
+`src/dmrg/backend/cuda/gpu_factorization.cu` `GpuFactorization::svd`, `GpuFactorization::qr`
 
 ## References
 
@@ -2085,4 +2096,4 @@ Code: `src/linalg/host_backend.cpp` `svd_thin`, `symmetric_eigenvectors_upper`, 
 - [Wou14] S. Wouters, Accurate variational electronic structure calculations with the density matrix renormalization group, PhD thesis, Ghent University (2014). arXiv:1405.1225
 - [WVV16] S. Wouters, V. Van Speybroeck, D. Van Neck, DMRG-CASPT2 study of the longitudinal static second hyperpolarizability of all-trans polyenes, J. Chem. Phys. 145, 054120 (2016). doi:10.1063/1.4959817
 
-- [Whi05] S. R. White, Density matrix renormalization group algorithms with a single center site, Phys. Rev. B 72, 180403(R) (2005). [arXiv:cond-mat/0508709](https://arxiv.org/abs/cond-mat/0508709).
+- [WPA14] S. Wouters, W. Poelmans, P. W. Ayers and D. Van Neck, CheMPS2: a free open-source spin-adapted implementation of the density matrix renormalization group for ab initio quantum chemistry, Comput. Phys. Commun. 185, 1501–1514 (2014). [arXiv:1312.2415](https://arxiv.org/abs/1312.2415).
