@@ -217,7 +217,7 @@ The runs need `vm.Execution(backend="cuda")`. Without a communicator every proce
 
 Set `vm.Execution(max_memory=...)` per process, about node memory divided by processes
 per node. Stored boundaries use this budget less the process's resident memory at engine
-start; set `scratch_dir` explicitly to permit disk storage beyond the budget.
+start, apart from the CUDA driver's own memory; set `scratch_dir` explicitly to permit disk storage beyond the budget.
 
 ## Errors
 
