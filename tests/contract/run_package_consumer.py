@@ -184,7 +184,10 @@ def main() -> int:
     if not interface_report.is_file():
         raise RuntimeError("consumer did not report the imported target link interface")
     run("cmake", "--build", str(args.build), "--target", "vibemaquis_package_consumer")
-    subprocess.run([str(args.build / "vibemaquis_package_consumer")], check=True, cwd=args.build)
+    consumer = args.build / "vibemaquis_package_consumer"
+    if not consumer.is_file():  # multi-config generators build into <config>/
+        consumer = next(args.build.glob("*/vibemaquis_package_consumer"))
+    subprocess.run([str(consumer)], check=True, cwd=args.build)
     return 0
 
 
