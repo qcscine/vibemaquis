@@ -442,7 +442,8 @@ StepRuntimeGeometry step_runtime_geometry(const Execution& x, StepGeometry g,
     auto* weights = arena.template get<StepWeightSource>(Index(n));
     auto* first = arena.template get<Word>(Index(g.linear.kind ? 1 : g.column_count + 1));
     each(x, Index(n), [=] VM_PLAN_FN(Index i) {
-        const auto r = g.dispatch.rows[g.order[i]];
+        // nvcc's host pass reports this device-lambda local as unused (#177).
+        [[maybe_unused]] const auto r = g.dispatch.rows[g.order[i]];
         weights[i] = {r.source_slab, r.source_begin, r.mix_row};
     });
     if (!g.linear.kind) {
