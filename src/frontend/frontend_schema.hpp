@@ -271,7 +271,8 @@ inline constexpr std::array<Descriptor, nfields> descriptors{
     Descriptor{
         FieldId::dmrg_max_memory, "dmrg.execution.max_memory", "dmrg.execution", "max_memory",
         ValueCategory::integer, std::int64_t{4000},
-        "MB of host memory one process may use, as PySCF's max_memory.",
+        "MB of host memory one process may use, as PySCF's max_memory; the CUDA driver's own "
+        "memory is not counted.",
         "Nonnegative integer MB (1000000 bytes), or a unit-suffixed string (\"32GB\", "
         "\"512M\"; binary K, M, G, T use successive powers of 1024 bytes). Stored boundaries "
         "stay in memory up to it less what the process holds when the run starts; beyond it they "

@@ -247,7 +247,7 @@ densities and checkpoint stay unchanged. See [formulas](../developer/theory.md#8
 | `dmrg.execution.cpu_threads` | integer; `0` | CPU workers: 0 selects platform-detected automatic lanes; positive values are exact. |
 | `dmrg.execution.backend` | string; `"cpu"` | Exactly `"cpu"` or `"cuda"`. CUDA needs at least two orbitals; availability and mode are validated without CPU fallback. |
 | `dmrg.execution.gpu_devices` | integer array; `[]` | Distinct nonnegative device indices; empty selects every visible CUDA device. Retained for CPU. |
-| `dmrg.execution.max_memory` | integer; `4000` | Per-process host-memory budget: nonnegative integer MB ($10^6$ bytes), or a size string below. |
+| `dmrg.execution.max_memory` | integer; `4000` | Per-process host-memory budget, not counting the CUDA driver's own memory: nonnegative integer MB ($10^6$ bytes), or a size string below. |
 | `dmrg.execution.scratch_dir` | string; absent | Existing directory, relative to the TOML file, for stored boundaries beyond `max_memory`. Unset: nothing is written to disk. |
 
 (memory-units)=
