@@ -51,7 +51,7 @@ VM_PLAN_FN inline GpuHomeOperand gpu_home_operand_at(const NativeActionView& nat
         return {};
     const Word side = code >> 63, slab = code & (gpu_home_none >> 1);
     const auto* shape = native.action.slabs[side].rows + slab * 6;
-    const auto address = reinterpret_cast<std::uintptr_t>(pointer),
+    const Word address = reinterpret_cast<std::uintptr_t>(pointer),
                base = reinterpret_cast<std::uintptr_t>(at[2 + side]) + shape[5] * sizeof(double);
     const Word local = (address - base) / sizeof(double);
     if (address < base || (address - base) % sizeof(double) || local % shape[2] ||

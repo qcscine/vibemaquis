@@ -353,8 +353,8 @@ public:
             calls[d] = c.call_prepare_bytes;
             mixes[d] = c.mix_prepare_bytes;
             diagonals[d] = c.diagonal_prepare_bytes;
-            action_need[d] =
-                c.resident_bytes + std::max({calls[d], mixes[d], diagonals[d], Word(solve_bytes)});
+            action_need[d] = c.resident_bytes +
+                             std::max({calls[d], mixes[d], diagonals[d], std::size_t(solve_bytes)});
             mix[d] = c.mix_bytes;
             scratch[d] = std::max({calls[d], mixes[d], diagonals[d]});
             flops[d].assign(c.flops.begin(), c.flops.end());
